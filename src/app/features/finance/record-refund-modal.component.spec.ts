@@ -1,3 +1,4 @@
+import { StaffStateService } from '../../core/state/staff-state.service';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -8,7 +9,8 @@ describe('Refund unresolved action through real HTTP client', () => {
   it('locks every field and replays the same body and UUID after closing and reopening', async () => {
     TestBed.configureTestingModule({
       imports: [RecordRefundModalComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(), provideHttpClientTesting(),
+        { provide: StaffStateService, useValue: { roles: () => ['finance'] } }],
     });
     const http = TestBed.inject(HttpTestingController);
     const f = TestBed.createComponent(RecordRefundModalComponent);

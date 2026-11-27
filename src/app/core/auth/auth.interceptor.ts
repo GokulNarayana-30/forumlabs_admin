@@ -1,6 +1,6 @@
 import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { catchError, throwError } from 'rxjs';
+import { catchError, from, switchMap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from './auth.service';
 
@@ -36,6 +36,28 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   return next(authReq).pipe(
     catchError((err: unknown) => {
       if (err instanceof HttpErrorResponse && err.status === 401) {
+        if (
+          isSameOrigin &&
+          isConfiguredApiPath &&
+          !req.headers.has('X-Auth-Retried') &&
+          typeof authService.tryRefreshSession === 'function'
+        ) {
+          return from(authService.tryRefreshSession()).pipe(
+            switchMap((newToken) => {
+              if (!newToken) {
+                authService.signOut();
+                return throwError(() => err);
+              }
+              const retried = req.clone({
+                setHeaders: {
+                  Authorization: `Bearer ${newToken}`,
+                  'X-Auth-Retried': '1',
+                },
+              });
+              return next(retried);
+            }),
+          );
+        }
         authService.signOut();
       }
       return throwError(() => err);

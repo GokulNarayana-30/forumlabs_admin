@@ -317,6 +317,33 @@ describe('ReconciliationPageComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('<b>x</b>');
   });
 
+  it('separates PayU absence, late settlement and exceptions from cash close', async () => {
+    const day = {
+      date: '2026-10-23', status: 'unavailable', computed_at: null, finding_codes: [],
+      transaction_count: null, settlement_count: null, capture_paise: null, refund_paise: null,
+      settled_capture_paise: null, settled_refund_paise: null, fee_paise: null, tax_paise: null, net_paise: null,
+      unapplied_capture_paise: 3740, unapplied_refund_paise: 0, manual_bank_paise: 0,
+    };
+    mockReconService.getReconciliation.mockResolvedValue({ ...sampleResult, payu: [
+      day,
+      { ...day, date: '2026-10-24', status: 'stale', computed_at: '2026-10-25T00:00:00Z',
+        finding_codes: ['unsettled', 'missing_provider_refund'], net_paise: 80, fee_paise: 20 },
+    ] });
+    await createComponent();
+    const el = fixture.nativeElement as HTMLElement;
+    const payu = el.querySelector('[aria-label="PayU reconciliation"]');
+    expect(payu?.textContent).toContain('Settlement data unavailable');
+    expect(payu?.textContent).toContain('Last complete snapshot · stale');
+    expect(payu?.textContent).toContain('Awaiting settlement');
+    expect(payu?.textContent).toContain('Refund missing from PayU');
+    expect(payu?.textContent).toContain('₹37.40');
+    expect(el.textContent).toContain('Cash handed over differs');
+    (el.querySelector('[data-testid="payu-export-btn"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(el.querySelector('app-export-dialog')?.textContent).toContain('PayU reconciliation');
+    expect(el.querySelector('app-export-dialog button.border-primary-600')?.textContent).toContain('PayU reconciliation');
+  });
+
   it('Export button opens export dialog preset to reconciliation with page range', async () => {
     mockReconService.getReconciliation.mockResolvedValue(sampleResult);
     await createComponent();

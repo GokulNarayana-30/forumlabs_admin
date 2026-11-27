@@ -4,6 +4,7 @@ import { Session, SupabaseClient } from '@supabase/supabase-js';
 import { clearStoredSession, createSupabaseAuthClient, readStoredSession } from './supabase-client';
 import { PendingAuthOperations } from './pending-auth-operations.service';
 import { ApiClient } from '../api/api-client.service';
+import { StaffStateService } from '../state/staff-state.service';
 
 @Injectable({
   providedIn: 'root',
@@ -16,6 +17,7 @@ export class AuthService {
   private currentSession: Session | null = null;
   private readonly beforeSignOutHooks = new Set<() => Promise<void> | void>();
   private signOutPromise: Promise<void> | null = null;
+  private refreshPromise: Promise<string | null> | null = null;
 
   /**
    * Registers a cleanup callback run best-effort (and time-boxed) BEFORE Supabase invalidates the
@@ -50,6 +52,30 @@ export class AuthService {
     if (active?.access_token) return active.access_token;
     const restored = await this.restoreSession();
     return restored?.access_token ?? null;
+  }
+
+  /**
+   * Attempts a deduplicated silent token refresh; returns the new access token or null.
+   */
+  async tryRefreshSession(): Promise<string | null> {
+    if (this.refreshPromise) {
+      return this.refreshPromise;
+    }
+    this.refreshPromise = (async () => {
+      try {
+        const { data, error } = await this.supabase.auth.refreshSession();
+        if (!error && data.session?.access_token) {
+          this.currentSession = data.session;
+          return data.session.access_token;
+        }
+      } catch {
+        // Refresh failed; caller will sign out.
+      }
+      return null;
+    })().finally(() => {
+      this.refreshPromise = null;
+    });
+    return this.refreshPromise;
   }
 
   async signIn(
@@ -114,6 +140,7 @@ export class AuthService {
       clearStoredSession();
       // Keys belong to the signed-out user's actions; the next user must never replay them.
       this.injector.get(ApiClient).resetIdempotencyKeys();
+      this.injector.get(StaffStateService).clear();
       await this.router.navigateByUrl('/login');
     }
   }

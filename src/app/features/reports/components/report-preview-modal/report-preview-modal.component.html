@@ -97,6 +97,7 @@
     <div class="flex items-center justify-between w-full pt-2">
       <div>
         <ui-button
+          *ngIf="canWithdraw()"
           label="Withdraw"
           icon="pi pi-ban"
           severity="danger"

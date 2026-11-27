@@ -4,8 +4,7 @@
     <div>
       <h2 class="text-xl font-bold text-surface-900">Customer Refunds & Adjustments</h2>
       <p class="text-xs text-surface-500">
-        Lookup customer orders to issue manual cash or UPI refunds within available collection
-        balances.
+        Look up bookings to refund online payments through PayU or record cash and UPI refunds.
       </p>
     </div>
   </div>
@@ -91,6 +90,7 @@
 
           <button
             type="button"
+            *ngIf="isFinance()"
             (click)="openRecordRefund()"
             [disabled]="!isRefundable(order)"
             class="inline-flex items-center gap-1.5 rounded-full bg-primary-600 px-4 py-1.5 text-xs font-medium text-surface-0 hover:bg-primary-700 disabled:opacity-40 disabled:cursor-not-allowed"
@@ -115,7 +115,7 @@
           </p>
         </div>
         <div>
-          <span class="text-xs text-surface-500">Remaining Balance</span>
+          <span class="text-xs text-surface-500">Available to Refund</span>
           <p class="text-sm font-bold text-emerald-600">{{ formatPaise(order.remaining_paise) }}</p>
         </div>
       </div>
@@ -125,7 +125,7 @@
           >Cannot refund: Order payment status is {{ order.payment_status }}.</span
         >
         <span *ngIf="order.payment_status === 'paid' && order.remaining_paise <= 0"
-          >Order is fully refunded. No remaining refundable balance.</span
+          >No remaining refundable balance. Existing reservations may be pending.</span
         >
       </p>
     </div>
@@ -133,22 +133,67 @@
 
   <!-- Recent Refunds Table -->
   <div class="rounded-2xl border border-surface-200 bg-surface-0 shadow-sm overflow-hidden">
-    <div class="flex items-center justify-between border-b border-surface-200 px-5 py-4">
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-surface-200 px-5 py-4">
       <div>
         <h3 class="text-sm font-semibold text-surface-900">Recent Refunds</h3>
         <p class="text-xs text-surface-500">
           History of customer refunds processed by finance staff.
         </p>
       </div>
-      <button
-        type="button"
-        (click)="loadRecentRefunds()"
-        [disabled]="isLoadingRefunds()"
-        class="inline-flex items-center gap-1.5 rounded-full border border-surface-300 bg-surface-0 px-3 py-1.5 text-xs font-medium text-surface-700 hover:bg-surface-50 disabled:opacity-50"
-      >
-        <i class="pi pi-refresh" [class.pi-spin]="isLoadingRefunds()"></i>
-        <span>Refresh</span>
-      </button>
+      <div class="flex flex-wrap items-center gap-2">
+        <label class="sr-only" for="refunds-from">From date</label>
+        <input
+          id="refunds-from"
+          type="date"
+          [ngModel]="fromDate()"
+          (ngModelChange)="fromDate.set($event)"
+          class="rounded-lg border border-surface-300 bg-surface-0 px-2.5 py-1 text-xs text-surface-900"
+        />
+        <span class="text-xs text-surface-500">to</span>
+        <label class="sr-only" for="refunds-to">To date</label>
+        <input
+          id="refunds-to"
+          type="date"
+          [ngModel]="toDate()"
+          (ngModelChange)="toDate.set($event)"
+          class="rounded-lg border border-surface-300 bg-surface-0 px-2.5 py-1 text-xs text-surface-900"
+        />
+        <button
+          type="button"
+          (click)="loadRecentRefunds()"
+          [disabled]="isLoadingRefunds()"
+          class="inline-flex items-center gap-1.5 rounded-full border border-surface-300 bg-surface-0 px-3 py-1.5 text-xs font-medium text-surface-700 hover:bg-surface-50 disabled:opacity-50"
+        >
+          Apply
+        </button>
+        @if (fromDate() || toDate()) {
+          <button
+            type="button"
+            (click)="clearDateFilter()"
+            class="inline-flex items-center rounded-full border border-surface-300 bg-surface-0 px-3 py-1.5 text-xs font-medium text-surface-600 hover:bg-surface-50"
+          >
+            Clear
+          </button>
+        }
+        <button
+          type="button"
+          (click)="loadRecentRefunds()"
+          [disabled]="isLoadingRefunds()"
+          class="inline-flex items-center gap-1.5 rounded-full border border-surface-300 bg-surface-0 px-3 py-1.5 text-xs font-medium text-surface-700 hover:bg-surface-50 disabled:opacity-50"
+        >
+          <i class="pi pi-refresh" [class.pi-spin]="isLoadingRefunds()"></i>
+          <span>Refresh</span>
+        </button>
+      </div>
+    </div>
+
+    <p *ngIf="recoveryMessage()" role="status" class="px-5 py-3 text-sm">{{ recoveryMessage() }}</p>
+    <div *ngIf="confirmingBank() as refund" role="dialog" aria-label="Confirm bank payout" class="m-4 rounded-xl border border-surface-200 p-4">
+      <p>Record the completed bank payout of {{ formatPaise(refund.amount_paise) }} for this reserved refund.</p>
+      <div class="mt-3 flex gap-3">
+        <button type="button" class="text-primary-700 font-medium" (click)="recover(refund, 'manual-bank')">Confirm bank payout</button>
+        <button type="button" (click)="confirmingBank.set(null)">Cancel</button>
+      </div>
     </div>
 
     <!-- Refunds Error -->
@@ -172,10 +217,12 @@
         >
           <tr role="row">
             <th scope="col" class="px-5 py-3">Date (IST)</th>
+            <th scope="col" class="px-5 py-3">Booking Ref</th>
             <th scope="col" class="px-5 py-3">Amount</th>
             <th scope="col" class="px-5 py-3">Method</th>
             <th scope="col" class="px-5 py-3">Reference</th>
             <th scope="col" class="px-5 py-3">Reason</th>
+            <th scope="col" class="px-5 py-3">Status</th>
           </tr>
         </thead>
         <tbody role="rowgroup" class="divide-y divide-surface-200">
@@ -186,6 +233,13 @@
               class="px-5 py-3 font-mono text-surface-600 whitespace-nowrap"
             >
               {{ formatDate(refund.recorded_at) }}
+            </td>
+            <td
+              role="cell"
+              data-label="Booking Ref"
+              class="px-5 py-3 font-mono font-semibold text-surface-800 whitespace-nowrap"
+            >
+              {{ refund.booking_ref || '—' }}
             </td>
             <td
               role="cell"
@@ -202,7 +256,7 @@
                   'bg-amber-100 text-amber-800': refund.method === 'cash',
                 }"
               >
-                {{ refund.method }}
+                {{ refund.method === 'payu' ? 'PayU' : refund.method }}
               </span>
             </td>
             <td role="cell" data-label="Reference" class="px-5 py-3 font-mono text-surface-600">
@@ -212,19 +266,42 @@
               role="cell"
               data-label="Reason"
               class="px-5 py-3 text-surface-700 max-w-xs truncate"
-              [title]="refund.reason"
+              [title]="refund.method === 'cash' || refund.method === 'upi' ? refund.reason : ''"
             >
-              {{ refund.reason }}
+              {{ refund.method === 'cash' || refund.method === 'upi' ? refund.reason : '—' }}
+            </td>
+            <td role="cell" data-label="Status" class="px-5 py-3">
+              <p>{{ refundStatus(refund) }}</p>
+              <p *ngIf="refund.failure_code === 'provider_refund_failed'">PayU reported a refund failure.</p>
+              <div *ngIf="refund.status === 'failed' && isFinance()" class="flex flex-wrap gap-3 mt-1">
+                <button *ngIf="canRecover(refund, 'retry')" type="button" [disabled]="recoveryBusy()"
+                  class="text-primary-700 font-medium" (click)="recover(refund, 'retry')">Retry PayU</button>
+                <button *ngIf="canRecover(refund, 'manual-bank')" type="button" [disabled]="recoveryBusy()"
+                  class="text-primary-700 font-medium" (click)="confirmBank(refund)">Record bank payout</button>
+                <span *ngIf="!canRecover(refund, 'retry') && !canRecover(refund, 'manual-bank')">Recovery unavailable. Refresh for updates.</span>
+              </div>
             </td>
           </tr>
 
           <tr role="row" *ngIf="recentRefunds().length === 0">
-            <td role="cell" colspan="5" class="px-5 py-8 text-center text-surface-400">
+            <td role="cell" colspan="7" class="px-5 py-8 text-center text-surface-400">
               No refunds recorded yet.
             </td>
           </tr>
         </tbody>
       </table>
+      @if (nextCursor()) {
+        <div class="p-4 border-t border-surface-200 text-center">
+          <button
+            type="button"
+            (click)="loadMoreRefunds()"
+            [disabled]="isLoadingMore()"
+            class="inline-flex items-center gap-1.5 rounded-full border border-surface-300 bg-surface-0 px-4 py-1.5 text-xs font-semibold text-surface-700 hover:bg-surface-50 disabled:opacity-50"
+          >
+            {{ isLoadingMore() ? 'Loading...' : 'Load more refunds' }}
+          </button>
+        </div>
+      }
     </div>
   </div>
 

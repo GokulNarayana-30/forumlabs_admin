@@ -5,10 +5,12 @@ import {
   RefundsService,
   RefundOrderLookupResult,
   Refund,
+  RefundMethod,
   isUncertainError,
 } from './refunds.service';
 import { paiseToRupees, rupeesToPaise } from './cash-close.service';
 import { errorText } from '../../core/api/error-text';
+import { StaffStateService } from '../../core/state/staff-state.service';
 
 @Component({
   selector: 'app-record-refund-modal',
@@ -18,6 +20,7 @@ import { errorText } from '../../core/api/error-text';
 })
 export class RecordRefundModalComponent implements OnChanges {
   private readonly refundsService = inject(RefundsService);
+  private readonly staff = inject(StaffStateService);
 
   @Input() visible = false;
   @Input() order: RefundOrderLookupResult | null = null;
@@ -26,7 +29,7 @@ export class RecordRefundModalComponent implements OnChanges {
   @Output() refundRecorded = new EventEmitter<Refund>();
 
   readonly amountRs = signal<string>('');
-  readonly method = signal<'cash' | 'upi'>('cash');
+  readonly method = signal<RefundMethod>('cash');
   readonly reference = signal<string>('');
   readonly reason = signal<string>('');
 
@@ -40,7 +43,7 @@ export class RecordRefundModalComponent implements OnChanges {
       attemptId: string;
       body: {
         amount_paise: number;
-        method: 'cash' | 'upi';
+        method: RefundMethod;
         reason: string;
         reference: string | null;
       };
@@ -48,7 +51,7 @@ export class RecordRefundModalComponent implements OnChanges {
   >();
 
   ngOnChanges(): void {
-    if (this.visible) this.resetForm();
+    if (this.visible && !this.isSubmitting()) this.resetForm();
   }
 
   readonly lastPayloadKey = signal<string | null>(null);
@@ -85,7 +88,7 @@ export class RecordRefundModalComponent implements OnChanges {
       return;
     }
     this.amountRs.set('');
-    this.method.set('cash');
+    this.method.set(this.order?.payment_method === 'payu' ? 'payu' : 'cash');
     this.reference.set('');
     this.reason.set('');
     this.errorMessage.set('');
@@ -95,7 +98,7 @@ export class RecordRefundModalComponent implements OnChanges {
   }
 
   async submitRefund(): Promise<void> {
-    if (this.isSubmitting()) return;
+    if (this.isSubmitting() || !this.staff.roles().includes('finance')) return;
     const currentOrder = this.order;
     if (!currentOrder) {
       return;
@@ -120,7 +123,7 @@ export class RecordRefundModalComponent implements OnChanges {
       return;
     }
 
-    if (paise > currentOrder.remaining_paise) {
+    if (paise > Math.min(currentOrder.remaining_paise, 1_000_000_000)) {
       this.errorMessage.set(
         `Refund amount cannot exceed remaining balance of ${paiseToRupees(currentOrder.remaining_paise)}`,
       );
@@ -133,11 +136,10 @@ export class RecordRefundModalComponent implements OnChanges {
       return;
     }
 
-    const currentMethod = this.method();
+    const currentMethod = currentOrder.payment_method === 'payu' ? 'payu' :
+      this.method() === 'upi' ? 'upi' : 'cash';
     let refValue: string | null = null;
-    if (currentMethod === 'cash') {
-      refValue = null;
-    } else {
+    if (currentMethod === 'upi') {
       const trimmedRef = this.reference().trim();
       if (trimmedRef.length > 0) {
         if (!/^[A-Za-z0-9-]{1,64}$/.test(trimmedRef)) {
@@ -182,7 +184,13 @@ export class RecordRefundModalComponent implements OnChanges {
         this.refundRecorded.emit(res.refund);
         this.close();
       } else {
-        this.errorMessage.set(`Refund not allowed: ${res.reason}`);
+        if (action.body.method === 'payu') {
+          this.errorMessage.set(res.reason === 'collection_not_completed'
+            ? 'Finance can refund online payments after collection.'
+            : 'Refund unavailable. Refresh to check the remaining balance.');
+        } else {
+          this.errorMessage.set(`Refund not allowed: ${res.reason}`);
+        }
       }
     } catch (err: unknown) {
       if (!isUncertainError(err)) this.unresolved.delete(orderId);

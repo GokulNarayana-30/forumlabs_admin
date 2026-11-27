@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { StaffStateService } from '../../core/state/staff-state.service';
+import { defaultRouteForRoles } from '../../core/auth/role-home';
 import { errorText } from '../../core/api/error-text';
 
 @Component({
@@ -57,21 +58,7 @@ export class LoginComponent {
       }
 
       const roles = this.staffState.roles();
-      if (!roles || roles.length === 0) {
-        await this.router.navigateByUrl('/no-access');
-      } else if (roles.includes('super_admin') || roles.includes('booking_dispatch')) {
-        await this.router.navigateByUrl('/bookings');
-      } else if (roles.includes('phlebotomist')) {
-        await this.router.navigateByUrl('/field');
-      } else if (roles.includes('catalog_manager')) {
-        await this.router.navigateByUrl('/catalog');
-      } else if (roles.includes('lab_staff') || roles.includes('report_approver')) {
-        await this.router.navigateByUrl('/reports');
-      } else if (roles.includes('support')) {
-        await this.router.navigateByUrl('/tickets');
-      } else {
-        await this.router.navigateByUrl('/no-access');
-      }
+      await this.router.navigateByUrl(defaultRouteForRoles(roles));
     } catch (err: unknown) {
       this.errorMessage.set(errorText(err, 'Sign-in failed, please try again.'));
     } finally {

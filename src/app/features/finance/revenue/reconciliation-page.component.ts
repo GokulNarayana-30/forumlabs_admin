@@ -4,6 +4,7 @@ import {
   ReconciliationService,
   ReconciliationResult,
   ReconciliationRow,
+  PayuReconciliationDay,
   MISMATCH_LABELS,
   ReconMismatch,
 } from './reconciliation.service';
@@ -12,8 +13,22 @@ import { formatInr } from '../../marketing/inr';
 import { errorText } from '../../../core/api/error-text';
 import { UiTagComponent } from '../../../shared/ui/ui-tag.component';
 import { ExportDialogComponent } from './export-dialog.component';
+import { RevenueExportDataset } from './revenue.service';
 
 const YMD_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+
+const payuFindings: Readonly<Record<string, string>> = {
+  unsettled: 'Awaiting settlement',
+  missing_provider_capture: 'Capture missing from PayU',
+  orphan_provider_capture: 'Capture missing from the ledger',
+  capture_amount_mismatch: 'Capture amount differs',
+  missing_provider_refund: 'Refund missing from PayU',
+  orphan_provider_refund: 'Refund missing from the ledger',
+  refund_amount_mismatch: 'Refund amount differs',
+  settlement_net_mismatch: 'Settlement net differs',
+  report_incomplete: 'Report incomplete',
+  ledger_limit: 'Ledger range exceeded the reconciliation limit',
+};
 
 @Component({
   selector: 'app-reconciliation-page',
@@ -34,7 +49,10 @@ export class ReconciliationPageComponent implements OnInit {
   readonly showOnlyMismatches = signal(false);
   readonly showExportDialog = signal(false);
 
-  openExportDialog(): void {
+  readonly exportDataset = signal<RevenueExportDataset>('reconciliation');
+
+  openExportDialog(dataset: RevenueExportDataset = 'reconciliation'): void {
+    this.exportDataset.set(dataset);
     this.showExportDialog.set(true);
   }
 
@@ -130,6 +148,22 @@ export class ReconciliationPageComponent implements OnInit {
         this.loading.set(false);
       }
     }
+  }
+
+  payuStatus(day: PayuReconciliationDay): string {
+    switch (day.status) {
+      case 'unavailable': return 'Settlement data unavailable';
+      case 'incomplete': return 'Report incomplete';
+      case 'stale': return 'Last complete snapshot · stale';
+      case 'complete':
+        if (day.finding_codes.some((code) => code !== 'unsettled')) return 'Mismatch';
+        if (day.finding_codes.includes('unsettled')) return 'Awaiting settlement';
+        return 'Reconciled';
+    }
+  }
+
+  payuFinding(code: string): string {
+    return Object.hasOwn(payuFindings, code) ? payuFindings[code]! : 'Unrecognized reconciliation finding';
   }
 
   formatInr(paise: number | null | undefined): string {

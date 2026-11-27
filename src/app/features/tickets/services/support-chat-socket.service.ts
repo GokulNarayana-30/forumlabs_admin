@@ -246,6 +246,7 @@ export class SupportChatSocketService implements OnDestroy {
 
   disconnect(code = 1000, reason = 'client_disconnect'): void {
     this.manualClose = true;
+    this.permanentStop = false;
     this.started = false;
     this.connectionGeneration += 1;
     this.clearSocketTimers();

@@ -3,7 +3,9 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
   BookingsService,
+  CANCELLATION_REASON_OPTIONS,
   StaffOrderListItemDto,
+  cancelReasonLabel,
   getIstTodayString,
   shiftDate,
   ORDER_STATUS_LABELS,
@@ -12,6 +14,7 @@ import {
   isRecorded,
   orderStatusLabel,
 } from '../../services/bookings.service';
+import { formatPaise } from '../../../../shared/utils/money';
 import { StaffStateService } from '../../../../core/state/staff-state.service';
 import { isAssignableStatus } from '../../../dispatch/assignable-status';
 import { AddPersonModalComponent } from '../../../field/add-person-modal.component';
@@ -42,6 +45,10 @@ export class BookingListComponent implements OnInit {
   readonly staffState = inject(StaffStateService);
 
   readonly selectedDate = signal<string>(getIstTodayString());
+  readonly useDateRange = signal<boolean>(false);
+  readonly fromDate = signal<string>(getIstTodayString());
+  readonly toDate = signal<string>(getIstTodayString());
+  readonly searchQuery = signal<string>('');
   readonly selectedStatus = signal<string>('all');
   readonly orders = signal<StaffOrderListItemDto[]>([]);
   readonly isLoading = signal<boolean>(false);
@@ -54,19 +61,19 @@ export class BookingListComponent implements OnInit {
   /** The order whose receive-at-lab is waiting for a confirmation click (WR-22). */
   readonly confirmingReceiveOrderId = signal<string | null>(null);
   readonly confirmingCancelOrderId = signal<string | null>(null);
+  readonly pendingCancelReason = signal<string>('');
 
   readonly detailDrawerVisible = signal<boolean>(false);
   readonly selectedOrderId = signal<string | null>(null);
 
+  readonly cancelReasons = CANCELLATION_REASON_OPTIONS;
+  readonly cancelReasonText = cancelReasonLabel;
+  readonly formatAmount = formatPaise;
+
   // Keys are canonical OrderStatus values (the API filters on them unchanged), WR-14.
-  private static readonly FILTER_STATUSES: readonly OrderStatus[] = [
-    'confirmed',
-    'phlebotomist_assigned',
-    'on_the_way',
-    'arrived',
-    'collected',
-    'received_by_lab',
-  ];
+  private static readonly FILTER_STATUSES: readonly OrderStatus[] = Object.keys(
+    ORDER_STATUS_LABELS,
+  ) as OrderStatus[];
 
   readonly statusOptions: StatusFilterOption[] = [
     { key: 'all', label: 'All' },
@@ -83,10 +90,40 @@ export class BookingListComponent implements OnInit {
   }
 
   async loadOrders(): Promise<void> {
+    if (this.useDateRange()) {
+      const from = this.fromDate();
+      const to = this.toDate();
+      if (!from || !to) {
+        this.errorMessage.set('Please select both From and To dates.');
+        return;
+      }
+      if (from > to) {
+        this.errorMessage.set('From date cannot be after To date.');
+        return;
+      }
+      const diffDays =
+        Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) +
+        1;
+      if (diffDays > 31) {
+        this.errorMessage.set('Date range cannot exceed 31 days.');
+        return;
+      }
+    }
+
     this.isLoading.set(true);
     this.errorMessage.set('');
     try {
-      const data = await this.bookingsService.getOrders(this.selectedDate(), this.selectedStatus());
+      const query = this.searchQuery().trim();
+      const data =
+        this.useDateRange() || query.length > 0
+          ? await this.bookingsService.getOrders({
+              date: this.useDateRange() ? undefined : this.selectedDate(),
+              from: this.useDateRange() ? this.fromDate() : undefined,
+              to: this.useDateRange() ? this.toDate() : undefined,
+              status: this.selectedStatus(),
+              search: query || undefined,
+            })
+          : await this.bookingsService.getOrders(this.selectedDate(), this.selectedStatus());
       this.orders.set(data);
     } catch (err: unknown) {
       const message = errorText(err, 'Failed to load bookings');
@@ -94,6 +131,87 @@ export class BookingListComponent implements OnInit {
     } finally {
       this.isLoading.set(false);
     }
+  }
+
+  async toggleDateRange(): Promise<void> {
+    const next = !this.useDateRange();
+    this.useDateRange.set(next);
+    if (next) {
+      this.fromDate.set(shiftDate(this.selectedDate(), -6));
+      this.toDate.set(this.selectedDate());
+    }
+    await this.loadOrders();
+  }
+
+  async applyFilters(): Promise<void> {
+    await this.loadOrders();
+  }
+
+  async clearSearch(): Promise<void> {
+    this.searchQuery.set('');
+    await this.loadOrders();
+  }
+
+  startCancelConfirm(orderId: string): void {
+    this.pendingCancelReason.set('');
+    this.confirmingCancelOrderId.set(orderId);
+  }
+
+  dismissCancelConfirm(): void {
+    this.pendingCancelReason.set('');
+    this.confirmingCancelOrderId.set(null);
+  }
+
+  private csvCell(value: unknown): string {
+    const str = value == null ? '' : String(value);
+    const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+    return `"${safe.replace(/"/g, '""')}"`;
+  }
+
+  exportCsv(): void {
+    const rows = this.orders();
+    if (rows.length === 0) return;
+    const header = [
+      'Booking Ref',
+      'Status',
+      'Cancel Reason',
+      'Payment Status',
+      'Amount (INR)',
+      'Slot Start',
+      'Patients',
+      'Tests',
+      'Area',
+      'Pincode',
+      'Phlebotomist',
+    ];
+    const lines = [
+      header.map((h) => this.csvCell(h)).join(','),
+      ...rows.map((order) =>
+        [
+          order.booking_ref,
+          this.statusLabel(order.status),
+          order.cancel_reason_code ? this.cancelReasonText(order.cancel_reason_code) : '',
+          order.payment_status,
+          formatPaise(order.total_paise ?? 0),
+          order.slot.starts_at,
+          this.getPatientNames(order),
+          this.getTestNames(order),
+          order.address.area,
+          order.address.pincode,
+          order.assigned_phlebotomist?.name ?? 'Unassigned',
+        ]
+          .map((cell) => this.csvCell(cell))
+          .join(','),
+      ),
+    ];
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    const label = this.useDateRange() ? `${this.fromDate()}_to_${this.toDate()}` : this.selectedDate();
+    link.download = `forum-bookings-${label}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
   }
 
   async previousDay(): Promise<void> {
@@ -193,14 +311,19 @@ export class BookingListComponent implements OnInit {
   }
 
   async cancelBooking(order: StaffOrderListItemDto): Promise<void> {
+    const reasonCode = this.pendingCancelReason().trim();
     this.confirmingCancelOrderId.set(null);
+    this.pendingCancelReason.set('');
     if (!this.canCancel(order)) {
       return;
     }
 
     try {
       this.isLoading.set(true);
-      const res = await this.bookingsService.recordEvent(order.order_id, { kind: 'cancelled' });
+      const payload = reasonCode
+        ? { kind: 'cancelled', reason_code: reasonCode }
+        : { kind: 'cancelled' };
+      const res = await this.bookingsService.recordEvent(order.order_id, payload);
       await this.loadOrders();
       // After the reload: loadOrders clears the error line.
       if (isRecorded(res)) {

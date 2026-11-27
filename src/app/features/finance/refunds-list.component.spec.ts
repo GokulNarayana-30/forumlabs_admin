@@ -1,3 +1,4 @@
+import { StaffStateService } from '../../core/state/staff-state.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { describe, expect, it, beforeEach, vi } from 'vitest';
@@ -54,7 +55,10 @@ describe('RefundsListComponent and RecordRefundModalComponent', () => {
 
     await TestBed.configureTestingModule({
       imports: [RefundsListComponent, RecordRefundModalComponent],
-      providers: [{ provide: RefundsService, useValue: mockRefundsService }],
+      providers: [
+        { provide: RefundsService, useValue: mockRefundsService },
+        { provide: StaffStateService, useValue: { roles: () => ['finance'] } },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(RefundsListComponent);
@@ -69,6 +73,26 @@ describe('RefundsListComponent and RecordRefundModalComponent', () => {
     const modalDebugEl = fixture.debugElement.query(By.directive(RecordRefundModalComponent));
     return modalDebugEl.componentInstance as RecordRefundModalComponent;
   }
+
+  it('reserves an online refund without allowing cash or entering provider data', async () => {
+    component.currentOrder.set({ ...mockOrder, payment_method: 'payu' });
+    component.openRecordRefund();
+    fixture.detectChanges();
+    const modal = getModal();
+    expect(modal.method()).toBe('payu');
+    expect(fixture.nativeElement.querySelector('input[value=cash]')).toBeNull();
+    modal.amountRs.set('2.00');
+    modal.reason.set('Test refund');
+    mockRefundsService.recordRefund.mockResolvedValue({
+      kind: 'refund_recorded',
+      refund: { ...mockRefund1, order_id: mockOrder.order_id, method: 'payu', status: 'pending', ledger_id: null, amount_paise: 200 },
+    });
+    await modal.submitRefund();
+    expect(mockRefundsService.recordRefund).toHaveBeenCalledWith(mockOrder.order_id,
+      { method: 'payu', amount_paise: 200, reason: 'Test refund', reference: null }, expect.any(String));
+    expect(component.currentOrder()?.refunded_paise).toBe(mockOrder.refunded_paise);
+    expect(component.successMessage()).toContain('pending');
+  });
 
   it('renders order card with booking ref, formatted amounts, and recent refunds table', async () => {
     const compiled = fixture.nativeElement as HTMLElement;

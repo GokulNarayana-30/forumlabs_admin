@@ -38,6 +38,7 @@ const DATASETS: readonly DatasetOption[] = [
   { id: 'collected_daily', label: 'Money collected by day' },
   { id: 'breakdown', label: 'Breakdown' },
   { id: 'reconciliation', label: 'Reconciliation' },
+  { id: 'payu_reconciliation', label: 'PayU reconciliation' },
 ] as const;
 
 const DIMENSIONS: readonly DimensionOption[] = [
@@ -194,7 +195,7 @@ export class ExportDialogComponent implements OnInit, OnChanges {
   }
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes['defaultDataset'] && !this.userSelectedDataset) {
+    if ((changes['defaultDataset'] || (changes['visible'] && this.visible())) && !this.userSelectedDataset) {
       this.selectedDataset.set(this.defaultDataset());
     }
     if (changes['defaultDimension'] && !this.userSelectedDimension) {
@@ -235,7 +236,7 @@ export class ExportDialogComponent implements OnInit, OnChanges {
     const toUtc = Date.UTC(ty, tm - 1, td);
 
     const days = Math.round((toUtc - fromUtc) / (24 * 60 * 60 * 1000)) + 1;
-    if (this.selectedDataset() === 'reconciliation' && days > 31) {
+    if (['reconciliation', 'payu_reconciliation'].includes(this.selectedDataset()) && days > 31) {
       this.errorText.set('Reconciliation export allows at most 31 days.');
       return;
     }

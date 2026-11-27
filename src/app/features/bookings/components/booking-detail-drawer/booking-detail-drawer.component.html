@@ -25,13 +25,20 @@
               </span>
             }
           </div>
-          <p class="text-xs text-surface-500 mt-0.5">
-            Payment Status:
-            <span class="font-medium text-surface-700">{{ order()?.payment_status }}</span>
-            @if (order(); as o) {
-              <span class="text-surface-500"> · Total ₹{{ (o.total_paise / 100).toFixed(2) }}</span>
-            }
-          </p>
+          @if (order(); as booking) {
+            <div data-testid="booking-payment" class="mt-1 space-y-1 text-xs text-surface-500">
+              <p>
+                Payment: <span class="font-medium text-surface-700">{{ paymentStatus(booking) }}</span>
+                <span> · Total ₹{{ (booking.total_paise / 100).toFixed(2) }}</span>
+              </p>
+              @if (booking.payment_status === 'paid' && booking.payu_transaction_id) {
+                <p>PayU transaction: <span class="font-mono">{{ booking.payu_transaction_id }}</span></p>
+              }
+              @if (refundStatus(booking); as refund) {
+                <p>{{ refund }}</p>
+              }
+            </div>
+          }
         </div>
 
         <button
@@ -56,6 +63,16 @@
             {{ errorMessage() }}
           </div>
         } @else if (order(); as ord) {
+          @if ((ord.status === 'cancelled' || ord.status === 'refunded') && orderCancelReason(ord)) {
+            <div
+              class="p-4 rounded-xl bg-red-50 border border-red-200 text-sm text-red-800"
+              role="status"
+            >
+              <span class="font-semibold">Cancellation Reason:</span>
+              {{ cancelReasonText(orderCancelReason(ord)) }}
+            </div>
+          }
+
           <!-- Slot & Address Section -->
           <div class="bg-surface-50 rounded-2xl p-5 border border-surface-200 space-y-3">
             <h3 class="text-xs font-bold uppercase tracking-wider text-surface-500">
@@ -142,9 +159,9 @@
           </div>
 
           <!-- Attributed Doctor Section (DOC-01, DOC-02) -->
-          <div class="space-y-3">
-            <app-order-doctor-tag [orderId]="ord.order_id" />
-          </div>
+          @if (ord.status !== 'payment_pending') {
+            <div class="space-y-3"><app-order-doctor-tag [orderId]="ord.order_id" /></div>
+          }
 
           <!-- Chronological Timeline Section (B-10) -->
           <div class="space-y-3">

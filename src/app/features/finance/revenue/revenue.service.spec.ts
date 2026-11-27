@@ -75,6 +75,18 @@ describe('RevenueService', () => {
       params: { from: '2026-09-28', to: '2026-10-27', granularity: 'day' },
     });
     expect(result).toBe(mockSummary);
+
+    const mixed = structuredClone(mockSummary);
+    Object.assign(mixed.collected.totals, {
+      payu_collected_paise: 25000, payu_refunded_paise: 30000, net_payu_paise: -5000,
+      payu_collections_count: 2, payu_refunds_count: 1,
+    });
+    mockApi.get.mockReturnValue(of(mixed));
+    await expect(service.getSummary({ from: mixed.from, to: mixed.to, granularity: 'day' }))
+      .resolves.toMatchObject({ collected: { totals: { net_payu_paise: -5000, payu_collections_count: 2 } } });
+    Object.assign(mixed.collected.totals, { net_payu_paise: 'wrong' });
+    await expect(service.getSummary({ from: mixed.from, to: mixed.to, granularity: 'day' })).rejects.toThrow();
+
   });
 
   it('getBreakdown calls /staff/finance/revenue/breakdowns/{dimension} with exact params', async () => {

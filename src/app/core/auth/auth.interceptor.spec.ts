@@ -12,6 +12,7 @@ describe('authInterceptor (Origin-Scoped Token Security)', () => {
   beforeEach(() => {
     mockAuthService = {
       getSession: vi.fn().mockReturnValue({ access_token: 'valid-staff-jwt-token' }),
+      tryRefreshSession: vi.fn().mockResolvedValue(null),
       signOut: vi.fn().mockResolvedValue(undefined),
     };
 
@@ -71,14 +72,46 @@ describe('authInterceptor (Origin-Scoped Token Security)', () => {
     req2.flush({});
   });
 
-  it('intercepts 401 Unauthorized response and triggers authService.signOut()', () => {
-    http.get('http://localhost:3000/v1/staff/orders').subscribe({
-      error: () => {},
+  it('intercepts 401 Unauthorized response and triggers authService.signOut() when refresh returns null', async () => {
+    const promise = new Promise<void>((resolve) => {
+      http.get('http://localhost:3000/v1/staff/orders').subscribe({
+        error: () => resolve(),
+      });
     });
 
     const req = httpMock.expectOne('http://localhost:3000/v1/staff/orders');
     req.flush('Unauthorized', { status: 401, statusText: 'Unauthorized' });
+    await promise;
 
-    expect(mockAuthService.signOut).toHaveBeenCalled();
+    expect(mockAuthService.tryRefreshSession).toHaveBeenCalledTimes(1);
+    expect(mockAuthService.signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it('silently refreshes token on 401 and retries once with X-Auth-Retried', async () => {
+    mockAuthService.tryRefreshSession.mockResolvedValue('refreshed-jwt-token');
+    let result: unknown = null;
+
+    const promise = new Promise<void>((resolve) => {
+      http.get('http://localhost:3000/v1/staff/orders').subscribe({
+        next: (data) => {
+          result = data;
+          resolve();
+        },
+      });
+    });
+
+    const req1 = httpMock.expectOne('http://localhost:3000/v1/staff/orders');
+    expect(req1.request.headers.get('Authorization')).toBe('Bearer valid-staff-jwt-token');
+    req1.flush('Expired', { status: 401, statusText: 'Unauthorized' });
+
+    await Promise.resolve();
+    const req2 = httpMock.expectOne('http://localhost:3000/v1/staff/orders');
+    expect(req2.request.headers.get('Authorization')).toBe('Bearer refreshed-jwt-token');
+    expect(req2.request.headers.get('X-Auth-Retried')).toBe('1');
+    req2.flush({ ok: true });
+
+    await promise;
+    expect(result).toEqual({ ok: true });
+    expect(mockAuthService.signOut).not.toHaveBeenCalled();
   });
 });

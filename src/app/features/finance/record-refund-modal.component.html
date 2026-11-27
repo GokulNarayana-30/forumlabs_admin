@@ -15,6 +15,7 @@
       <button
         type="button"
         (click)="close()"
+        [disabled]="isSubmitting()"
         class="rounded-lg p-1.5 text-surface-400 hover:bg-surface-100 hover:text-surface-700"
       >
         <span class="sr-only">Close</span>
@@ -86,7 +87,8 @@
         <label class="block text-xs font-medium text-surface-700 mb-1">
           Refund Method <span class="text-red-500 font-bold">*</span>
         </label>
-        <div class="flex items-center gap-4">
+        <p *ngIf="order?.payment_method === 'payu'" class="text-sm">PayU · original payment method</p>
+        <div *ngIf="order?.payment_method !== 'payu'" class="flex items-center gap-4">
           <label class="inline-flex items-center gap-2 text-xs text-surface-700 cursor-pointer">
             <input
               type="radio"

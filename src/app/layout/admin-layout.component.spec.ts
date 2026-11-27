@@ -85,6 +85,7 @@ describe('AdminLayoutComponent', () => {
     rolesSignal.set(['super_admin']);
     fixture.detectChanges();
     const navText = fixture.nativeElement.textContent;
+    expect(navText).toContain('Overview');
     expect(navText).toContain('Bookings');
     expect(navText).toContain('Field / Collection');
     expect(navText).toContain('Catalog');
@@ -188,7 +189,7 @@ describe('AdminLayoutComponent', () => {
     rolesSignal.set(['booking_dispatch']);
     fixture.detectChanges();
     const labels = component.navItems().map((i: { label: string }) => i.label);
-    expect(labels).toEqual(['Bookings', 'Patient Search', 'Dispatch', 'Slots', 'Samples']);
+    expect(labels).toEqual(['Overview', 'Bookings', 'Patient Search', 'Dispatch', 'Slots', 'Samples']);
   });
 
   it('filters navigation strictly for finance role', () => {

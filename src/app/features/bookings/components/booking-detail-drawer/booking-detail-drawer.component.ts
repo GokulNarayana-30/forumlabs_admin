@@ -10,7 +10,11 @@ import {
   signal,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { BookingsService, StaffOrderView } from '../../services/bookings.service';
+import {
+  BookingsService,
+  StaffOrderView,
+  cancelReasonLabel,
+} from '../../services/bookings.service';
 import { errorText } from '../../../../core/api/error-text';
 import { OrderDoctorTagComponent } from '../../../doctors/order-doctor-tag.component';
 
@@ -30,6 +34,15 @@ export class BookingDetailDrawerComponent implements OnInit, OnChanges {
   readonly order = signal<StaffOrderView | null>(null);
   readonly isLoading = signal<boolean>(false);
   readonly errorMessage = signal<string>('');
+  readonly cancelReasonText = cancelReasonLabel;
+
+  orderCancelReason(ord: StaffOrderView): string | null {
+    if (ord.cancel_reason_code) return ord.cancel_reason_code;
+    const cancelEv = [...(ord.events ?? [])]
+      .reverse()
+      .find((ev) => ev.kind === 'cancelled' && ev.reason_code);
+    return cancelEv?.reason_code ?? null;
+  }
 
   async ngOnInit(): Promise<void> {
     if (this.visible && this.orderId) {
@@ -63,6 +76,24 @@ export class BookingDetailDrawerComponent implements OnInit, OnChanges {
   close(): void {
     this.visible = false;
     this.visibleChange.emit(false);
+  }
+
+  paymentStatus(order: StaffOrderView): string {
+    if (order.payment_status === 'payment_pending') return 'Online payment pending';
+    if (order.payment_status === 'due_at_collection') return 'Pay at collection';
+    if (order.payment_status === 'paid') return order.payu_transaction_id ? 'Paid online (PayU)' : 'Paid';
+    return 'Status unavailable';
+  }
+
+  refundStatus(order: StaffOrderView): string | null {
+    switch (order.refund_status) {
+      case 'pending':
+      case 'submitted': return 'Refund in progress';
+      case 'failed': return 'Refund failed';
+      case 'settled': return 'Refunded';
+      case 'manual_settled': return 'Bank refund recorded';
+      default: return null;
+    }
   }
 
   getStatusClass(status: string): string {

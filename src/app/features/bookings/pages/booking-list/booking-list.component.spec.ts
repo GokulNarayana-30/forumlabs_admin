@@ -326,5 +326,47 @@ describe('BookingListComponent', () => {
       expect(component.successMessage()).toBe('');
       expect(component.errorMessage()).not.toBe('');
     });
+
+    it('sends reason_code when staff picks a cancellation reason', async () => {
+      await show('phlebotomist_assigned');
+      component.startCancelConfirm('order-1');
+      component.pendingCancelReason.set('customer_requested');
+      fixture.detectChanges();
+      buttonByText('Yes, cancel')!.click();
+      await fixture.whenStable();
+      expect(mockBookingsService.recordEvent).toHaveBeenCalledWith('order-1', {
+        kind: 'cancelled',
+        reason_code: 'customer_requested',
+      });
+    });
+  });
+
+  it('exposes all 13 canonical statuses and supports search/date range filtering', async () => {
+    const keys = component.statusOptions.map((o) => o.key);
+    expect(keys).toContain('all');
+    expect(keys).toContain('report_ready');
+    expect(keys).toContain('cancelled');
+    expect(keys).toContain('refunded');
+    expect(keys.length).toBe(14);
+
+    component.searchQuery.set('BK-1001');
+    await component.applyFilters();
+    expect(mockBookingsService.getOrders).toHaveBeenLastCalledWith({
+      date: component.selectedDate(),
+      from: undefined,
+      to: undefined,
+      status: 'all',
+      search: 'BK-1001',
+    });
+
+    await component.toggleDateRange();
+    expect(component.useDateRange()).toBe(true);
+    expect(mockBookingsService.getOrders).toHaveBeenLastCalledWith({
+      date: undefined,
+      from: component.fromDate(),
+      to: component.toDate(),
+      status: 'all',
+      search: 'BK-1001',
+    });
   });
 });

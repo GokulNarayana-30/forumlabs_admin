@@ -1,10 +1,11 @@
-import { Component, OnInit, signal, inject } from '@angular/core';
+import { Component, OnInit, signal, inject, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RefundsService, RefundOrderLookupResult, Refund } from './refunds.service';
+import { RefundsService, RefundOrderLookupResult, Refund, RefundRecovery, isUncertainError } from './refunds.service';
 import { paiseToRupees } from './cash-close.service';
 import { RecordRefundModalComponent } from './record-refund-modal.component';
 import { errorText } from '../../core/api/error-text';
+import { StaffStateService } from '../../core/state/staff-state.service';
 
 @Component({
   selector: 'app-refunds-list',
@@ -14,6 +15,12 @@ import { errorText } from '../../core/api/error-text';
 })
 export class RefundsListComponent implements OnInit {
   private readonly refundsService = inject(RefundsService);
+  private readonly staff = inject(StaffStateService);
+  readonly isFinance = computed(() => this.staff.roles().includes('finance'));
+  readonly recoveryBusy = signal(false);
+  readonly confirmingBank = signal<Refund | null>(null);
+  readonly recoveryMessage = signal('');
+  private readonly unresolvedRecovery = new Map<string, RefundRecovery>();
 
   readonly bookingRefInput = signal<string>('');
   readonly isLookingUp = signal<boolean>(false);
@@ -23,6 +30,10 @@ export class RefundsListComponent implements OnInit {
   readonly isRefundModalVisible = signal<boolean>(false);
   readonly recentRefunds = signal<Refund[]>([]);
   readonly isLoadingRefunds = signal<boolean>(false);
+  readonly isLoadingMore = signal<boolean>(false);
+  readonly nextCursor = signal<string | null>(null);
+  readonly fromDate = signal<string>('');
+  readonly toDate = signal<string>('');
   readonly refundsError = signal<string>('');
   readonly successMessage = signal<string>('');
 
@@ -35,13 +46,45 @@ export class RefundsListComponent implements OnInit {
     this.refundsError.set('');
 
     try {
-      const res = await this.refundsService.listRefunds({ limit: 50 });
+      const res = await this.refundsService.listRefunds({
+        from: this.fromDate() || undefined,
+        to: this.toDate() || undefined,
+        limit: 50,
+      });
       this.recentRefunds.set(res.refunds);
+      this.nextCursor.set(res.next_cursor ?? null);
     } catch (err: unknown) {
       this.refundsError.set(errorText(err, 'Failed to load recent refunds'));
     } finally {
       this.isLoadingRefunds.set(false);
     }
+  }
+
+  async loadMoreRefunds(): Promise<void> {
+    const cursor = this.nextCursor();
+    if (!cursor || this.isLoadingMore()) return;
+    this.isLoadingMore.set(true);
+    this.refundsError.set('');
+    try {
+      const res = await this.refundsService.listRefunds({
+        from: this.fromDate() || undefined,
+        to: this.toDate() || undefined,
+        limit: 50,
+        cursor,
+      });
+      this.recentRefunds.update((prev) => [...prev, ...res.refunds]);
+      this.nextCursor.set(res.next_cursor ?? null);
+    } catch (err: unknown) {
+      this.refundsError.set(errorText(err, 'Failed to load more refunds'));
+    } finally {
+      this.isLoadingMore.set(false);
+    }
+  }
+
+  async clearDateFilter(): Promise<void> {
+    this.fromDate.set('');
+    this.toDate.set('');
+    await this.loadRecentRefunds();
   }
 
   async lookupOrder(): Promise<void> {
@@ -67,7 +110,8 @@ export class RefundsListComponent implements OnInit {
   }
 
   openRecordRefund(): void {
-    this.isRefundModalVisible.set(true);
+    const order = this.currentOrder();
+    if (order && this.isRefundable(order)) this.isRefundModalVisible.set(true);
   }
 
   onRefundRecorded(refund: Refund): void {
@@ -76,7 +120,8 @@ export class RefundsListComponent implements OnInit {
     if (!alreadyListed && order && order.order_id === refund.order_id) {
       this.currentOrder.set({
         ...order,
-        refunded_paise: order.refunded_paise + refund.amount_paise,
+        refunded_paise: refund.ledger_id === null
+          ? order.refunded_paise : order.refunded_paise + refund.amount_paise,
         remaining_paise: Math.max(0, order.remaining_paise - refund.amount_paise),
       });
     }
@@ -96,12 +141,65 @@ export class RefundsListComponent implements OnInit {
         );
     }
     this.successMessage.set(
-      `Refund of ${this.formatPaise(refund.amount_paise)} recorded successfully.`,
+      refund.ledger_id === null
+        ? `PayU refund of ${this.formatPaise(refund.amount_paise)} reserved and pending.`
+        : `Refund of ${this.formatPaise(refund.amount_paise)} recorded successfully.`,
     );
   }
 
   isRefundable(order: RefundOrderLookupResult): boolean {
-    return order.payment_status === 'paid' && order.remaining_paise > 0;
+    return this.isFinance() && order.payment_status === 'paid' && order.remaining_paise > 0;
+  }
+
+  canRecover(refund: Refund, action: RefundRecovery): boolean {
+    const unresolved = this.unresolvedRecovery.get(refund.refund_id);
+    return this.isFinance() && refund.method === 'payu' && refund.status === 'failed' &&
+      (!unresolved || unresolved === action) &&
+      (action === 'retry' ? refund.can_retry === true : refund.can_manual_bank === true);
+  }
+
+  confirmBank(refund: Refund): void {
+    if (!this.recoveryBusy() && this.canRecover(refund, 'manual-bank')) this.confirmingBank.set(refund);
+  }
+
+  async recover(refund: Refund, action: RefundRecovery): Promise<void> {
+    if (this.recoveryBusy() || !this.canRecover(refund, action)) return;
+    if (action === 'manual-bank' && this.confirmingBank()?.refund_id !== refund.refund_id) return;
+    this.confirmingBank.set(null);
+    this.recoveryBusy.set(true);
+    this.recoveryMessage.set('');
+    try {
+      const result = await this.refundsService.recoverRefund(refund.refund_id, action);
+      this.unresolvedRecovery.delete(refund.refund_id);
+      this.recoveryMessage.set(result.kind === 'refund_not_allowed'
+        ? 'Recovery unavailable. Check the refund status before trying again.'
+        : 'Refund action accepted. Check the updated refund status below.');
+      await this.loadRecentRefunds();
+      if (this.currentOrder()?.order_id === refund.order_id) await this.lookupOrder();
+    } catch (error) {
+      if (isUncertainError(error)) {
+        this.unresolvedRecovery.set(refund.refund_id, action);
+        this.recoveryMessage.set('Could not verify the action. Refresh or retry the same action.');
+      } else {
+        this.unresolvedRecovery.delete(refund.refund_id);
+        this.recoveryMessage.set('Refund action refused. Refresh before trying again.');
+        await this.loadRecentRefunds();
+      }
+    } finally {
+      this.recoveryBusy.set(false);
+    }
+  }
+
+  refundStatus(refund: Refund): string {
+    switch (refund.status) {
+      case 'pending': return 'Pending';
+      case 'submitted': return 'Awaiting PayU';
+      case 'failed': return 'Failed';
+      case 'released': return 'Released';
+      case 'settled': return 'Refunded';
+      case 'manual_settled': return 'Bank payout recorded';
+      default: return refund.method === 'cash' || refund.method === 'upi' ? 'Recorded' : 'Status unavailable';
+    }
   }
 
   formatPaise(paise: number): string {

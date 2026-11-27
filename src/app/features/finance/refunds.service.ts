@@ -4,22 +4,34 @@ import { ApiClient } from '../../core/api/api-client.service';
 
 export interface Refund {
   refund_id: string;
-  ledger_id: string;
+  ledger_id: string | null;
   order_id: string;
+  booking_ref?: string | null;
   attempt_id: string;
   amount_paise: number;
-  method: 'cash' | 'upi';
+  method: RefundMethod | 'bank';
   reason: string;
   reference: string | null;
   recorded_at: string;
-  recorded_by: string;
+  recorded_by: string | null;
+  status?: 'pending' | 'submitted' | 'failed' | 'released' | 'settled' | 'manual_settled';
+  failure_code?: 'provider_refund_failed';
+  can_retry?: boolean;
+  can_manual_bank?: boolean;
 }
+
+export type RefundMethod = 'cash' | 'upi' | 'payu';
+export type RefundRecovery = 'retry' | 'manual-bank';
+type RefundRecoveryResult =
+  | { kind: 'refund_retried' | 'refund_manual_settled'; refund_id: string }
+  | RefundNotAllowedResult;
 
 export interface RefundOrderLookupResult {
   kind: 'refund_order';
   order_id: string;
   booking_ref: string;
   payment_status: string;
+  payment_method?: RefundMethod;
   total_paid_paise: number;
   refunded_paise: number;
   remaining_paise: number;
@@ -89,7 +101,7 @@ export class RefundsService {
     orderId: string,
     body: {
       amount_paise: number;
-      method: 'cash' | 'upi';
+      method: RefundMethod;
       reason: string;
       reference?: string | null;
     },
@@ -103,7 +115,7 @@ export class RefundsService {
       amount_paise: body.amount_paise,
       method: body.method,
       reason: body.reason,
-      reference: body.method === 'cash' ? undefined : (body.reference ?? undefined),
+      reference: body.method === 'upi' ? (body.reference ?? undefined) : undefined,
     };
 
     try {
@@ -125,6 +137,23 @@ export class RefundsService {
         this.retireAttemptId(actionKey);
       }
       throw err;
+    }
+  }
+
+  async recoverRefund(refundId: string, action: RefundRecovery): Promise<RefundRecoveryResult> {
+    const actionKey = `recovery:${refundId}:${action}`;
+    const key = this.getOrCreateAttemptId(actionKey);
+    try {
+      const response = await firstValueFrom(this.api.post<RefundRecoveryResult>(
+        `/staff/finance/refunds/${encodeURIComponent(refundId)}/${action}`,
+        action === 'manual-bank' ? { reason: 'provider_refund_failed' } : {},
+        { headers: { 'Idempotency-Key': key } },
+      ));
+      this.retireAttemptId(actionKey);
+      return response;
+    } catch (error) {
+      if (!isUncertainError(error)) this.retireAttemptId(actionKey);
+      throw error;
     }
   }
 

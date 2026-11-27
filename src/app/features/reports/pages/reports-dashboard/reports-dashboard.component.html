@@ -8,6 +8,14 @@
       </p>
     </div>
     <div class="flex flex-wrap items-center gap-3">
+      <input
+        type="text"
+        [value]="searchQuery()"
+        (input)="searchQuery.set($any($event.target).value)"
+        placeholder="Search ref, patient, reg no..."
+        aria-label="Search reports"
+        class="px-3 py-1.5 rounded-lg border border-surface-300 text-sm text-surface-900 bg-white w-56 focus:outline-none focus:border-primary-500"
+      />
       <ui-button
         label="Refresh"
         icon="pi pi-refresh"
@@ -60,6 +68,48 @@
         [class.text-surface-600]="activeTab() !== 'approval'"
       >
         {{ approvalQueue().length }}
+      </span>
+    </button>
+
+    <button
+      type="button"
+      (click)="selectTab('released')"
+      [class.border-primary-600]="activeTab() === 'released'"
+      [class.text-primary-600]="activeTab() === 'released'"
+      [class.border-transparent]="activeTab() !== 'released'"
+      [class.text-surface-600]="activeTab() !== 'released'"
+      class="pb-3 px-2 font-medium text-sm border-b-2 flex items-center gap-2 transition-colors cursor-pointer"
+    >
+      <span>Released</span>
+      <span
+        class="text-xs px-2 py-0.5 rounded-full font-semibold"
+        [class.bg-primary-100]="activeTab() === 'released'"
+        [class.text-primary-800]="activeTab() === 'released'"
+        [class.bg-surface-100]="activeTab() !== 'released'"
+        [class.text-surface-600]="activeTab() !== 'released'"
+      >
+        {{ releasedQueue().length }}
+      </span>
+    </button>
+
+    <button
+      type="button"
+      (click)="selectTab('withdrawn')"
+      [class.border-primary-600]="activeTab() === 'withdrawn'"
+      [class.text-primary-600]="activeTab() === 'withdrawn'"
+      [class.border-transparent]="activeTab() !== 'withdrawn'"
+      [class.text-surface-600]="activeTab() !== 'withdrawn'"
+      class="pb-3 px-2 font-medium text-sm border-b-2 flex items-center gap-2 transition-colors cursor-pointer"
+    >
+      <span>Withdrawn</span>
+      <span
+        class="text-xs px-2 py-0.5 rounded-full font-semibold"
+        [class.bg-primary-100]="activeTab() === 'withdrawn'"
+        [class.text-primary-800]="activeTab() === 'withdrawn'"
+        [class.bg-surface-100]="activeTab() !== 'withdrawn'"
+        [class.text-surface-600]="activeTab() !== 'withdrawn'"
+      >
+        {{ withdrawnQueue().length }}
       </span>
     </button>
   </div>
@@ -125,7 +175,7 @@
               </td>
             </tr>
           } @else {
-            @for (item of intakeQueue(); track $index) {
+            @for (item of filterQueue(intakeQueue()); track $index) {
               <tr
                 role="row"
                 class="hover:bg-surface-50 transition-colors border-b border-surface-100 last:border-0"
@@ -263,7 +313,7 @@
               </td>
             </tr>
           } @else {
-            @for (item of approvalQueue(); track $index) {
+            @for (item of filterQueue(approvalQueue()); track $index) {
               <tr
                 role="row"
                 class="hover:bg-surface-50 transition-colors border-b border-surface-100 last:border-0"
@@ -340,10 +390,106 @@
                 </td>
               </tr>
             }
-            @if (approvalQueue().length === 0) {
+            @if (filterQueue(approvalQueue()).length === 0) {
               <tr role="row">
                 <td role="cell" colspan="8" class="text-center py-8 text-surface-500 text-sm">
                   No draft reports awaiting approval.
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Released & Withdrawn Queue Table -->
+  <div
+    *ngIf="activeTab() === 'released' || activeTab() === 'withdrawn'"
+    class="bg-surface-0 border border-surface-200 rounded-xl overflow-hidden shadow-xs"
+  >
+    <div class="overflow-x-auto">
+      <table role="table" class="admin-responsive-table w-full text-left">
+        <thead class="bg-surface-50 border-b border-surface-200">
+          <tr role="row">
+            <th scope="col" class="text-xs font-semibold uppercase tracking-wider text-surface-600 py-3 px-4">Booking Ref</th>
+            <th scope="col" class="text-xs font-semibold uppercase tracking-wider text-surface-600 py-3 px-4">Patient</th>
+            <th scope="col" class="text-xs font-semibold uppercase tracking-wider text-surface-600 py-3 px-4">Tests</th>
+            <th scope="col" class="text-xs font-semibold uppercase tracking-wider text-surface-600 py-3 px-4">Reg No</th>
+            <th scope="col" class="text-xs font-semibold uppercase tracking-wider text-surface-600 py-3 px-4">Version</th>
+            <th scope="col" class="text-xs font-semibold uppercase tracking-wider text-surface-600 py-3 px-4">Uploaded At</th>
+            <th scope="col" class="text-xs font-semibold uppercase tracking-wider text-surface-600 py-3 px-4 text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody role="rowgroup">
+          @if (loading()) {
+            <tr role="row">
+              <td colspan="99" class="text-center py-8 text-surface-500 text-sm" role="status">
+                Loading…
+              </td>
+            </tr>
+          } @else {
+            @for (
+              item of filterQueue(activeTab() === 'released' ? releasedQueue() : withdrawnQueue());
+              track $index
+            ) {
+              <tr role="row" class="hover:bg-surface-50 transition-colors border-b border-surface-100 last:border-0">
+                <td role="cell" data-label="Booking Ref" class="py-3 px-4 font-mono text-sm font-semibold text-surface-900">
+                  {{ item.booking_ref }}
+                </td>
+                <td role="cell" data-label="Patient" class="py-3 px-4 text-sm">
+                  <div class="font-medium text-surface-900">{{ item.patient_name }}</div>
+                  <div class="text-xs text-surface-500 font-mono">{{ item.patient_code }}</div>
+                </td>
+                <td role="cell" data-label="Tests" class="py-3 px-4 text-sm text-surface-700">
+                  <div class="flex flex-wrap gap-1">
+                    <span
+                      *ngFor="let test of item.test_names"
+                      class="inline-block px-2 py-0.5 bg-surface-100 text-surface-800 text-xs rounded"
+                    >
+                      {{ test }}
+                    </span>
+                  </div>
+                </td>
+                <td role="cell" data-label="Reg No" class="py-3 px-4 font-mono text-sm text-surface-800">
+                  {{ item.reg_no || '-' }}
+                </td>
+                <td role="cell" data-label="Version" class="py-3 px-4 text-sm">
+                  <span class="inline-block px-2 py-0.5 bg-primary-50 text-primary-700 font-mono text-xs rounded font-bold">
+                    v{{ item.version }}
+                  </span>
+                </td>
+                <td role="cell" data-label="Uploaded At" class="py-3 px-4 text-xs text-surface-500">
+                  {{ item.uploaded_at | date: 'medium' }}
+                </td>
+                <td role="cell" data-label="Actions" class="py-3 px-4 text-sm text-right space-x-2">
+                  <div class="admin-row-actions">
+                    <ui-button
+                      label="Preview"
+                      icon="pi pi-eye"
+                      size="small"
+                      [outlined]="true"
+                      (onClick)="openPreview(item)"
+                    ></ui-button>
+
+                    @if (activeTab() === 'released' && canWithdraw()) {
+                      <ui-button
+                        label="Withdraw"
+                        icon="pi pi-ban"
+                        size="small"
+                        severity="danger"
+                        [outlined]="true"
+                        (onClick)="openWithdraw(item)"
+                      ></ui-button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            }
+            @if (filterQueue(activeTab() === 'released' ? releasedQueue() : withdrawnQueue()).length === 0) {
+              <tr role="row">
+                <td role="cell" colspan="7" class="text-center py-8 text-surface-500 text-sm">
+                  {{ activeTab() === 'released' ? 'No released reports found.' : 'No withdrawn reports found.' }}
                 </td>
               </tr>
             }

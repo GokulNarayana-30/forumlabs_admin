@@ -33,10 +33,13 @@ export class ReportsDashboardComponent implements OnInit {
   readonly staffState = inject(StaffStateService);
   private readonly messageService = inject(ToastService);
 
-  readonly activeTab = signal<'intake' | 'approval'>('intake');
+  readonly activeTab = signal<'intake' | 'approval' | 'released' | 'withdrawn'>('intake');
   readonly loading = signal<boolean>(false);
+  readonly searchQuery = signal<string>('');
   readonly intakeQueue = signal<StaffReportQueueItem[]>([]);
   readonly approvalQueue = signal<StaffReportQueueItem[]>([]);
+  readonly releasedQueue = signal<StaffReportQueueItem[]>([]);
+  readonly withdrawnQueue = signal<StaffReportQueueItem[]>([]);
 
   // Dialog state
   readonly uploadDialogVisible = signal<boolean>(false);
@@ -55,12 +58,16 @@ export class ReportsDashboardComponent implements OnInit {
   async loadQueues(): Promise<void> {
     this.loading.set(true);
     try {
-      const [intake, approval] = await Promise.all([
+      const [intake, approval, released, withdrawn] = await Promise.all([
         this.reportsService.getQueues('intake'),
         this.reportsService.getQueues('approval'),
+        this.reportsService.getQueues('released'),
+        this.reportsService.getQueues('withdrawn'),
       ]);
       this.intakeQueue.set(intake);
       this.approvalQueue.set(approval);
+      this.releasedQueue.set(released);
+      this.withdrawnQueue.set(withdrawn);
     } catch {
       this.messageService.add({
         severity: 'error',
@@ -72,8 +79,27 @@ export class ReportsDashboardComponent implements OnInit {
     }
   }
 
-  selectTab(tab: 'intake' | 'approval'): void {
+  selectTab(tab: 'intake' | 'approval' | 'released' | 'withdrawn'): void {
     this.activeTab.set(tab);
+  }
+
+  filterQueue(items: StaffReportQueueItem[]): StaffReportQueueItem[] {
+    const q = this.searchQuery().trim().toLowerCase();
+    if (!q) return items;
+    return items.filter(
+      (item) =>
+        item.booking_ref.toLowerCase().includes(q) ||
+        item.patient_name.toLowerCase().includes(q) ||
+        item.patient_code.toLowerCase().includes(q) ||
+        (item.reg_no ?? '').toLowerCase().includes(q) ||
+        item.test_names.some((t) => t.toLowerCase().includes(q)),
+    );
+  }
+
+  get canWithdrawReport(): boolean {
+    return (
+      this.staffState.hasRole('report_approver') || this.staffState.hasRole('super_admin')
+    );
   }
 
   openAddReport(item: StaffReportQueueItem): void {

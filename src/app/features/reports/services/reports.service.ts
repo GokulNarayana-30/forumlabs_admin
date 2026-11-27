@@ -69,7 +69,9 @@ export interface StaffReportRefused {
 export class ReportsService {
   private readonly api = inject(ApiClient);
 
-  async getQueues(stage: 'intake' | 'approval'): Promise<StaffReportQueueItem[]> {
+  async getQueues(
+    stage: 'intake' | 'approval' | 'released' | 'withdrawn',
+  ): Promise<StaffReportQueueItem[]> {
     return firstValueFrom(
       this.api.get<StaffReportQueueItem[]>('/staff/reports/queue', {
         params: { stage },

@@ -51,7 +51,15 @@ export interface EarnedTotals {
   refunds_against_paise: number;
 }
 
-export interface CollectedPeriod {
+interface PayuCollected {
+  payu_collected_paise?: number;
+  payu_refunded_paise?: number;
+  payu_collections_count?: number;
+  payu_refunds_count?: number;
+  net_payu_paise?: number;
+}
+
+export interface CollectedPeriod extends PayuCollected {
   period_start: string;
   days_in_range: number;
   partial: boolean;
@@ -66,7 +74,7 @@ export interface CollectedPeriod {
   net_collected_paise: number;
 }
 
-export interface CollectedTotals {
+export interface CollectedTotals extends PayuCollected {
   cash_collected_paise: number;
   upi_collected_paise: number;
   cash_refunded_paise: number;
@@ -163,7 +171,7 @@ export interface BreakdownResult {
 }
 
 export type RevenueExportDataset =
-  'earned_daily' | 'collected_daily' | 'breakdown' | 'reconciliation';
+  'earned_daily' | 'collected_daily' | 'breakdown' | 'reconciliation' | 'payu_reconciliation';
 
 export interface RevenueExportBody {
   dataset: RevenueExportDataset;

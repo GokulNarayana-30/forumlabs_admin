@@ -15,6 +15,40 @@ export function shiftDate(dateStr: string, days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+export const shiftIsoDate = shiftDate;
+
+export const CANCELLATION_REASON_OPTIONS: ReadonlyArray<{ code: string; label: string }> = [
+  { code: 'customer_requested', label: 'Customer requested cancellation' },
+  { code: 'duplicate_booking', label: 'Duplicate booking' },
+  { code: 'operational_issue', label: 'Operational / lab issue' },
+  { code: 'payment_issue', label: 'Payment issue' },
+  { code: 'changed_plans', label: 'Customer changed plans' },
+  { code: 'booked_by_mistake', label: 'Booked by mistake' },
+  { code: 'slot_not_suitable', label: 'Slot not suitable' },
+  { code: 'found_another_lab', label: 'Found another lab' },
+  { code: 'price_issue', label: 'Price issue' },
+  { code: 'doctor_advised', label: 'Doctor advised' },
+  { code: 'other', label: 'Other reason' },
+];
+
+export function cancelReasonLabel(code: string | null | undefined): string {
+  if (!code) return 'Not specified';
+  const match = CANCELLATION_REASON_OPTIONS.find((opt) => opt.code === code);
+  if (match) return match.label;
+  return code
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
+
+export interface GetStaffOrdersOptions {
+  date?: string;
+  from?: string;
+  to?: string;
+  status?: string;
+  search?: string;
+  assignedToMe?: boolean;
+}
+
 /** The canonical order statuses (apps/api/src/orders/rules/order-status.ts, OrderStatus). */
 export const ORDER_STATUS_LABELS = {
   payment_pending: 'Payment Pending',
@@ -52,7 +86,10 @@ export interface StaffOrderListItemDto {
   order_id: string;
   booking_ref: string;
   status: string;
+  cancel_reason_code?: string | null;
   payment_status: string;
+  payu_transaction_id?: string | null;
+  refund_status?: 'pending' | 'submitted' | 'failed' | 'settled' | 'manual_settled' | null;
   /** Order total in paise: the exact amount due at collection. */
   total_paise: number;
   slot: {
@@ -101,7 +138,10 @@ export interface StaffOrderView {
   order_id: string;
   booking_ref: string;
   status: string;
+  cancel_reason_code?: string | null;
   payment_status: string;
+  payu_transaction_id?: string | null;
+  refund_status?: 'pending' | 'submitted' | 'failed' | 'settled' | 'manual_settled' | null;
   /** Order total in paise: the exact amount due at collection. */
   total_paise: number;
   slot: {
@@ -164,16 +204,30 @@ export class BookingsService {
   private readonly api = inject(ApiClient);
 
   async getOrders(
-    date?: string,
+    dateOrOptions?: string | GetStaffOrdersOptions,
     status?: string,
     assignedToMe?: boolean,
   ): Promise<StaffOrderListItemDto[]> {
-    const effectiveDate = date || getIstTodayString();
-    const params: Record<string, string> = { date: effectiveDate };
-    if (status && status !== 'all') {
-      params['status'] = status;
+    const opts: GetStaffOrdersOptions =
+      typeof dateOrOptions === 'object' && dateOrOptions !== null
+        ? dateOrOptions
+        : { date: dateOrOptions, status, assignedToMe };
+
+    const params: Record<string, string> = {};
+    if (opts.from && opts.to) {
+      params['from'] = opts.from;
+      params['to'] = opts.to;
+    } else {
+      params['date'] = opts.date || getIstTodayString();
     }
-    if (assignedToMe) {
+    if (opts.status && opts.status !== 'all') {
+      params['status'] = opts.status;
+    }
+    const trimmedSearch = opts.search?.trim().slice(0, 80);
+    if (trimmedSearch) {
+      params['search'] = trimmedSearch;
+    }
+    if (opts.assignedToMe) {
       params['assigned_to_me'] = 'true';
     }
 

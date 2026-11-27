@@ -102,7 +102,7 @@ export class AssignPhlebotomistModalComponent implements OnChanges, OnDestroy {
       const res = await this.dispatchService.assignPhlebotomist(this.visit.order_id, selectedId);
 
       if (generation !== this.generation) return;
-      if (res.kind === 'event_not_allowed') {
+      if (res.kind !== 'event_recorded' && res.kind !== 'event_already_recorded') {
         // Refused assignment: keep dialog open, emit no success, reload authoritative assignment
         this.errorMessage.set(res.reason || 'Assignment not allowed for this visit.');
         await this.reloadAssignment(generation);

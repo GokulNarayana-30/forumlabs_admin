@@ -40,6 +40,14 @@ export const DIMENSION_TABS: readonly DimensionTab[] = [
   { id: 'department', label: 'Departments' },
 ] as const;
 
+const collectedRails = {
+  'All methods': 'net_collected_paise',
+  Cash: 'net_cash_paise',
+  UPI: 'net_upi_paise',
+  PayU: 'net_payu_paise',
+} as const;
+type CollectedRail = keyof typeof collectedRails;
+
 @Component({
   selector: 'app-revenue-page',
   standalone: true,
@@ -97,13 +105,18 @@ export class RevenuePageComponent implements OnInit {
     }));
   });
 
+  readonly collectedRails = Object.keys(collectedRails) as CollectedRail[];
+  readonly collectedRail = signal<CollectedRail>('All methods');
+  readonly collectedChartLabel = computed(() => this.collectedRail() === 'All methods'
+    ? 'Net collected trend chart' : `${this.collectedRail()} net collected trend chart`);
+
   readonly collectedChartItems = computed<BarChartItem[]>(() => {
     const s = this.summary();
     const g = this.granularity();
     if (!s || !s.collected.periods) return [];
     return s.collected.periods.map((p) => ({
       label: periodLabel(p.period_start, g),
-      value: p.net_collected_paise,
+      value: p[collectedRails[this.collectedRail()]] ?? 0,
     }));
   });
 

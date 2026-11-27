@@ -3,7 +3,7 @@
   <div class="admin-page-header flex flex-col gap-1">
     <h1 class="text-2xl font-bold tracking-tight text-surface-900">Reconciliation</h1>
     <p class="text-xs text-surface-600">
-      Daily collection and refund reconciliation against phlebotomist cash close.
+      Daily cash-close and PayU settlement reconciliation.
     </p>
   </div>
 
@@ -54,7 +54,7 @@
         class="inline-flex items-center gap-1.5 rounded-xl border border-surface-200 bg-surface-0 px-3 py-1.5 text-xs font-semibold text-surface-700 shadow-sm hover:bg-surface-50 hover:text-surface-900 transition"
       >
         <i class="pi pi-download text-xs text-surface-500"></i>
-        <span>Export</span>
+        <span>Export cash close</span>
       </button>
     </div>
   </div>
@@ -78,6 +78,55 @@
       {{ error() }}
     </div>
   } @else if (data(); as d) {
+    <section aria-label="PayU reconciliation" class="space-y-3 rounded-2xl border border-surface-200 bg-surface-0 p-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-sm font-semibold text-surface-900">PayU reconciliation</h2>
+        <button type="button" data-testid="payu-export-btn" (click)="openExportDialog('payu_reconciliation')"
+          class="rounded-lg border border-surface-300 px-3 py-1.5 text-xs font-semibold text-surface-700">
+          Export PayU CSV
+        </button>
+      </div>
+      @for (day of d.payu ?? []; track day.date) {
+        <article class="border-t border-surface-200 pt-3 text-xs">
+          <div class="flex flex-wrap items-center gap-2">
+            <h3 class="font-semibold text-surface-900">{{ day.date }} IST</h3>
+            <span class="text-surface-700">{{ payuStatus(day) }}</span>
+          </div>
+          @if (day.computed_at) {
+            <p class="text-surface-600">Snapshot {{ day.computed_at | date: 'dd MMM yyyy, HH:mm' : '+0530' }} IST</p>
+          }
+          @if (day.finding_codes.length) {
+            <ul class="my-2 flex flex-wrap gap-2 text-surface-700">
+              @for (reason of day.finding_codes; track reason) {
+                <li class="rounded border border-surface-200 px-2 py-1">{{ payuFinding(reason) }}</li>
+              }
+            </ul>
+          }
+          @if (day.status === 'complete' || day.status === 'stale') {
+            <dl class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4 text-surface-700">
+              <div><dt>Transactions</dt><dd>{{ day.transaction_count ?? '—' }}</dd></div>
+              <div><dt>Captured</dt><dd>{{ formatInr(day.capture_paise) }}</dd></div>
+              <div><dt>Refunded</dt><dd>{{ formatInr(day.refund_paise) }}</dd></div>
+              <div><dt>Settlements</dt><dd>{{ day.settlement_count ?? '—' }}</dd></div>
+              <div><dt>Settled captures</dt><dd>{{ formatInr(day.settled_capture_paise) }}</dd></div>
+              <div><dt>Settled refunds</dt><dd>{{ formatInr(day.settled_refund_paise) }}</dd></div>
+              <div><dt>Fees</dt><dd>{{ formatInr(day.fee_paise) }}</dd></div>
+              <div><dt>Tax</dt><dd>{{ formatInr(day.tax_paise) }}</dd></div>
+              <div><dt>Net settlement</dt><dd>{{ formatInr(day.net_paise) }}</dd></div>
+            </dl>
+          }
+          @if (day.unapplied_capture_paise !== null || day.unapplied_refund_paise !== null || day.manual_bank_paise !== null) {
+            <dl class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 text-surface-700">
+              <div><dt>Unapplied debits</dt><dd>{{ formatInr(day.unapplied_capture_paise) }}</dd></div>
+              <div><dt>Unapplied refunds</dt><dd>{{ formatInr(day.unapplied_refund_paise) }}</dd></div>
+              <div><dt>Manual bank payouts</dt><dd>{{ formatInr(day.manual_bank_paise) }}</dd></div>
+            </dl>
+          }
+        </article>
+      } @empty {
+        <p class="text-xs text-surface-600">Settlement data unavailable</p>
+      }
+    </section>
     <!-- Summary Header -->
     <div class="flex items-center justify-between px-1">
       <div class="text-xs font-medium text-surface-600">
@@ -194,6 +243,6 @@
     (visibleChange)="showExportDialog.set($event)"
     [from]="fromDate()"
     [to]="toDate()"
-    defaultDataset="reconciliation"
+    [defaultDataset]="exportDataset()"
   />
 </div>

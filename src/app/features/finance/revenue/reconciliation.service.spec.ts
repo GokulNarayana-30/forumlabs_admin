@@ -59,6 +59,13 @@ describe('ReconciliationService', () => {
     expect(result).toEqual(mockResult);
   });
 
+  it('refuses a PayU snapshot with an unrecognized state', async () => {
+    mockApiClient.get.mockReturnValue(of({ kind: 'revenue_reconciliation', rows: [],
+      payu: [{ date: '2026-10-21', status: 'unknown', finding_codes: [] }] }));
+    await expect(service.getReconciliation({ from: '2026-10-21', to: '2026-10-21' }))
+      .rejects.toThrow('PayU reconciliation');
+  });
+
   it('propagates ApiClientError unchanged when request fails', async () => {
     const error = new ApiClientError(500, 'server_error', 'Database timeout');
     mockApiClient.get.mockReturnValue(throwError(() => error));

@@ -53,6 +53,7 @@ export const ROLE_MATRIX_EXPECTATIONS: readonly RoleMatrixExpectation[] = [
   {
     role: 'super_admin',
     expectedNavLabels: [
+      'Overview',
       'Bookings',
       'Field / Collection',
       'Catalog',
@@ -76,6 +77,7 @@ export const ROLE_MATRIX_EXPECTATIONS: readonly RoleMatrixExpectation[] = [
       'Marketing Settings',
     ],
     allowedRoutes: [
+      'overview',
       'bookings',
       'field',
       'catalog',
@@ -102,8 +104,16 @@ export const ROLE_MATRIX_EXPECTATIONS: readonly RoleMatrixExpectation[] = [
   },
   {
     role: 'booking_dispatch',
-    expectedNavLabels: ['Bookings', 'Patient Search', 'Dispatch', 'Slots', 'Samples'],
-    allowedRoutes: ['bookings', 'patients', 'dispatch', 'dispatch/calendar', 'slots', 'samples'],
+    expectedNavLabels: ['Overview', 'Bookings', 'Patient Search', 'Dispatch', 'Slots', 'Samples'],
+    allowedRoutes: [
+      'overview',
+      'bookings',
+      'patients',
+      'dispatch',
+      'dispatch/calendar',
+      'slots',
+      'samples',
+    ],
     deniedRoutes: [
       'field',
       'catalog',
@@ -127,6 +137,7 @@ export const ROLE_MATRIX_EXPECTATIONS: readonly RoleMatrixExpectation[] = [
     expectedNavLabels: ['Field / Collection'],
     allowedRoutes: ['field'],
     deniedRoutes: [
+      'overview',
       'bookings',
       'catalog',
       'doctors',
@@ -154,6 +165,7 @@ export const ROLE_MATRIX_EXPECTATIONS: readonly RoleMatrixExpectation[] = [
     expectedNavLabels: ['Reports', 'Samples'],
     allowedRoutes: ['reports', 'samples'],
     deniedRoutes: [
+      'overview',
       'bookings',
       'field',
       'catalog',
@@ -182,6 +194,7 @@ export const ROLE_MATRIX_EXPECTATIONS: readonly RoleMatrixExpectation[] = [
     expectedNavLabels: ['Reports', 'Tickets'],
     allowedRoutes: ['reports', 'tickets'],
     deniedRoutes: [
+      'overview',
       'bookings',
       'field',
       'catalog',
@@ -208,6 +221,7 @@ export const ROLE_MATRIX_EXPECTATIONS: readonly RoleMatrixExpectation[] = [
     expectedNavLabels: ['Catalog', 'Doctors'],
     allowedRoutes: ['catalog', 'doctors', 'doctors/card/:doctor_id/:code_id'],
     deniedRoutes: [
+      'overview',
       'bookings',
       'field',
       'reports',
@@ -233,6 +247,7 @@ export const ROLE_MATRIX_EXPECTATIONS: readonly RoleMatrixExpectation[] = [
     expectedNavLabels: ['Patient Search', 'Account Deletions', 'Tickets'],
     allowedRoutes: ['patients', 'tickets'],
     deniedRoutes: [
+      'overview',
       'bookings',
       'field',
       'catalog',
@@ -264,6 +279,7 @@ export const ROLE_MATRIX_EXPECTATIONS: readonly RoleMatrixExpectation[] = [
       'finance/refunds',
     ],
     deniedRoutes: [
+      'overview',
       'bookings',
       'field',
       'catalog',
@@ -288,6 +304,7 @@ export const ROLE_MATRIX_EXPECTATIONS: readonly RoleMatrixExpectation[] = [
     expectedNavLabels: ['Banners & Popups', 'Coupons', 'Push Campaigns'],
     allowedRoutes: ['marketing/promos', 'marketing/coupons', 'marketing/campaigns'],
     deniedRoutes: [
+      'overview',
       'bookings',
       'field',
       'catalog',
@@ -560,6 +577,7 @@ describe('Admin Staff Role Matrix (All 9 Roles) (W-08)', () => {
       // Verify exact nav label arrays for super_admin, finance and catalog_manager
       const superAdminExp = ROLE_MATRIX_EXPECTATIONS.find((e) => e.role === 'super_admin');
       expect(superAdminExp?.expectedNavLabels).toEqual([
+        'Overview',
         'Bookings',
         'Field / Collection',
         'Catalog',

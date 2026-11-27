@@ -23,7 +23,7 @@
     <div class="revenue-definitions text-surface-600">
       <p>Earned: value of tests whose sample was collected, after offers and coupons.</p>
       <p>
-        Collected: cash and UPI received by phlebotomists, less refunds paid out. This is a
+        Collected: cash and UPI received at collection and online payments through PayU, less refunds paid out. This is a
         different number.
       </p>
     </div>
@@ -312,7 +312,7 @@
       <div class="border-b border-surface-200 pb-2">
         <h2 class="text-lg font-bold text-surface-900">Collected</h2>
         <p class="text-xs text-surface-500">
-          Cash and UPI payments collected by phlebotomists at sample collection, less refunds.
+          Cash and UPI received at collection and PayU received online, less refunds.
         </p>
       </div>
 
@@ -341,10 +341,21 @@
           <div class="mt-1 text-base font-bold text-surface-900">
             {{
               formatInr(
-                sum.collected.totals.cash_refunded_paise + sum.collected.totals.upi_refunded_paise
+                sum.collected.totals.cash_refunded_paise + sum.collected.totals.upi_refunded_paise + (sum.collected.totals.payu_refunded_paise ?? 0)
               )
             }}
           </div>
+        </div>
+        <div data-testid="payu-collected" class="rounded-xl border border-surface-200 bg-surface-0 p-3 shadow-sm">
+          <div class="text-[11px] font-medium text-surface-500">PayU collected</div>
+          <div class="mt-1 text-base font-bold text-surface-900">
+            {{ formatInr(sum.collected.totals.payu_collected_paise ?? 0) }}
+          </div>
+          <p class="mt-1 text-xs text-surface-700">{{ sum.collected.totals.payu_collections_count ?? 0 }} payments</p>
+          <p class="text-xs text-surface-700">
+            {{ formatInr(sum.collected.totals.payu_refunded_paise ?? 0) }} refunded · {{ sum.collected.totals.payu_refunds_count ?? 0 }} refunds
+          </p>
+          <p class="text-xs font-semibold text-surface-900">Net PayU {{ formatInr(sum.collected.totals.net_payu_paise ?? 0) }}</p>
         </div>
         <!-- Bookings Tile (D-10) -->
         <div
@@ -371,11 +382,18 @@
         <div class="revenue-trend rounded-2xl border border-surface-200 bg-surface-0 shadow-sm">
           <div>
             <div class="mb-2 text-xs font-semibold text-surface-600">Net collected trend</div>
+            <div class="mb-2 flex flex-wrap gap-2" role="group" aria-label="Chart payment method">
+              @for (rail of collectedRails; track rail) {
+                <button type="button" class="rounded-full border border-surface-300 px-3 py-1 text-xs"
+                  [class.font-bold]="collectedRail() === rail" [attr.aria-pressed]="collectedRail() === rail"
+                  (click)="collectedRail.set(rail)">{{ rail }}</button>
+              }
+            </div>
             <app-svg-bar-chart
               [items]="collectedChartItems()"
               [plotHeight]="180"
               [valueLabel]="formatInr"
-              ariaLabel="Net collected trend chart"
+              [ariaLabel]="collectedChartLabel()"
             />
           </div>
           <details class="revenue-periods">
@@ -392,6 +410,8 @@
                     <th class="px-2 py-1.5">Period</th>
                     <th class="px-2 py-1.5 text-right">Cash</th>
                     <th class="px-2 py-1.5 text-right">UPI</th>
+                    <th class="px-2 py-1.5 text-right">PayU</th>
+                    <th class="px-2 py-1.5 text-right">Net PayU</th>
                     <th class="px-2 py-1.5 text-right">Refunded</th>
                     <th class="px-2 py-1.5 text-right">Net Collected</th>
                   </tr>
@@ -408,8 +428,10 @@
                       <td class="px-2 py-1.5 text-right font-mono">
                         {{ formatInr(p.upi_collected_paise) }}
                       </td>
+                      <td class="px-2 py-1.5 text-right font-mono">{{ formatInr(p.payu_collected_paise ?? 0) }}</td>
+                      <td class="px-2 py-1.5 text-right font-mono">{{ formatInr(p.net_payu_paise ?? 0) }}</td>
                       <td class="px-2 py-1.5 text-right font-mono text-surface-500">
-                        {{ formatInr(p.cash_refunded_paise + p.upi_refunded_paise) }}
+                        {{ formatInr(p.cash_refunded_paise + p.upi_refunded_paise + (p.payu_refunded_paise ?? 0)) }}
                       </td>
                       <td class="px-2 py-1.5 text-right font-mono font-semibold text-surface-900">
                         {{ formatInr(p.net_collected_paise) }}

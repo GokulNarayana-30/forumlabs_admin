@@ -48,7 +48,15 @@ export class ReportPreviewModalComponent implements OnChanges {
     return url ? this.sanitizer.bypassSecurityTrustResourceUrl(url) : null;
   });
 
+  readonly canWithdraw = computed(
+    () =>
+      this.staffState.hasRole('report_approver') || this.staffState.hasRole('super_admin'),
+  );
+
   ngOnChanges(changes: SimpleChanges): void {
+    if (changes['visible'] || changes['item']) {
+      this.confirmingRelease.set(false);
+    }
     if (changes['visible']?.currentValue && this.item) {
       this.loadPreview();
     }
@@ -136,6 +144,7 @@ export class ReportPreviewModalComponent implements OnChanges {
   close(): void {
     this.visible = false;
     this.visibleChange.emit(false);
+    this.confirmingRelease.set(false);
     this.previewUrl.set(null);
     this.expiresAt.set(null);
     this.errorMessage.set('');

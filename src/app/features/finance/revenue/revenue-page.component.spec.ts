@@ -88,6 +88,28 @@ describe('RevenuePageComponent', () => {
     fixture.detectChanges();
   }
 
+  it('shows separate PayU net and counts and switches the trend to that rail', async () => {
+    mockRevenueService.getSummary.mockResolvedValue(sampleSummary);
+    mockRevenueService.getBreakdown.mockResolvedValue(null);
+    await createComponent();
+    const legacy = sampleSummary.collected.totals;
+    const payu = { payu_collected_paise: 25000, payu_refunded_paise: 30000, net_payu_paise: -5000,
+      payu_collections_count: 2, payu_refunds_count: 1 };
+    component.summary.set({ ...sampleSummary, collected: { totals: { ...legacy, ...payu },
+      periods: [{ ...legacy, ...payu, period_start: '2026-10-20', days_in_range: 1, partial: false }] },
+    });
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('[data-testid="payu-collected"]')?.textContent).toContain('2 payments');
+    const payuButton = Array.from(root.querySelectorAll('button')).find((button) => button.textContent?.trim() === 'PayU');
+    expect(payuButton).toBeTruthy();
+    payuButton!.click();
+    fixture.detectChanges();
+    const chart = root.querySelector('svg[aria-label="PayU net collected trend chart"]');
+    expect(chart?.querySelector('title')?.textContent).toContain('50');
+    expect(chart?.querySelector('rect')?.getAttribute('class')).toContain('fill-surface');
+  });
+
   it('on init calls getSummary once with last30 day granularity and renders Earned block tiles and memo', async () => {
     mockRevenueService.getSummary.mockResolvedValue(sampleSummary);
     await createComponent();
@@ -124,7 +146,7 @@ describe('RevenuePageComponent', () => {
       'Earned: value of tests whose sample was collected, after offers and coupons.',
     );
     expect(text).toContain(
-      'Collected: cash and UPI received by phlebotomists, less refunds paid out. This is a different number.',
+      'Collected: cash and UPI received at collection and online payments through PayU, less refunds paid out. This is a different number.',
     );
   });
 

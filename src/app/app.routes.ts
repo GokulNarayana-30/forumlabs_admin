@@ -2,6 +2,8 @@ import { inject } from '@angular/core';
 import { CanActivateFn, Router, Routes } from '@angular/router';
 import { authGuard } from './core/auth/auth.guard';
 import { roleGuard } from './core/auth/role.guard';
+import { roleHomeRedirectGuard } from './core/auth/role-home';
+import { OverviewComponent } from './features/overview/overview.component';
 import { StaffStateService } from './core/state/staff-state.service';
 
 export const refundFinanceGuard: CanActivateFn = () => {
@@ -32,8 +34,14 @@ export const routes: Routes = [
     children: [
       {
         path: '',
-        pathMatch: 'full',
-        redirectTo: 'bookings',
+        canActivate: [roleHomeRedirectGuard],
+        children: [],
+      },
+      {
+        path: 'overview',
+        canActivate: [roleGuard],
+        data: { roles: ['booking_dispatch', 'super_admin'] },
+        component: OverviewComponent,
       },
       {
         path: 'bookings',

@@ -114,6 +114,8 @@ export class CollectPaymentModalComponent {
     this.visible = false;
     this.visibleChange.emit(false);
     this.errorMessage.set('');
+    this.paymentMethod.set('cash');
+    this.upiReference.set('');
   }
 
   async onSubmit(): Promise<void> {

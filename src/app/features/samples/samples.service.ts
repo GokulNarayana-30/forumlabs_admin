@@ -158,7 +158,7 @@ export class SamplesService {
 
   async getTubeByCode(tubeCode: string): Promise<TubeResult> {
     const normalized = this.normalizeTubeCode(tubeCode);
-    return firstValueFrom(this.api.get<TubeResult>(`/staff/tubes/${normalized}`));
+    return firstValueFrom(this.api.get<TubeResult>(`/staff/tubes/${encodeURIComponent(normalized)}`));
   }
 
   async receiveTube(
@@ -172,11 +172,15 @@ export class SamplesService {
 
     try {
       const result = await firstValueFrom(
-        this.api.post<TubeReceivedResult>(`/staff/tubes/${normalized}/receive`, body, {
-          headers: {
-            'Idempotency-Key': key,
+        this.api.post<TubeReceivedResult>(
+          `/staff/tubes/${encodeURIComponent(normalized)}/receive`,
+          body,
+          {
+            headers: {
+              'Idempotency-Key': key,
+            },
           },
-        }),
+        ),
       );
       this.retireMutationKey(actionKey);
       return result;
@@ -199,11 +203,15 @@ export class SamplesService {
 
     try {
       const result = await firstValueFrom(
-        this.api.post<TubeRejectedResult>(`/staff/tubes/${normalized}/reject`, body, {
-          headers: {
-            'Idempotency-Key': key,
+        this.api.post<TubeRejectedResult>(
+          `/staff/tubes/${encodeURIComponent(normalized)}/reject`,
+          body,
+          {
+            headers: {
+              'Idempotency-Key': key,
+            },
           },
-        }),
+        ),
       );
       this.retireMutationKey(actionKey);
       return result;

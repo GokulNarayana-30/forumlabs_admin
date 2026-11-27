@@ -38,6 +38,7 @@ export class AdminLayoutComponent implements OnInit {
   }
 
   private readonly allNavItems: NavItem[] = [
+    { label: 'Overview', path: '/overview', roles: ['booking_dispatch', 'super_admin'] },
     { label: 'Bookings', path: '/bookings', roles: ['booking_dispatch', 'super_admin'] },
     { label: 'Field / Collection', path: '/field', roles: ['phlebotomist', 'super_admin'] },
     { label: 'Catalog', path: '/catalog', roles: ['catalog_manager', 'super_admin'] },

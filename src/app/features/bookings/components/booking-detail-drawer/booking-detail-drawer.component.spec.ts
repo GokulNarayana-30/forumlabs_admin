@@ -102,6 +102,34 @@ describe('BookingDetailDrawerComponent', () => {
     fixture.detectChanges();
   });
 
+  it('shows only approved PayU details and keeps pending visits out of work controls', async () => {
+    mockBookingsService.getOrderDetail.mockResolvedValue({
+      ...mockDetail,
+      payment_status: 'paid',
+      payu_transaction_id: 'txn_fixture',
+      refund_status: 'failed',
+      provider_reply: 'private provider detail',
+    });
+    await component.loadDetail();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const payment = el.querySelector('[data-testid="booking-payment"]');
+    expect(payment?.textContent).toContain('Paid online (PayU)');
+    expect(payment?.textContent).toContain('txn_fixture');
+    expect(payment?.textContent).toContain('Refund failed');
+    expect(el.textContent).not.toContain('private provider detail');
+    expect(payment?.querySelector('button')).toBeNull();
+
+    mockBookingsService.getOrderDetail.mockResolvedValue({
+      ...mockDetail, status: 'payment_pending', payment_status: 'payment_pending',
+    });
+    await component.loadDetail();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="booking-payment"]')?.textContent).toContain('Online payment pending');
+    expect(el.querySelector('app-order-doctor-tag')).toBeNull();
+    expect(el.textContent).not.toContain('txn_fixture');
+  });
+
   it('loads and renders complete order detail including street and timeline', async () => {
     await fixture.whenStable();
     fixture.detectChanges();

@@ -182,7 +182,13 @@ export class FieldTodayComponent implements OnInit {
   }
 
   isActionable(status: string): boolean {
-    return !['collected', 'collection_failed', 'cancelled'].includes(status);
+    return [
+      'confirmed',
+      'phlebotomist_assigned',
+      'on_the_way',
+      'arrived',
+      'recollection_scheduled',
+    ].includes(status);
   }
 
   getPatientTests(visit: FieldVisit, patientRowId: string): FieldVisitTest[] {
