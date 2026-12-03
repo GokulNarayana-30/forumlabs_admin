@@ -412,13 +412,48 @@
       <table role="table" class="admin-responsive-table w-full text-left">
         <thead class="bg-surface-50 border-b border-surface-200">
           <tr role="row">
-            <th scope="col" class="text-xs font-semibold uppercase tracking-wider text-surface-600 py-3 px-4">Booking Ref</th>
-            <th scope="col" class="text-xs font-semibold uppercase tracking-wider text-surface-600 py-3 px-4">Patient</th>
-            <th scope="col" class="text-xs font-semibold uppercase tracking-wider text-surface-600 py-3 px-4">Tests</th>
-            <th scope="col" class="text-xs font-semibold uppercase tracking-wider text-surface-600 py-3 px-4">Reg No</th>
-            <th scope="col" class="text-xs font-semibold uppercase tracking-wider text-surface-600 py-3 px-4">Version</th>
-            <th scope="col" class="text-xs font-semibold uppercase tracking-wider text-surface-600 py-3 px-4">Uploaded At</th>
-            <th scope="col" class="text-xs font-semibold uppercase tracking-wider text-surface-600 py-3 px-4 text-right">Actions</th>
+            <th
+              scope="col"
+              class="text-xs font-semibold uppercase tracking-wider text-surface-600 py-3 px-4"
+            >
+              Booking Ref
+            </th>
+            <th
+              scope="col"
+              class="text-xs font-semibold uppercase tracking-wider text-surface-600 py-3 px-4"
+            >
+              Patient
+            </th>
+            <th
+              scope="col"
+              class="text-xs font-semibold uppercase tracking-wider text-surface-600 py-3 px-4"
+            >
+              Tests
+            </th>
+            <th
+              scope="col"
+              class="text-xs font-semibold uppercase tracking-wider text-surface-600 py-3 px-4"
+            >
+              Reg No
+            </th>
+            <th
+              scope="col"
+              class="text-xs font-semibold uppercase tracking-wider text-surface-600 py-3 px-4"
+            >
+              Version
+            </th>
+            <th
+              scope="col"
+              class="text-xs font-semibold uppercase tracking-wider text-surface-600 py-3 px-4"
+            >
+              Uploaded At
+            </th>
+            <th
+              scope="col"
+              class="text-xs font-semibold uppercase tracking-wider text-surface-600 py-3 px-4 text-right"
+            >
+              Actions
+            </th>
           </tr>
         </thead>
         <tbody role="rowgroup">
@@ -433,8 +468,15 @@
               item of filterQueue(activeTab() === 'released' ? releasedQueue() : withdrawnQueue());
               track $index
             ) {
-              <tr role="row" class="hover:bg-surface-50 transition-colors border-b border-surface-100 last:border-0">
-                <td role="cell" data-label="Booking Ref" class="py-3 px-4 font-mono text-sm font-semibold text-surface-900">
+              <tr
+                role="row"
+                class="hover:bg-surface-50 transition-colors border-b border-surface-100 last:border-0"
+              >
+                <td
+                  role="cell"
+                  data-label="Booking Ref"
+                  class="py-3 px-4 font-mono text-sm font-semibold text-surface-900"
+                >
                   {{ item.booking_ref }}
                 </td>
                 <td role="cell" data-label="Patient" class="py-3 px-4 text-sm">
@@ -451,11 +493,17 @@
                     </span>
                   </div>
                 </td>
-                <td role="cell" data-label="Reg No" class="py-3 px-4 font-mono text-sm text-surface-800">
+                <td
+                  role="cell"
+                  data-label="Reg No"
+                  class="py-3 px-4 font-mono text-sm text-surface-800"
+                >
                   {{ item.reg_no || '-' }}
                 </td>
                 <td role="cell" data-label="Version" class="py-3 px-4 text-sm">
-                  <span class="inline-block px-2 py-0.5 bg-primary-50 text-primary-700 font-mono text-xs rounded font-bold">
+                  <span
+                    class="inline-block px-2 py-0.5 bg-primary-50 text-primary-700 font-mono text-xs rounded font-bold"
+                  >
                     v{{ item.version }}
                   </span>
                 </td>
@@ -486,10 +534,17 @@
                 </td>
               </tr>
             }
-            @if (filterQueue(activeTab() === 'released' ? releasedQueue() : withdrawnQueue()).length === 0) {
+            @if (
+              filterQueue(activeTab() === 'released' ? releasedQueue() : withdrawnQueue())
+                .length === 0
+            ) {
               <tr role="row">
                 <td role="cell" colspan="7" class="text-center py-8 text-surface-500 text-sm">
-                  {{ activeTab() === 'released' ? 'No released reports found.' : 'No withdrawn reports found.' }}
+                  {{
+                    activeTab() === 'released'
+                      ? 'No released reports found.'
+                      : 'No withdrawn reports found.'
+                  }}
                 </td>
               </tr>
             }

@@ -136,8 +136,8 @@ export class RecordRefundModalComponent implements OnChanges {
       return;
     }
 
-    const currentMethod = currentOrder.payment_method === 'payu' ? 'payu' :
-      this.method() === 'upi' ? 'upi' : 'cash';
+    const currentMethod =
+      currentOrder.payment_method === 'payu' ? 'payu' : this.method() === 'upi' ? 'upi' : 'cash';
     let refValue: string | null = null;
     if (currentMethod === 'upi') {
       const trimmedRef = this.reference().trim();
@@ -185,9 +185,11 @@ export class RecordRefundModalComponent implements OnChanges {
         this.close();
       } else {
         if (action.body.method === 'payu') {
-          this.errorMessage.set(res.reason === 'collection_not_completed'
-            ? 'Finance can refund online payments after collection.'
-            : 'Refund unavailable. Refresh to check the remaining balance.');
+          this.errorMessage.set(
+            res.reason === 'collection_not_completed'
+              ? 'Finance can refund online payments after collection.'
+              : 'Refund unavailable. Refresh to check the remaining balance.',
+          );
         } else {
           this.errorMessage.set(`Refund not allowed: ${res.reason}`);
         }

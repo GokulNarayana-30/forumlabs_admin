@@ -107,8 +107,11 @@ export class RevenuePageComponent implements OnInit {
 
   readonly collectedRails = Object.keys(collectedRails) as CollectedRail[];
   readonly collectedRail = signal<CollectedRail>('All methods');
-  readonly collectedChartLabel = computed(() => this.collectedRail() === 'All methods'
-    ? 'Net collected trend chart' : `${this.collectedRail()} net collected trend chart`);
+  readonly collectedChartLabel = computed(() =>
+    this.collectedRail() === 'All methods'
+      ? 'Net collected trend chart'
+      : `${this.collectedRail()} net collected trend chart`,
+  );
 
   readonly collectedChartItems = computed<BarChartItem[]>(() => {
     const s = this.summary();

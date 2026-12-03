@@ -93,15 +93,30 @@ describe('RevenuePageComponent', () => {
     mockRevenueService.getBreakdown.mockResolvedValue(null);
     await createComponent();
     const legacy = sampleSummary.collected.totals;
-    const payu = { payu_collected_paise: 25000, payu_refunded_paise: 30000, net_payu_paise: -5000,
-      payu_collections_count: 2, payu_refunds_count: 1 };
-    component.summary.set({ ...sampleSummary, collected: { totals: { ...legacy, ...payu },
-      periods: [{ ...legacy, ...payu, period_start: '2026-10-20', days_in_range: 1, partial: false }] },
+    const payu = {
+      payu_collected_paise: 25000,
+      payu_refunded_paise: 30000,
+      net_payu_paise: -5000,
+      payu_collections_count: 2,
+      payu_refunds_count: 1,
+    };
+    component.summary.set({
+      ...sampleSummary,
+      collected: {
+        totals: { ...legacy, ...payu },
+        periods: [
+          { ...legacy, ...payu, period_start: '2026-10-20', days_in_range: 1, partial: false },
+        ],
+      },
     });
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
-    expect(root.querySelector('[data-testid="payu-collected"]')?.textContent).toContain('2 payments');
-    const payuButton = Array.from(root.querySelectorAll('button')).find((button) => button.textContent?.trim() === 'PayU');
+    expect(root.querySelector('[data-testid="payu-collected"]')?.textContent).toContain(
+      '2 payments',
+    );
+    const payuButton = Array.from(root.querySelectorAll('button')).find(
+      (button) => button.textContent?.trim() === 'PayU',
+    );
     expect(payuButton).toBeTruthy();
     payuButton!.click();
     fixture.detectChanges();

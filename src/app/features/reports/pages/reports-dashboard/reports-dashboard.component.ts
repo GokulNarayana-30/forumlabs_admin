@@ -97,9 +97,7 @@ export class ReportsDashboardComponent implements OnInit {
   }
 
   get canWithdrawReport(): boolean {
-    return (
-      this.staffState.hasRole('report_approver') || this.staffState.hasRole('super_admin')
-    );
+    return this.staffState.hasRole('report_approver') || this.staffState.hasRole('super_admin');
   }
 
   openAddReport(item: StaffReportQueueItem): void {

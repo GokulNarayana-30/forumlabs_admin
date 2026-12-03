@@ -152,9 +152,12 @@ export class ReconciliationPageComponent implements OnInit {
 
   payuStatus(day: PayuReconciliationDay): string {
     switch (day.status) {
-      case 'unavailable': return 'Settlement data unavailable';
-      case 'incomplete': return 'Report incomplete';
-      case 'stale': return 'Last complete snapshot · stale';
+      case 'unavailable':
+        return 'Settlement data unavailable';
+      case 'incomplete':
+        return 'Report incomplete';
+      case 'stale':
+        return 'Last complete snapshot · stale';
       case 'complete':
         if (day.finding_codes.some((code) => code !== 'unsettled')) return 'Mismatch';
         if (day.finding_codes.includes('unsettled')) return 'Awaiting settlement';
@@ -163,7 +166,9 @@ export class ReconciliationPageComponent implements OnInit {
   }
 
   payuFinding(code: string): string {
-    return Object.hasOwn(payuFindings, code) ? payuFindings[code]! : 'Unrecognized reconciliation finding';
+    return Object.hasOwn(payuFindings, code)
+      ? payuFindings[code]!
+      : 'Unrecognized reconciliation finding';
   }
 
   formatInr(paise: number | null | undefined): string {

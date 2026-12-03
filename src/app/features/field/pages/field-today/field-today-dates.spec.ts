@@ -33,6 +33,8 @@ describe('field screens: choosing a day', () => {
     getTodayVisits: ReturnType<typeof vi.fn>;
     getFieldSummary: ReturnType<typeof vi.fn>;
     handoverTubes: ReturnType<typeof vi.fn>;
+    acceptVisit: ReturnType<typeof vi.fn>;
+    recordEvent: ReturnType<typeof vi.fn>;
   };
 
   const visit = (status: string, acceptedAt: string | null): FieldVisit =>
@@ -88,6 +90,8 @@ describe('field screens: choosing a day', () => {
         pending_tube_codes: ['FLT-1111-2222'],
       })),
       handoverTubes: vi.fn(),
+      acceptVisit: vi.fn(),
+      recordEvent: vi.fn(),
     };
     await TestBed.configureTestingModule({
       imports: [FieldTodayComponent],
@@ -206,6 +210,55 @@ describe('field screens: choosing a day', () => {
     expect(q('accept-visit-btn')).toBeNull();
   });
 
+  it('a late reply for an older day is dropped: Today stays on screen with its actions', async () => {
+    let resolveOld!: (value: unknown) => void;
+    svc.getTodayVisits.mockImplementationOnce(() => new Promise((r) => (resolveOld = r)));
+    (q('date-prev') as HTMLButtonElement).click();
+    await refresh();
+    (q('date-today') as HTMLButtonElement).click();
+    await refresh();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('BK-1001');
+    expect(q('accept-visit-btn')).toBeTruthy();
+
+    resolveOld({
+      kind: 'field_visits',
+      date: shiftDate(istToday(), -1),
+      total_count: 1,
+      visits: [
+        { ...visit('phlebotomist_assigned', null), order_id: 'order-old', booking_ref: 'BK-OLD' },
+      ],
+    });
+    await refresh();
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('BK-1001');
+    expect(text).not.toContain('BK-OLD');
+    expect(q('accept-visit-btn')).toBeTruthy();
+  });
+
+  it('a failed load for Today clears the earlier day and allows no action', async () => {
+    (q('date-prev') as HTMLButtonElement).click();
+    await refresh();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('BK-1001');
+
+    svc.getTodayVisits.mockRejectedValueOnce(new Error('offline'));
+    (q('date-today') as HTMLButtonElement).click();
+    await refresh();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).not.toContain('BK-1001');
+    expect(q('accept-visit-btn')).toBeNull();
+    expect(el.querySelector('[role="alert"]')).toBeTruthy();
+    expect(q('visits-load-failed')?.textContent).toContain(
+      'Could not load the visits for this day. Tap ↻ to try again.',
+    );
+    expect(el.textContent).not.toContain('No visits assigned for today');
+
+    const stale = visit('phlebotomist_assigned', '2026-10-20T06:00:00Z');
+    await component.acceptVisit(stale);
+    await component.markOnTheWay(stale);
+    expect(svc.acceptVisit).not.toHaveBeenCalled();
+    expect(svc.recordEvent).not.toHaveBeenCalled();
+  });
+
   describe('daily summary', () => {
     let sf: ComponentFixture<FieldSummaryComponent>;
     let sc: FieldSummaryComponent;
@@ -234,6 +287,50 @@ describe('field screens: choosing a day', () => {
       await sc.submitHandover();
       expect(sc.showConfirmHandover()).toBe(false);
       expect(svc.handoverTubes).not.toHaveBeenCalled();
+    });
+
+    const srefresh = async () => {
+      sf.debugElement.injector.get(ChangeDetectorRef).markForCheck();
+      await sf.whenStable();
+      sf.detectChanges();
+    };
+    const handoverButton = () =>
+      Array.from((sf.nativeElement as HTMLElement).querySelectorAll('button')).find((b) =>
+        (b.textContent ?? '').includes('Handover'),
+      );
+
+    it('a late summary reply for an older day is dropped', async () => {
+      let resolveOld!: (value: unknown) => void;
+      svc.getFieldSummary.mockImplementationOnce(() => new Promise((r) => (resolveOld = r)));
+      sc.onDateChange(shiftDate(istToday(), -1));
+      await srefresh();
+      sc.onDateChange(istToday());
+      await srefresh();
+      resolveOld({
+        kind: 'field_summary',
+        date: shiftDate(istToday(), -1),
+        assigned_count: 9,
+        accepted_count: 9,
+        cash_collected_paise: 0,
+        upi_collected_paise: 0,
+        pending_handover_count: 1,
+        pending_tube_codes: ['FLT-OLD0-0000'],
+      });
+      await srefresh();
+      const text = (sf.nativeElement as HTMLElement).textContent ?? '';
+      expect(text).toContain('FLT-1111-2222');
+      expect(text).not.toContain('FLT-OLD0-0000');
+      expect(handoverButton()).toBeTruthy();
+    });
+
+    it('a failed summary load clears the summary and blocks the handover', async () => {
+      svc.getFieldSummary.mockRejectedValueOnce(new Error('offline'));
+      await sc.loadSummary();
+      await srefresh();
+      expect(sc.summary()).toBeNull();
+      expect(handoverButton()).toBeUndefined();
+      sc.confirmHandover();
+      expect(sc.showConfirmHandover()).toBe(false);
     });
 
     it('today still allows the handover', () => {

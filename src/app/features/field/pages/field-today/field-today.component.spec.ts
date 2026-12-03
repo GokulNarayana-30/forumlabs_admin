@@ -234,6 +234,38 @@ describe('FieldTodayComponent', () => {
     expect(mockFieldService.getTodayVisits).toHaveBeenCalledTimes(2);
   });
 
+  it('On the Way offers an ETA choice (default 15) and sends the chosen minutes', async () => {
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const select = fixture.nativeElement.querySelector(
+      '[data-testid="eta-select"]',
+    ) as HTMLSelectElement;
+    expect(select).not.toBeNull();
+    expect(Array.from(select.options).map((o) => o.value)).toEqual([
+      '10',
+      '15',
+      '20',
+      '30',
+      '45',
+      '60',
+    ]);
+    expect(select.value).toBe('15');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('(estimate)');
+
+    select.value = '30';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    await component.markOnTheWay(mockVisits[0]);
+    expect(mockFieldService.recordEvent).toHaveBeenCalledWith('order-1', {
+      kind: 'on_the_way',
+      expected_in_minutes: 30,
+    });
+    expect(component.successMessage()).toContain('about 30 min (estimate)');
+
+    component.setEta('order-1', 500);
+    expect(component.etaFor('order-1')).toBe(30);
+  });
+
   it('triggers arrived journey action and refreshes visits', async () => {
     await component.markArrived(mockVisits[0]);
 

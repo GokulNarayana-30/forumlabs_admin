@@ -81,18 +81,24 @@ export class BookingDetailDrawerComponent implements OnInit, OnChanges {
   paymentStatus(order: StaffOrderView): string {
     if (order.payment_status === 'payment_pending') return 'Online payment pending';
     if (order.payment_status === 'due_at_collection') return 'Pay at collection';
-    if (order.payment_status === 'paid') return order.payu_transaction_id ? 'Paid online (PayU)' : 'Paid';
+    if (order.payment_status === 'paid')
+      return order.payu_transaction_id ? 'Paid online (PayU)' : 'Paid';
     return 'Status unavailable';
   }
 
   refundStatus(order: StaffOrderView): string | null {
     switch (order.refund_status) {
       case 'pending':
-      case 'submitted': return 'Refund in progress';
-      case 'failed': return 'Refund failed';
-      case 'settled': return 'Refunded';
-      case 'manual_settled': return 'Bank refund recorded';
-      default: return null;
+      case 'submitted':
+        return 'Refund in progress';
+      case 'failed':
+        return 'Refund failed';
+      case 'settled':
+        return 'Refunded';
+      case 'manual_settled':
+        return 'Bank refund recorded';
+      default:
+        return null;
     }
   }
 

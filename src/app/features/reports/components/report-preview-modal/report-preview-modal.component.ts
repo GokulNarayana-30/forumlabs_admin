@@ -49,8 +49,7 @@ export class ReportPreviewModalComponent implements OnChanges {
   });
 
   readonly canWithdraw = computed(
-    () =>
-      this.staffState.hasRole('report_approver') || this.staffState.hasRole('super_admin'),
+    () => this.staffState.hasRole('report_approver') || this.staffState.hasRole('super_admin'),
   );
 
   ngOnChanges(changes: SimpleChanges): void {

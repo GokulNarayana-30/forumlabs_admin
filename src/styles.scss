@@ -3,6 +3,37 @@
 @import 'tailwindcss';
 @import 'primeicons/primeicons.css';
 
+// Montserrat is bundled so production builds need no network and staff browsers make no third-party font request.
+// Italic is synthesised by the browser because the repo has no italic Montserrat files.
+@font-face {
+  font-family: 'Montserrat';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./assets/fonts/Montserrat-Regular.ttf') format('truetype');
+}
+@font-face {
+  font-family: 'Montserrat';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('./assets/fonts/Montserrat-Medium.ttf') format('truetype');
+}
+@font-face {
+  font-family: 'Montserrat';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('./assets/fonts/Montserrat-SemiBold.ttf') format('truetype');
+}
+@font-face {
+  font-family: 'Montserrat';
+  font-style: normal;
+  font-weight: 700 900;
+  font-display: swap;
+  src: url('./assets/fonts/Montserrat-Bold.ttf') format('truetype');
+}
+
 /*
  * The Forum colour scales (docs/design/BRAND.md): `primary-*` is the brand purple, `surface-*` the
  * neutral slate used for text, borders and backgrounds. Declared here once; every template uses the

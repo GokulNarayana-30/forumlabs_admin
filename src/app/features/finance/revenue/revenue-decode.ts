@@ -5,8 +5,13 @@ const earnedFields =
   'orders_count customers_count returning_customers_count gross_booked_paise offer_discount_paise coupon_cost_paise collection_fee_paise tax_paise earned_paise refunds_against_paise';
 const collectedFields =
   'cash_collected_paise upi_collected_paise cash_refunded_paise upi_refunded_paise collections_count refunds_count net_cash_paise net_upi_paise net_collected_paise';
-const payuFields = ['payu_collected_paise', 'payu_refunded_paise', 'net_payu_paise',
-  'payu_collections_count', 'payu_refunds_count'];
+const payuFields = [
+  'payu_collected_paise',
+  'payu_refunded_paise',
+  'net_payu_paise',
+  'payu_collections_count',
+  'payu_refunds_count',
+];
 const moneyFields =
   'gross_paise offer_discount_paise coupon_cost_paise collection_fee_paise tax_paise earned_paise';
 const dimensions = [

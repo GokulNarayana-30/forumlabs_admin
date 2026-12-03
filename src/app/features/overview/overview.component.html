@@ -55,16 +55,21 @@
 
   <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
     <div class="p-5 rounded-2xl bg-white border border-surface-200 shadow-xs">
-      <div class="text-xs font-semibold uppercase tracking-wider text-surface-500">Total Bookings</div>
+      <div class="text-xs font-semibold uppercase tracking-wider text-surface-500">
+        Total Bookings
+      </div>
       <div class="text-3xl font-bold text-surface-900 mt-2">{{ totalCount() }}</div>
       <div class="text-xs text-surface-500 mt-1">{{ selectedDate() }}</div>
     </div>
 
     <div class="p-5 rounded-2xl bg-white border border-emerald-200 shadow-xs">
-      <div class="text-xs font-semibold uppercase tracking-wider text-emerald-700">Fulfilled (Report Ready)</div>
+      <div class="text-xs font-semibold uppercase tracking-wider text-emerald-700">
+        Fulfilled (Report Ready)
+      </div>
       <div class="text-3xl font-bold text-emerald-700 mt-2">{{ fulfilledCount() }}</div>
       <div class="text-xs text-surface-500 mt-1">
-        {{ totalCount() > 0 ? ((fulfilledCount() * 100) / totalCount() | number: '1.0-0') : 0 }}% of day
+        {{ totalCount() > 0 ? ((fulfilledCount() * 100) / totalCount() | number: '1.0-0') : 0 }}% of
+        day
       </div>
     </div>
 
@@ -75,14 +80,20 @@
     </div>
 
     <div class="p-5 rounded-2xl bg-white border border-amber-200 shadow-xs">
-      <div class="text-xs font-semibold uppercase tracking-wider text-amber-700">Needs Attention</div>
+      <div class="text-xs font-semibold uppercase tracking-wider text-amber-700">
+        Needs Attention
+      </div>
       <div class="text-3xl font-bold text-amber-700 mt-2">{{ needsAttentionCount() }}</div>
       <div class="text-xs text-surface-500 mt-1">Failed, recollection, or payment hold</div>
     </div>
 
     <div class="p-5 rounded-2xl bg-white border border-red-200 shadow-xs">
-      <div class="text-xs font-semibold uppercase tracking-wider text-red-700">Cancelled / Refunded</div>
-      <div class="text-3xl font-bold text-red-700 mt-2">{{ cancelledCount() + refundedCount() }}</div>
+      <div class="text-xs font-semibold uppercase tracking-wider text-red-700">
+        Cancelled / Refunded
+      </div>
+      <div class="text-3xl font-bold text-red-700 mt-2">
+        {{ cancelledCount() + refundedCount() }}
+      </div>
       <div class="text-xs text-surface-500 mt-1">
         {{ cancelledCount() }} cancelled &middot; {{ refundedCount() }} refunded
       </div>
@@ -90,7 +101,9 @@
   </div>
 
   <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-    <div class="lg:col-span-2 p-5 rounded-2xl bg-white border border-surface-200 shadow-xs space-y-4">
+    <div
+      class="lg:col-span-2 p-5 rounded-2xl bg-white border border-surface-200 shadow-xs space-y-4"
+    >
       <div class="flex items-center justify-between">
         <h2 class="text-base font-bold text-surface-900">Order Pipeline by Status</h2>
         <a routerLink="/bookings" class="text-xs font-semibold text-primary-600 hover:underline">
@@ -101,12 +114,18 @@
       @if (isLoading()) {
         <div class="text-sm text-surface-500 py-4">Loading order summary...</div>
       } @else if (activeStatuses().length === 0) {
-        <div class="text-sm text-surface-500 py-4">No bookings scheduled for {{ selectedDate() }}.</div>
+        <div class="text-sm text-surface-500 py-4">
+          No bookings scheduled for {{ selectedDate() }}.
+        </div>
       } @else {
         <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
           @for (entry of activeStatuses(); track entry.status) {
-            <div class="p-3 rounded-xl border border-surface-200 bg-surface-50 flex items-center justify-between">
-              <span class="text-xs font-medium text-surface-700 capitalize">{{ statusLabel(entry.status) }}</span>
+            <div
+              class="p-3 rounded-xl border border-surface-200 bg-surface-50 flex items-center justify-between"
+            >
+              <span class="text-xs font-medium text-surface-700 capitalize">{{
+                statusLabel(entry.status)
+              }}</span>
               <span class="text-sm font-bold text-surface-900">{{ entry.count }}</span>
             </div>
           }
@@ -130,13 +149,17 @@
     <div class="p-5 rounded-2xl bg-white border border-surface-200 shadow-xs space-y-4">
       <h2 class="text-base font-bold text-surface-900">Cancellation Reasons</h2>
       @if (cancelReasonBreakdown().length === 0) {
-        <div class="text-sm text-surface-500 py-2">No cancelled or refunded bookings on {{ selectedDate() }}.</div>
+        <div class="text-sm text-surface-500 py-2">
+          No cancelled or refunded bookings on {{ selectedDate() }}.
+        </div>
       } @else {
         <ul class="space-y-2.5">
           @for (item of cancelReasonBreakdown(); track item.code) {
             <li class="flex items-center justify-between text-sm">
               <span class="text-surface-700">{{ item.label }}</span>
-              <span class="px-2 py-0.5 rounded-full bg-surface-100 text-surface-800 text-xs font-semibold">
+              <span
+                class="px-2 py-0.5 rounded-full bg-surface-100 text-surface-800 text-xs font-semibold"
+              >
                 {{ item.count }}
               </span>
             </li>
@@ -145,7 +168,9 @@
       }
 
       <div class="pt-3 border-t border-surface-100 space-y-2">
-        <h3 class="text-xs font-semibold uppercase tracking-wider text-surface-500">Quick Actions</h3>
+        <h3 class="text-xs font-semibold uppercase tracking-wider text-surface-500">
+          Quick Actions
+        </h3>
         <div class="flex flex-wrap gap-2">
           <a
             routerLink="/bookings"

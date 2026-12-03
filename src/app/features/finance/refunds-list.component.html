@@ -133,7 +133,9 @@
 
   <!-- Recent Refunds Table -->
   <div class="rounded-2xl border border-surface-200 bg-surface-0 shadow-sm overflow-hidden">
-    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-surface-200 px-5 py-4">
+    <div
+      class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-surface-200 px-5 py-4"
+    >
       <div>
         <h3 class="text-sm font-semibold text-surface-900">Recent Refunds</h3>
         <p class="text-xs text-surface-500">
@@ -188,10 +190,24 @@
     </div>
 
     <p *ngIf="recoveryMessage()" role="status" class="px-5 py-3 text-sm">{{ recoveryMessage() }}</p>
-    <div *ngIf="confirmingBank() as refund" role="dialog" aria-label="Confirm bank payout" class="m-4 rounded-xl border border-surface-200 p-4">
-      <p>Record the completed bank payout of {{ formatPaise(refund.amount_paise) }} for this reserved refund.</p>
+    <div
+      *ngIf="confirmingBank() as refund"
+      role="dialog"
+      aria-label="Confirm bank payout"
+      class="m-4 rounded-xl border border-surface-200 p-4"
+    >
+      <p>
+        Record the completed bank payout of {{ formatPaise(refund.amount_paise) }} for this reserved
+        refund.
+      </p>
       <div class="mt-3 flex gap-3">
-        <button type="button" class="text-primary-700 font-medium" (click)="recover(refund, 'manual-bank')">Confirm bank payout</button>
+        <button
+          type="button"
+          class="text-primary-700 font-medium"
+          (click)="recover(refund, 'manual-bank')"
+        >
+          Confirm bank payout
+        </button>
         <button type="button" (click)="confirmingBank.set(null)">Cancel</button>
       </div>
     </div>
@@ -272,13 +288,34 @@
             </td>
             <td role="cell" data-label="Status" class="px-5 py-3">
               <p>{{ refundStatus(refund) }}</p>
-              <p *ngIf="refund.failure_code === 'provider_refund_failed'">PayU reported a refund failure.</p>
-              <div *ngIf="refund.status === 'failed' && isFinance()" class="flex flex-wrap gap-3 mt-1">
-                <button *ngIf="canRecover(refund, 'retry')" type="button" [disabled]="recoveryBusy()"
-                  class="text-primary-700 font-medium" (click)="recover(refund, 'retry')">Retry PayU</button>
-                <button *ngIf="canRecover(refund, 'manual-bank')" type="button" [disabled]="recoveryBusy()"
-                  class="text-primary-700 font-medium" (click)="confirmBank(refund)">Record bank payout</button>
-                <span *ngIf="!canRecover(refund, 'retry') && !canRecover(refund, 'manual-bank')">Recovery unavailable. Refresh for updates.</span>
+              <p *ngIf="refund.failure_code === 'provider_refund_failed'">
+                PayU reported a refund failure.
+              </p>
+              <div
+                *ngIf="refund.status === 'failed' && isFinance()"
+                class="flex flex-wrap gap-3 mt-1"
+              >
+                <button
+                  *ngIf="canRecover(refund, 'retry')"
+                  type="button"
+                  [disabled]="recoveryBusy()"
+                  class="text-primary-700 font-medium"
+                  (click)="recover(refund, 'retry')"
+                >
+                  Retry PayU
+                </button>
+                <button
+                  *ngIf="canRecover(refund, 'manual-bank')"
+                  type="button"
+                  [disabled]="recoveryBusy()"
+                  class="text-primary-700 font-medium"
+                  (click)="confirmBank(refund)"
+                >
+                  Record bank payout
+                </button>
+                <span *ngIf="!canRecover(refund, 'retry') && !canRecover(refund, 'manual-bank')"
+                  >Recovery unavailable. Refresh for updates.</span
+                >
               </div>
             </td>
           </tr>

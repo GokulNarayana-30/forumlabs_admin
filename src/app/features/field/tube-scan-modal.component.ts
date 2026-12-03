@@ -41,6 +41,11 @@ export function normalizeBottleBarcode(input: string): string | null {
   return /^[A-Z0-9][A-Z0-9._-]{5,31}$/.test(cleaned) ? cleaned : null;
 }
 
+/**
+ * Field screen for a visit's sample tubes. Our own FLT codes scan their tube at once. An external bottle barcode is
+ * linked only after the collector taps the tube and confirms its patient and test ('Yes, link bottle'); nothing is
+ * preselected and the selection never moves on by itself, so a bottle cannot land on the wrong person (audit I1).
+ */
 @Component({
   selector: 'app-tube-scan-modal',
   standalone: true,
@@ -66,6 +71,8 @@ export class TubeScanModalComponent implements OnChanges, OnDestroy {
   readonly cameraActive = signal<boolean>(false);
   readonly hasBarcodeDetector = signal<boolean>(false);
   readonly activeTubeForBarcode = signal<StaffTube | null>(null);
+  /** A scanned bottle barcode waiting for the collector to tap its tube and confirm the patient and test. */
+  readonly pendingBottle = signal<{ barcode: string; tube: StaffTube | null } | null>(null);
 
   private generation = 0;
 
@@ -80,7 +87,6 @@ export class TubeScanModalComponent implements OnChanges, OnDestroy {
       this.invalidateVisit();
       if (this.visible && this.visit) {
         this.tubes.set(this.visit.tubes || []);
-        this.activeTubeForBarcode.set(this.tubes()[0] ?? null);
         void this.detectNativeScannerSupport();
       }
     }
@@ -91,6 +97,7 @@ export class TubeScanModalComponent implements OnChanges, OnDestroy {
     this.stopCamera();
     this.tubes.set([]);
     this.activeTubeForBarcode.set(null);
+    this.pendingBottle.set(null);
     this.isGenerating.set(false);
     this.isScanning.set(false);
     this.errorMessage.set('');
@@ -135,9 +142,6 @@ export class TubeScanModalComponent implements OnChanges, OnDestroy {
       const res = await this.fieldService.generateTubes(this.visit.order_id);
       if (generation !== this.generation) return;
       this.tubes.set(res.tubes);
-      if (res.tubes.length > 0) {
-        this.activeTubeForBarcode.set(res.tubes[0]!);
-      }
       this.tubesUpdated.emit();
       this.successMessage.set(`${res.tubes.length} tube(s) generated successfully.`);
     } catch (err: unknown) {
@@ -150,13 +154,35 @@ export class TubeScanModalComponent implements OnChanges, OnDestroy {
 
   selectTubeForBarcode(tube: StaffTube): void {
     this.activeTubeForBarcode.set(tube);
+    const pending = this.pendingBottle();
+    // Only a tube still waiting for a bottle can become the target of a pending bottle.
+    if (pending && tube.status === 'generated') {
+      this.pendingBottle.set({ barcode: pending.barcode, tube });
+    }
   }
 
-  /** The tube a bottle scan belongs to: the one picked in the list, else the first still waiting for a bottle. */
+  /** The tube the collector tapped, when it is still waiting for a bottle. Never a guess. */
   private pendingTarget(): StaffTube | null {
     const active = this.activeTubeForBarcode();
-    const waiting = (t: StaffTube) => t.status === 'generated';
-    return active && waiting(active) ? active : (this.tubes().find(waiting) ?? null);
+    return active && active.status === 'generated' ? active : null;
+  }
+
+  /** The patient and test of a tube, as shown to the collector. */
+  tubeLabel(tube: StaffTube): string {
+    const who = [tube.patient_label, tube.test_name].filter(Boolean).join(' · ');
+    return who || `Test #${tube.test_ordinal + 1}`;
+  }
+
+  /** 'Yes, link bottle': the only path that links a bottle barcode to a tube. */
+  async confirmPendingBottle(): Promise<void> {
+    const pending = this.pendingBottle();
+    if (!pending?.tube || this.isScanning()) return;
+    this.pendingBottle.set(null);
+    await this.scanTube(pending.tube.tube_code, pending.barcode);
+  }
+
+  cancelPendingBottle(): void {
+    this.pendingBottle.set(null);
   }
 
   async onManualSubmit(): Promise<void> {
@@ -165,7 +191,8 @@ export class TubeScanModalComponent implements OnChanges, OnDestroy {
 
   /**
    * One value from the camera or the keyboard. A code we generated scans that tube as before; any other usable
-   * barcode is the bottle's own and is linked to the tube for the patient being collected.
+   * barcode is the bottle's own. It is held as a pending bottle and linked only after the collector taps the tube
+   * and confirms its patient and test.
    */
   private async handleScannedValue(raw: string): Promise<void> {
     this.errorMessage.set('');
@@ -205,12 +232,11 @@ export class TubeScanModalComponent implements OnChanges, OnDestroy {
       this.manualCodeInput.set('');
       return;
     }
-    const target = this.pendingTarget();
-    if (!target) {
+    if (!this.tubes().some((t) => t.status === 'generated')) {
       this.errorMessage.set('Every tube for this visit already has a bottle.');
       return;
     }
-    await this.scanTube(target.tube_code, barcode);
+    this.pendingBottle.set({ barcode, tube: this.pendingTarget() });
   }
 
   async scanTube(tubeCode: string, barcode?: string): Promise<void> {
@@ -225,7 +251,8 @@ export class TubeScanModalComponent implements OnChanges, OnDestroy {
       // The bottle's barcode replaces the generated code, so match the tube by its id.
       const updated = this.tubes().map((t) => (t.id === res.tube.id ? res.tube : t));
       this.tubes.set(updated);
-      this.activeTubeForBarcode.set(updated.find((t) => t.status === 'generated') ?? res.tube);
+      // No auto-advance: the collector taps the next patient's tube.
+      this.activeTubeForBarcode.set(null);
       this.tubesUpdated.emit();
       const who = [res.tube.patient_label, res.tube.test_name].filter(Boolean).join(' · ');
       this.successMessage.set(

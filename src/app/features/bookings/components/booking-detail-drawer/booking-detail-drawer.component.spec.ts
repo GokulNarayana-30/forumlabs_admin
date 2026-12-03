@@ -121,11 +121,15 @@ describe('BookingDetailDrawerComponent', () => {
     expect(payment?.querySelector('button')).toBeNull();
 
     mockBookingsService.getOrderDetail.mockResolvedValue({
-      ...mockDetail, status: 'payment_pending', payment_status: 'payment_pending',
+      ...mockDetail,
+      status: 'payment_pending',
+      payment_status: 'payment_pending',
     });
     await component.loadDetail();
     fixture.detectChanges();
-    expect(el.querySelector('[data-testid="booking-payment"]')?.textContent).toContain('Online payment pending');
+    expect(el.querySelector('[data-testid="booking-payment"]')?.textContent).toContain(
+      'Online payment pending',
+    );
     expect(el.querySelector('app-order-doctor-tag')).toBeNull();
     expect(el.textContent).not.toContain('txn_fixture');
   });

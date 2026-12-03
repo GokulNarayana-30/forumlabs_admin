@@ -16,6 +16,10 @@ import { FieldDateBarComponent } from '../../components/field-date-bar/field-dat
 import { formatFieldDate, istToday } from '../../field-date';
 import { refusalText } from '../../refusal-text';
 
+/** Minutes the collector can pick for 'On the Way' (the API accepts 1 to 180). */
+export const ETA_CHOICES = [10, 15, 20, 30, 45, 60] as const;
+const DEFAULT_ETA = 15;
+
 @Component({
   selector: 'app-field-today',
   standalone: true,
@@ -43,6 +47,13 @@ export class FieldTodayComponent implements OnInit {
   );
 
   readonly visits = signal<FieldVisit[]>([]);
+  /** The date the shown visits were loaded for; null while nothing valid is shown (audit I2). */
+  readonly loadedDate = signal<string | null>(null);
+  /** Actions are allowed only on today's visits that were loaded for the date on screen. */
+  readonly canAct = computed(() => this.isToday() && this.loadedDate() === this.viewDate());
+  readonly etaChoices = ETA_CHOICES;
+  private readonly etaByOrder = signal<Record<string, number>>({});
+  private loadSeq = 0;
   readonly isLoading = signal<boolean>(false);
   readonly errorMessage = signal<string>('');
   readonly successMessage = signal<string>('');
@@ -63,30 +74,54 @@ export class FieldTodayComponent implements OnInit {
   }
 
   async loadVisits(): Promise<void> {
+    const seq = ++this.loadSeq;
+    const date = this.viewDate();
     this.isLoading.set(true);
     this.errorMessage.set('');
     try {
-      const res = await this.fieldService.getTodayVisits(this.viewDate());
+      const res = await this.fieldService.getTodayVisits(date);
+      // A reply for an older request or another date is dropped.
+      if (seq !== this.loadSeq) return;
       // Sort visits stably by slot_starts_at
       const sorted = [...res.visits].sort((a, b) =>
         a.slot_starts_at.localeCompare(b.slot_starts_at),
       );
       this.visits.set(sorted);
+      this.loadedDate.set(date);
     } catch (err: unknown) {
+      if (seq !== this.loadSeq) return;
+      this.visits.set([]);
+      this.loadedDate.set(null);
       const message = errorText(err, 'Failed to load visits');
       this.errorMessage.set(message);
     } finally {
-      this.isLoading.set(false);
+      if (seq === this.loadSeq) this.isLoading.set(false);
     }
   }
 
   onDateChange(date: string): void {
     this.viewDate.set(date);
     this.successMessage.set('');
+    this.visits.set([]);
+    this.loadedDate.set(null);
+    this.paymentModalVisible.set(false);
+    this.notCollectedModalVisible.set(false);
+    this.tubeScanModalVisible.set(false);
+    this.addPersonVisible.set(false);
     void this.loadVisits();
   }
 
+  etaFor(orderId: string): number {
+    return this.etaByOrder()[orderId] ?? DEFAULT_ETA;
+  }
+
+  setEta(orderId: string, minutes: number): void {
+    if (!(ETA_CHOICES as readonly number[]).includes(minutes)) return;
+    this.etaByOrder.update((m) => ({ ...m, [orderId]: minutes }));
+  }
+
   async acceptVisit(visit: FieldVisit): Promise<void> {
+    if (!this.canAct()) return;
     this.actionInProgressOrderId.set(visit.order_id);
     this.errorMessage.set('');
     this.successMessage.set('');
@@ -107,11 +142,13 @@ export class FieldTodayComponent implements OnInit {
   }
 
   openPaymentModal(visit: FieldVisit): void {
+    if (!this.canAct()) return;
     this.selectedVisitForPayment.set(visit);
     this.paymentModalVisible.set(true);
   }
 
   openNotCollectedModal(visit: FieldVisit): void {
+    if (!this.canAct()) return;
     this.selectedVisitForFailure.set(visit);
     this.notCollectedModalVisible.set(true);
   }
@@ -120,6 +157,7 @@ export class FieldTodayComponent implements OnInit {
   readonly addPersonVisible = signal(false);
 
   openAddPerson(visit: FieldVisit): void {
+    if (!this.canAct()) return;
     this.addPersonOrderId.set(visit.order_id);
     this.addPersonVisible.set(true);
   }
@@ -130,6 +168,7 @@ export class FieldTodayComponent implements OnInit {
   }
 
   openTubeModal(visit: FieldVisit): void {
+    if (!this.canAct()) return;
     this.selectedVisitForTubes.set(visit);
     this.tubeScanModalVisible.set(true);
   }
@@ -196,6 +235,8 @@ export class FieldTodayComponent implements OnInit {
   }
 
   async markOnTheWay(visit: FieldVisit): Promise<void> {
+    if (!this.canAct()) return;
+    const minutes = this.etaFor(visit.order_id);
     this.actionInProgressOrderId.set(visit.order_id);
     this.errorMessage.set('');
     this.successMessage.set('');
@@ -203,11 +244,13 @@ export class FieldTodayComponent implements OnInit {
     try {
       const res = await this.fieldService.recordEvent(visit.order_id, {
         kind: 'on_the_way',
-        expected_in_minutes: 15,
+        expected_in_minutes: minutes,
       });
 
       if (res.kind === 'event_recorded' || res.kind === 'event_already_recorded') {
-        this.successMessage.set('Status updated: On the way (15 mins)');
+        this.successMessage.set(
+          `Status updated: On the way, arriving in about ${minutes} min (estimate).`,
+        );
         await this.loadVisits();
       } else {
         this.errorMessage.set(refusalText('Unable to update status', res.kind));
@@ -221,6 +264,7 @@ export class FieldTodayComponent implements OnInit {
   }
 
   async markArrived(visit: FieldVisit): Promise<void> {
+    if (!this.canAct()) return;
     this.actionInProgressOrderId.set(visit.order_id);
     this.errorMessage.set('');
     this.successMessage.set('');

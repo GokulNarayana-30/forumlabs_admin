@@ -189,7 +189,14 @@ describe('AdminLayoutComponent', () => {
     rolesSignal.set(['booking_dispatch']);
     fixture.detectChanges();
     const labels = component.navItems().map((i: { label: string }) => i.label);
-    expect(labels).toEqual(['Overview', 'Bookings', 'Patient Search', 'Dispatch', 'Slots', 'Samples']);
+    expect(labels).toEqual([
+      'Overview',
+      'Bookings',
+      'Patient Search',
+      'Dispatch',
+      'Slots',
+      'Samples',
+    ]);
   });
 
   it('filters navigation strictly for finance role', () => {

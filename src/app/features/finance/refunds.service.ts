@@ -23,8 +23,7 @@ export interface Refund {
 export type RefundMethod = 'cash' | 'upi' | 'payu';
 export type RefundRecovery = 'retry' | 'manual-bank';
 type RefundRecoveryResult =
-  | { kind: 'refund_retried' | 'refund_manual_settled'; refund_id: string }
-  | RefundNotAllowedResult;
+  { kind: 'refund_retried' | 'refund_manual_settled'; refund_id: string } | RefundNotAllowedResult;
 
 export interface RefundOrderLookupResult {
   kind: 'refund_order';
@@ -144,11 +143,13 @@ export class RefundsService {
     const actionKey = `recovery:${refundId}:${action}`;
     const key = this.getOrCreateAttemptId(actionKey);
     try {
-      const response = await firstValueFrom(this.api.post<RefundRecoveryResult>(
-        `/staff/finance/refunds/${encodeURIComponent(refundId)}/${action}`,
-        action === 'manual-bank' ? { reason: 'provider_refund_failed' } : {},
-        { headers: { 'Idempotency-Key': key } },
-      ));
+      const response = await firstValueFrom(
+        this.api.post<RefundRecoveryResult>(
+          `/staff/finance/refunds/${encodeURIComponent(refundId)}/${action}`,
+          action === 'manual-bank' ? { reason: 'provider_refund_failed' } : {},
+          { headers: { 'Idempotency-Key': key } },
+        ),
+      );
       this.retireAttemptId(actionKey);
       return response;
     } catch (error) {

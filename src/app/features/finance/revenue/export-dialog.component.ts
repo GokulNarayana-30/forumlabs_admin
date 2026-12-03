@@ -195,7 +195,10 @@ export class ExportDialogComponent implements OnInit, OnChanges {
   }
 
   ngOnChanges(changes: SimpleChanges): void {
-    if ((changes['defaultDataset'] || (changes['visible'] && this.visible())) && !this.userSelectedDataset) {
+    if (
+      (changes['defaultDataset'] || (changes['visible'] && this.visible())) &&
+      !this.userSelectedDataset
+    ) {
       this.selectedDataset.set(this.defaultDataset());
     }
     if (changes['defaultDimension'] && !this.userSelectedDimension) {

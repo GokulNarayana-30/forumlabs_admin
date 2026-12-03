@@ -85,11 +85,21 @@ describe('RefundsListComponent and RecordRefundModalComponent', () => {
     modal.reason.set('Test refund');
     mockRefundsService.recordRefund.mockResolvedValue({
       kind: 'refund_recorded',
-      refund: { ...mockRefund1, order_id: mockOrder.order_id, method: 'payu', status: 'pending', ledger_id: null, amount_paise: 200 },
+      refund: {
+        ...mockRefund1,
+        order_id: mockOrder.order_id,
+        method: 'payu',
+        status: 'pending',
+        ledger_id: null,
+        amount_paise: 200,
+      },
     });
     await modal.submitRefund();
-    expect(mockRefundsService.recordRefund).toHaveBeenCalledWith(mockOrder.order_id,
-      { method: 'payu', amount_paise: 200, reason: 'Test refund', reference: null }, expect.any(String));
+    expect(mockRefundsService.recordRefund).toHaveBeenCalledWith(
+      mockOrder.order_id,
+      { method: 'payu', amount_paise: 200, reason: 'Test refund', reference: null },
+      expect.any(String),
+    );
     expect(component.currentOrder()?.refunded_paise).toBe(mockOrder.refunded_paise);
     expect(component.successMessage()).toContain('pending');
   });

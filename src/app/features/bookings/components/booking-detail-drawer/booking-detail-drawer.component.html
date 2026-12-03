@@ -28,11 +28,14 @@
           @if (order(); as booking) {
             <div data-testid="booking-payment" class="mt-1 space-y-1 text-xs text-surface-500">
               <p>
-                Payment: <span class="font-medium text-surface-700">{{ paymentStatus(booking) }}</span>
+                Payment:
+                <span class="font-medium text-surface-700">{{ paymentStatus(booking) }}</span>
                 <span> · Total ₹{{ (booking.total_paise / 100).toFixed(2) }}</span>
               </p>
               @if (booking.payment_status === 'paid' && booking.payu_transaction_id) {
-                <p>PayU transaction: <span class="font-mono">{{ booking.payu_transaction_id }}</span></p>
+                <p>
+                  PayU transaction: <span class="font-mono">{{ booking.payu_transaction_id }}</span>
+                </p>
               }
               @if (refundStatus(booking); as refund) {
                 <p>{{ refund }}</p>
@@ -63,7 +66,9 @@
             {{ errorMessage() }}
           </div>
         } @else if (order(); as ord) {
-          @if ((ord.status === 'cancelled' || ord.status === 'refunded') && orderCancelReason(ord)) {
+          @if (
+            (ord.status === 'cancelled' || ord.status === 'refunded') && orderCancelReason(ord)
+          ) {
             <div
               class="p-4 rounded-xl bg-red-50 border border-red-200 text-sm text-red-800"
               role="status"

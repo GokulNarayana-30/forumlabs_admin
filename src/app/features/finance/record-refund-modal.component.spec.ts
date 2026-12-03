@@ -9,8 +9,11 @@ describe('Refund unresolved action through real HTTP client', () => {
   it('locks every field and replays the same body and UUID after closing and reopening', async () => {
     TestBed.configureTestingModule({
       imports: [RecordRefundModalComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting(),
-        { provide: StaffStateService, useValue: { roles: () => ['finance'] } }],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: StaffStateService, useValue: { roles: () => ['finance'] } },
+      ],
     });
     const http = TestBed.inject(HttpTestingController);
     const f = TestBed.createComponent(RecordRefundModalComponent);

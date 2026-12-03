@@ -208,7 +208,9 @@ export class BookingListComponent implements OnInit {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    const label = this.useDateRange() ? `${this.fromDate()}_to_${this.toDate()}` : this.selectedDate();
+    const label = this.useDateRange()
+      ? `${this.fromDate()}_to_${this.toDate()}`
+      : this.selectedDate();
     link.download = `forum-bookings-${label}.csv`;
     link.click();
     URL.revokeObjectURL(url);

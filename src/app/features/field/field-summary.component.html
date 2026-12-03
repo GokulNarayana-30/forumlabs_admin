@@ -133,7 +133,7 @@
           }
         </div>
 
-        @if (!isToday()) {
+        @if (!canHandover()) {
           <p class="text-xs text-surface-500" data-testid="handover-view-only">
             View only: samples can be handed over only on the day.
           </p>

@@ -52,9 +52,18 @@ export interface ReconciliationTotals {
 }
 
 const PAYU_FIGURES = [
-  'transaction_count', 'settlement_count', 'capture_paise', 'refund_paise', 'settled_capture_paise',
-  'settled_refund_paise', 'fee_paise', 'tax_paise', 'net_paise', 'unapplied_capture_paise',
-  'unapplied_refund_paise', 'manual_bank_paise',
+  'transaction_count',
+  'settlement_count',
+  'capture_paise',
+  'refund_paise',
+  'settled_capture_paise',
+  'settled_refund_paise',
+  'fee_paise',
+  'tax_paise',
+  'net_paise',
+  'unapplied_capture_paise',
+  'unapplied_refund_paise',
+  'manual_bank_paise',
 ] as const;
 
 export type PayuReconciliationDay = {
@@ -65,11 +74,16 @@ export type PayuReconciliationDay = {
 } & Record<(typeof PAYU_FIGURES)[number], number | null>;
 
 function validPayuDay(day: PayuReconciliationDay): boolean {
-  return day != null && typeof day.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day.date) &&
+  return (
+    day != null &&
+    typeof day.date === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(day.date) &&
     ['unavailable', 'incomplete', 'complete', 'stale'].includes(day.status) &&
     (day.computed_at === null || typeof day.computed_at === 'string') &&
-    Array.isArray(day.finding_codes) && day.finding_codes.every((code) => typeof code === 'string') &&
-    PAYU_FIGURES.every((field) => day[field] === null || Number.isSafeInteger(day[field]));
+    Array.isArray(day.finding_codes) &&
+    day.finding_codes.every((code) => typeof code === 'string') &&
+    PAYU_FIGURES.every((field) => day[field] === null || Number.isSafeInteger(day[field]))
+  );
 }
 
 export interface ReconciliationResult {
@@ -97,7 +111,10 @@ export class ReconciliationService {
         },
       }),
     );
-    if (result.payu !== undefined && (!Array.isArray(result.payu) || !result.payu.every(validPayuDay))) {
+    if (
+      result.payu !== undefined &&
+      (!Array.isArray(result.payu) || !result.payu.every(validPayuDay))
+    ) {
       throw new Error('Could not read the PayU reconciliation snapshot.');
     }
     return result;

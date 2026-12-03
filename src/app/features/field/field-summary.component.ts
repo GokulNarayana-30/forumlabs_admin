@@ -24,6 +24,11 @@ export class FieldSummaryComponent implements OnInit {
   );
 
   readonly summary = signal<FieldSummaryResult | null>(null);
+  /** The date the shown summary was loaded for; null while nothing valid is shown (audit I2). */
+  readonly loadedDate = signal<string | null>(null);
+  /** Handover only on today's summary, loaded for the date on screen. */
+  readonly canHandover = computed(() => this.isToday() && this.loadedDate() === this.viewDate());
+  private loadSeq = 0;
   readonly isLoading = signal<boolean>(false);
   readonly isSubmitting = signal<boolean>(false);
   readonly errorMessage = signal<string>('');
@@ -35,15 +40,24 @@ export class FieldSummaryComponent implements OnInit {
   }
 
   async loadSummary(): Promise<void> {
+    const seq = ++this.loadSeq;
+    const date = this.viewDate();
     this.isLoading.set(true);
     this.errorMessage.set('');
     try {
-      const data = await this.fieldService.getFieldSummary(this.viewDate());
+      const data = await this.fieldService.getFieldSummary(date);
+      // A reply for an older request or another date is dropped.
+      if (seq !== this.loadSeq) return;
       this.summary.set(data);
+      this.loadedDate.set(date);
     } catch (err: unknown) {
+      if (seq !== this.loadSeq) return;
+      this.summary.set(null);
+      this.loadedDate.set(null);
+      this.showConfirmHandover.set(false);
       this.errorMessage.set(errorText(err, 'Failed to load field summary'));
     } finally {
-      this.isLoading.set(false);
+      if (seq === this.loadSeq) this.isLoading.set(false);
     }
   }
 
@@ -51,12 +65,14 @@ export class FieldSummaryComponent implements OnInit {
     this.viewDate.set(date);
     this.successMessage.set('');
     this.showConfirmHandover.set(false);
+    this.summary.set(null);
+    this.loadedDate.set(null);
     void this.loadSummary();
   }
 
   confirmHandover(): void {
     const s = this.summary();
-    if (!this.isToday() || !s || s.pending_tube_codes.length === 0) return;
+    if (!this.canHandover() || !s || s.pending_tube_codes.length === 0) return;
     this.showConfirmHandover.set(true);
   }
 
@@ -66,7 +82,7 @@ export class FieldSummaryComponent implements OnInit {
 
   async submitHandover(): Promise<void> {
     const s = this.summary();
-    if (!this.isToday() || !s || s.pending_tube_codes.length === 0) return;
+    if (!this.canHandover() || !s || s.pending_tube_codes.length === 0) return;
 
     this.isSubmitting.set(true);
     this.errorMessage.set('');

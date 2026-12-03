@@ -35,9 +35,7 @@ export function cancelReasonLabel(code: string | null | undefined): string {
   if (!code) return 'Not specified';
   const match = CANCELLATION_REASON_OPTIONS.find((opt) => opt.code === code);
   if (match) return match.label;
-  return code
-    .replace(/_/g, ' ')
-    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+  return code.replace(/_/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase());
 }
 
 export interface GetStaffOrdersOptions {

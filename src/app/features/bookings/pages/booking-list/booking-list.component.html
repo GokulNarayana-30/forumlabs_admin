@@ -38,7 +38,9 @@
           </button>
         </div>
       } @else {
-        <div class="flex flex-wrap items-center gap-2 bg-white p-1.5 rounded-xl border border-surface-200 shadow-sm">
+        <div
+          class="flex flex-wrap items-center gap-2 bg-white p-1.5 rounded-xl border border-surface-200 shadow-sm"
+        >
           <label class="sr-only" for="booking-from">From date</label>
           <input
             id="booking-from"
@@ -74,7 +76,9 @@
         {{ useDateRange() ? 'Single Day' : 'Date Range' }}
       </button>
 
-      <div class="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-xl border border-surface-200 shadow-sm">
+      <div
+        class="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-xl border border-surface-200 shadow-sm"
+      >
         <label class="sr-only" for="booking-search">Search bookings</label>
         <input
           id="booking-search"
@@ -228,7 +232,10 @@
                 >
                   {{ statusLabel(order.status) }}
                 </span>
-                @if ((order.status === 'cancelled' || order.status === 'refunded') && order.cancel_reason_code) {
+                @if (
+                  (order.status === 'cancelled' || order.status === 'refunded') &&
+                  order.cancel_reason_code
+                ) {
                   <span class="block mt-1 text-xs text-surface-500">
                     Reason: {{ cancelReasonText(order.cancel_reason_code) }}
                   </span>

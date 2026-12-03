@@ -194,29 +194,61 @@ describe('Tube labels and actual HTTP interactions', () => {
     http.expectNone((r) => r.method === 'POST');
     http.verify();
   });
-  it('links the bottle barcode to the tube waiting for a bottle and shows the patient and test', async () => {
+  const clickText = (f: { nativeElement: HTMLElement }, text: string) =>
+    Array.from(f.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)
+      .find((b) => b.textContent?.includes(text))!
+      .click();
+  const typeAndConfirm = async (f: any, value: string) => {
+    const el = f.nativeElement.querySelector('#manual-tube-input');
+    el.value = value;
+    el.dispatchEvent(new Event('input'));
+    await f.whenStable();
+    f.detectChanges();
+    clickText(f, 'Confirm');
+    await f.whenStable();
+    f.detectChanges();
+  };
+  const tapRow = async (f: any, index: number) => {
+    (f.nativeElement.querySelectorAll('[data-testid="tube-row"]')[index] as HTMLElement).click();
+    await f.whenStable();
+    f.detectChanges();
+  };
+  const settle = async (f: any) => {
+    await f.whenStable();
+    f.detectChanges();
+  };
+
+  it('links a bottle barcode only after the collector taps the tube and confirms its patient and test', async () => {
     const f = await setup([]),
       http = TestBed.inject(HttpTestingController);
-    const click = (text: string) =>
-      Array.from(f.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)
-        .find((b) => b.textContent?.includes(text))!
-        .click();
-    click('Generate Sample Tubes');
+    clickText(f, 'Generate Sample Tubes');
     http.expectOne(environment.apiUrl + '/staff/orders/a/tubes').flush({
       kind: 'tubes_generated',
       tubes: [{ ...tube(label), patient_label: 'Asha (FRM-1)', test_name: 'CBC' }],
     });
-    await f.whenStable();
-    f.detectChanges();
+    await settle(f);
     expect(f.nativeElement.textContent).toContain('Waiting for bottle');
     expect(f.nativeElement.textContent).toContain('Asha (FRM-1) · CBC');
+    // Nothing is preselected after generation.
+    expect(f.componentInstance.activeTubeForBarcode()).toBeNull();
+    const row = f.nativeElement.querySelector('[data-testid="tube-row"]') as HTMLElement;
+    expect(row.className).not.toContain('border-primary-500');
 
-    const el = f.nativeElement.querySelector('#manual-tube-input');
-    el.value = ' ab 123456 ';
-    el.dispatchEvent(new Event('input'));
-    await f.whenStable();
-    f.detectChanges();
-    click('Confirm');
+    // A bottle scanned with no tube tapped is held, never linked.
+    await typeAndConfirm(f, ' ab 123456 ');
+    http.expectNone((r) => r.method === 'POST');
+    expect(f.nativeElement.textContent).toContain(
+      'Bottle AB123456 scanned. Now tap the patient and test it is for.',
+    );
+
+    // Tapping the tube asks to check the patient and test; still no request.
+    await tapRow(f, 0);
+    expect(f.nativeElement.textContent).toContain('Link bottle AB123456 to Asha (FRM-1) · CBC?');
+    expect(f.nativeElement.textContent).toContain('Yes, link bottle');
+    expect(f.nativeElement.textContent).toContain('Cancel');
+    http.expectNone((r) => r.method === 'POST');
+
+    clickText(f, 'Yes, link bottle');
     const scan = http.expectOne(environment.apiUrl + '/staff/tubes/' + label + '/scan');
     expect(scan.request.body).toEqual({ barcode: 'AB123456' });
     scan.flush({
@@ -232,9 +264,105 @@ describe('Tube labels and actual HTTP interactions', () => {
     await f.whenStable();
     await vi.waitFor(() => {
       f.detectChanges();
-      expect(f.nativeElement.textContent).toContain('Bottle AB123456 linked to Asha (FRM-1) · CBC');
+      expect(f.nativeElement.textContent).toContain(
+        'Bottle AB123456 linked to Asha (FRM-1) · CBC.',
+      );
     });
     expect(f.nativeElement.textContent).toContain('Bottle linked');
+    expect(f.componentInstance.activeTubeForBarcode()).toBeNull();
+    expect(f.componentInstance.pendingBottle()).toBeNull();
+    http.verify();
+  });
+
+  it('two people in reverse order: each bottle goes to the tube tapped and confirmed, with no auto-advance', async () => {
+    const a = { ...tube('FLT-AAAA-AAAA'), patient_label: 'Asha', test_name: 'CBC' };
+    const b = {
+      ...tube('FLT-BBBB-BBBB'),
+      patient_row_id: 'q',
+      patient_label: 'Ravi',
+      test_name: 'LFT',
+    };
+    const f = await setup([a, b]),
+      http = TestBed.inject(HttpTestingController);
+    expect(f.componentInstance.activeTubeForBarcode()).toBeNull();
+
+    await tapRow(f, 1);
+    await typeAndConfirm(f, 'BOTTLE-0002');
+    expect(f.nativeElement.textContent).toContain('Link bottle BOTTLE-0002 to Ravi · LFT?');
+    http.expectNone((r) => r.method === 'POST');
+    clickText(f, 'Yes, link bottle');
+    const scanB = http.expectOne(environment.apiUrl + '/staff/tubes/FLT-BBBB-BBBB/scan');
+    expect(scanB.request.body).toEqual({ barcode: 'BOTTLE-0002' });
+    scanB.flush({
+      kind: 'tube_scanned',
+      tube: { ...b, bottle_barcode: 'BOTTLE-0002', status: 'scanned_at_collection' },
+    });
+    await vi.waitFor(() => {
+      f.detectChanges();
+      expect(f.nativeElement.textContent).toContain('Bottle BOTTLE-0002 linked to Ravi · LFT.');
+    });
+    // The selection is cleared, not moved on to Asha.
+    expect(f.componentInstance.activeTubeForBarcode()).toBeNull();
+
+    await typeAndConfirm(f, 'BOTTLE-0001');
+    http.expectNone((r) => r.method === 'POST');
+    expect(f.nativeElement.textContent).toContain(
+      'Bottle BOTTLE-0001 scanned. Now tap the patient and test it is for.',
+    );
+    await tapRow(f, 0);
+    expect(f.nativeElement.textContent).toContain('Link bottle BOTTLE-0001 to Asha · CBC?');
+
+    // Cancel sends nothing and drops the pending bottle.
+    clickText(f, 'Cancel');
+    await settle(f);
+    http.expectNone((r) => r.method === 'POST');
+    expect(f.componentInstance.pendingBottle()).toBeNull();
+    expect(f.nativeElement.textContent).not.toContain('Link bottle BOTTLE-0001');
+
+    await typeAndConfirm(f, 'BOTTLE-0001');
+    expect(f.nativeElement.textContent).toContain('Link bottle BOTTLE-0001 to Asha · CBC?');
+    clickText(f, 'Yes, link bottle');
+    const scanA = http.expectOne(environment.apiUrl + '/staff/tubes/FLT-AAAA-AAAA/scan');
+    expect(scanA.request.body).toEqual({ barcode: 'BOTTLE-0001' });
+    scanA.flush({
+      kind: 'tube_scanned',
+      tube: { ...a, bottle_barcode: 'BOTTLE-0001', status: 'scanned_at_collection' },
+    });
+    await vi.waitFor(() => {
+      f.detectChanges();
+      expect(f.nativeElement.textContent).toContain('Bottle BOTTLE-0001 linked to Asha · CBC.');
+    });
+    http.verify();
+  });
+
+  it('a tube that already has a bottle never becomes the target, and closing or changing the visit drops the pending bottle', async () => {
+    const linked = {
+      ...tube('FLT-AAAA-AAAA'),
+      patient_label: 'Asha',
+      test_name: 'CBC',
+      bottle_barcode: 'BOTTLE-0009',
+      status: 'scanned_at_collection' as const,
+    };
+    const waiting = { ...tube('FLT-BBBB-BBBB'), patient_label: 'Ravi', test_name: 'LFT' };
+    const f = await setup([linked, waiting]),
+      http = TestBed.inject(HttpTestingController);
+
+    await typeAndConfirm(f, 'BOTTLE-0003');
+    await tapRow(f, 0);
+    expect(f.componentInstance.pendingBottle()).toEqual({ barcode: 'BOTTLE-0003', tube: null });
+    expect(f.nativeElement.textContent).not.toContain('Link bottle BOTTLE-0003');
+    expect(f.nativeElement.textContent).not.toContain('Yes, link bottle');
+
+    f.componentRef.setInput('visit', visit('b', [waiting]));
+    await settle(f);
+    expect(f.componentInstance.pendingBottle()).toBeNull();
+
+    await typeAndConfirm(f, 'BOTTLE-0004');
+    expect(f.componentInstance.pendingBottle()).not.toBeNull();
+    f.nativeElement.querySelector('[aria-label="Close modal"]').click();
+    await settle(f);
+    expect(f.componentInstance.pendingBottle()).toBeNull();
+    http.expectNone((r) => r.method === 'POST');
     http.verify();
   });
   it('uses the native detector fixture and stops tracks after a successful scan', async () => {

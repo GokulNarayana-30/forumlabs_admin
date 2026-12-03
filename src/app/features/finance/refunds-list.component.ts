@@ -1,7 +1,13 @@
 import { Component, OnInit, signal, inject, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RefundsService, RefundOrderLookupResult, Refund, RefundRecovery, isUncertainError } from './refunds.service';
+import {
+  RefundsService,
+  RefundOrderLookupResult,
+  Refund,
+  RefundRecovery,
+  isUncertainError,
+} from './refunds.service';
 import { paiseToRupees } from './cash-close.service';
 import { RecordRefundModalComponent } from './record-refund-modal.component';
 import { errorText } from '../../core/api/error-text';
@@ -120,8 +126,10 @@ export class RefundsListComponent implements OnInit {
     if (!alreadyListed && order && order.order_id === refund.order_id) {
       this.currentOrder.set({
         ...order,
-        refunded_paise: refund.ledger_id === null
-          ? order.refunded_paise : order.refunded_paise + refund.amount_paise,
+        refunded_paise:
+          refund.ledger_id === null
+            ? order.refunded_paise
+            : order.refunded_paise + refund.amount_paise,
         remaining_paise: Math.max(0, order.remaining_paise - refund.amount_paise),
       });
     }
@@ -153,13 +161,18 @@ export class RefundsListComponent implements OnInit {
 
   canRecover(refund: Refund, action: RefundRecovery): boolean {
     const unresolved = this.unresolvedRecovery.get(refund.refund_id);
-    return this.isFinance() && refund.method === 'payu' && refund.status === 'failed' &&
+    return (
+      this.isFinance() &&
+      refund.method === 'payu' &&
+      refund.status === 'failed' &&
       (!unresolved || unresolved === action) &&
-      (action === 'retry' ? refund.can_retry === true : refund.can_manual_bank === true);
+      (action === 'retry' ? refund.can_retry === true : refund.can_manual_bank === true)
+    );
   }
 
   confirmBank(refund: Refund): void {
-    if (!this.recoveryBusy() && this.canRecover(refund, 'manual-bank')) this.confirmingBank.set(refund);
+    if (!this.recoveryBusy() && this.canRecover(refund, 'manual-bank'))
+      this.confirmingBank.set(refund);
   }
 
   async recover(refund: Refund, action: RefundRecovery): Promise<void> {
@@ -171,9 +184,11 @@ export class RefundsListComponent implements OnInit {
     try {
       const result = await this.refundsService.recoverRefund(refund.refund_id, action);
       this.unresolvedRecovery.delete(refund.refund_id);
-      this.recoveryMessage.set(result.kind === 'refund_not_allowed'
-        ? 'Recovery unavailable. Check the refund status before trying again.'
-        : 'Refund action accepted. Check the updated refund status below.');
+      this.recoveryMessage.set(
+        result.kind === 'refund_not_allowed'
+          ? 'Recovery unavailable. Check the refund status before trying again.'
+          : 'Refund action accepted. Check the updated refund status below.',
+      );
       await this.loadRecentRefunds();
       if (this.currentOrder()?.order_id === refund.order_id) await this.lookupOrder();
     } catch (error) {
@@ -192,13 +207,22 @@ export class RefundsListComponent implements OnInit {
 
   refundStatus(refund: Refund): string {
     switch (refund.status) {
-      case 'pending': return 'Pending';
-      case 'submitted': return 'Awaiting PayU';
-      case 'failed': return 'Failed';
-      case 'released': return 'Released';
-      case 'settled': return 'Refunded';
-      case 'manual_settled': return 'Bank payout recorded';
-      default: return refund.method === 'cash' || refund.method === 'upi' ? 'Recorded' : 'Status unavailable';
+      case 'pending':
+        return 'Pending';
+      case 'submitted':
+        return 'Awaiting PayU';
+      case 'failed':
+        return 'Failed';
+      case 'released':
+        return 'Released';
+      case 'settled':
+        return 'Refunded';
+      case 'manual_settled':
+        return 'Bank payout recorded';
+      default:
+        return refund.method === 'cash' || refund.method === 'upi'
+          ? 'Recorded'
+          : 'Status unavailable';
     }
   }
 

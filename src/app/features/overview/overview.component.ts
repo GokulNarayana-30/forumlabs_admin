@@ -59,12 +59,7 @@ export class OverviewComponent implements OnInit {
   );
 
   readonly inProgressCount = computed(() => {
-    const terminal = new Set([
-      'report_ready',
-      'cancelled',
-      'refunded',
-      'payment_failed',
-    ]);
+    const terminal = new Set(['report_ready', 'cancelled', 'refunded', 'payment_failed']);
     const attention = new Set([
       'collection_failed',
       'recollection_required',
@@ -75,8 +70,7 @@ export class OverviewComponent implements OnInit {
   });
 
   readonly unassignedConfirmedCount = computed(
-    () =>
-      this.orders().filter((o) => o.status === 'confirmed' && !o.assigned_phlebotomist).length,
+    () => this.orders().filter((o) => o.status === 'confirmed' && !o.assigned_phlebotomist).length,
   );
 
   readonly activeStatuses = computed(() => {
@@ -105,7 +99,9 @@ export class OverviewComponent implements OnInit {
 
   readonly grossOrderValueText = computed(() => {
     const paise = this.orders()
-      .filter((o) => o.status !== 'cancelled' && o.status !== 'refunded' && o.status !== 'payment_failed')
+      .filter(
+        (o) => o.status !== 'cancelled' && o.status !== 'refunded' && o.status !== 'payment_failed',
+      )
       .reduce((sum, o) => sum + (o.total_paise ?? 0), 0);
     return formatPaise(paise);
   });

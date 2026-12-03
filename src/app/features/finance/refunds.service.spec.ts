@@ -43,7 +43,8 @@ describe('RefundsService', () => {
 
   it('reuses the retry key after a lost response and uses the fixed bank confirmation body', async () => {
     const refundId = '90000000-0000-4000-8000-000000000001';
-    mockApiClient.post.mockReturnValueOnce(throwError(() => new ApiClientError(0, 'network_error', 'Offline')))
+    mockApiClient.post
+      .mockReturnValueOnce(throwError(() => new ApiClientError(0, 'network_error', 'Offline')))
       .mockReturnValueOnce(of({ kind: 'refund_retried', refund_id: refundId }))
       .mockReturnValueOnce(of({ kind: 'refund_manual_settled', refund_id: refundId }));
     await expect(service.recoverRefund(refundId, 'retry')).rejects.toMatchObject({ status: 0 });
@@ -51,9 +52,15 @@ describe('RefundsService', () => {
     await service.recoverRefund(refundId, 'manual-bank');
     const [first, replay, manual] = mockApiClient.post.mock.calls;
     expect(first).toEqual(replay);
-    expect(first).toEqual(['/staff/finance/refunds/' + refundId + '/retry', {},
-      { headers: { 'Idempotency-Key': expect.stringMatching(/^[a-f0-9-]{36}$/) } }]);
-    expect(manual.slice(0, 2)).toEqual(['/staff/finance/refunds/' + refundId + '/manual-bank', { reason: 'provider_refund_failed' }]);
+    expect(first).toEqual([
+      '/staff/finance/refunds/' + refundId + '/retry',
+      {},
+      { headers: { 'Idempotency-Key': expect.stringMatching(/^[a-f0-9-]{36}$/) } },
+    ]);
+    expect(manual.slice(0, 2)).toEqual([
+      '/staff/finance/refunds/' + refundId + '/manual-bank',
+      { reason: 'provider_refund_failed' },
+    ]);
     expect(manual[2]).not.toEqual(first[2]);
   });
 

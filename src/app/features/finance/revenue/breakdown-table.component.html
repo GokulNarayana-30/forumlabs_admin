@@ -58,7 +58,11 @@
             @for (row of res.rows; track row.key_id) {
               <tr class="hover:bg-surface-50">
                 <td class="px-4 py-2.5 font-medium text-surface-900">
-                  {{ res.dimension === 'method' && row.key_id === 'payu' ? 'PayU (online)' : row.key_label }}
+                  {{
+                    res.dimension === 'method' && row.key_id === 'payu'
+                      ? 'PayU (online)'
+                      : row.key_label
+                  }}
                 </td>
                 <td class="px-3 py-2.5 text-right font-mono">
                   {{ row.orders_count }}

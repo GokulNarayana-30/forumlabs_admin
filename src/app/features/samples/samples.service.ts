@@ -158,7 +158,9 @@ export class SamplesService {
 
   async getTubeByCode(tubeCode: string): Promise<TubeResult> {
     const normalized = this.normalizeTubeCode(tubeCode);
-    return firstValueFrom(this.api.get<TubeResult>(`/staff/tubes/${encodeURIComponent(normalized)}`));
+    return firstValueFrom(
+      this.api.get<TubeResult>(`/staff/tubes/${encodeURIComponent(normalized)}`),
+    );
   }
 
   async receiveTube(
