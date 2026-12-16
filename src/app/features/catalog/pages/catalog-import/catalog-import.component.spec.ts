@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { CatalogImportComponent } from './catalog-import.component';
 import { CatalogImportPreviewDto, CatalogService } from '../../services/catalog.service';
+import { ApiClientError } from '../../../../core/api/api-client.service';
 
 describe('CatalogImportComponent', () => {
   let fixture: ComponentFixture<CatalogImportComponent>;
@@ -58,6 +59,42 @@ describe('CatalogImportComponent', () => {
 
   beforeEach(async () => {
     mockCatalogService = {
+      getItems: vi.fn().mockResolvedValue([]),
+      previewMissingCodes: vi.fn().mockResolvedValue({
+        kind: 'catalog_codes_preview',
+        base_version: 7,
+        items: [
+          {
+            id: 'pkg-1',
+            name: 'Diabetes Pack',
+            kind: 'package',
+            active: true,
+            category: 'Diabetes',
+            proposed_code: 'FL-P-0001',
+          },
+          {
+            id: 'tst-1',
+            name: 'Uncoded Test',
+            kind: 'test',
+            active: false,
+            category: 'Blood',
+            proposed_code: 'FL-T-0001',
+          },
+        ],
+      }),
+      applyMissingCodes: vi.fn().mockResolvedValue({
+        kind: 'catalog_codes_applied',
+        catalog_version: 8,
+        applied_count: 2,
+        items: [
+          { id: 'pkg-1', code: 'FL-P-0001' },
+          { id: 'tst-1', code: 'FL-T-0001' },
+        ],
+      }),
+      downloadImportTemplate: vi.fn().mockResolvedValue({
+        blob: new Blob(['xlsx']),
+        filename: 'forum-catalog-2026-12-16.xlsx',
+      }),
       uploadImportFile: vi.fn().mockResolvedValue(mockPreviewValid),
       applyImport: vi.fn().mockResolvedValue({
         kind: 'import_applied',
@@ -291,6 +328,131 @@ describe('CatalogImportComponent', () => {
 
       expect(mockCatalogService.uploadImportFile).not.toHaveBeenCalled();
       expect(component.errorMessage()).toContain('.xlsx');
+    });
+  });
+
+  describe('download current catalog & blank template buttons (R2)', () => {
+    it('renders help line and download buttons above the upload box and saves with response filename', async () => {
+      const htmlEl = fixture.nativeElement as HTMLElement;
+      const text = htmlEl.textContent ?? '';
+      expect(text).toContain(
+        'Download, change Price / Offer price (or other columns), upload, check the preview, then',
+      );
+      expect(text).toContain('Download current catalog');
+      expect(text).toContain('Download blank template');
+
+      const dlBtn = htmlEl.querySelector(
+        '[data-testid="download-current-catalog"]',
+      ) as HTMLButtonElement;
+      const blankBtn = htmlEl.querySelector(
+        '[data-testid="download-blank-template"]',
+      ) as HTMLButtonElement;
+      const uploadInput = htmlEl.querySelector('#catalog-file-upload') as HTMLInputElement;
+      expect(
+        dlBtn.compareDocumentPosition(uploadInput) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+
+      const createObjectUrlSpy = vi
+        .spyOn(URL, 'createObjectURL')
+        .mockReturnValue('blob:mock-catalog');
+      const revokeObjectUrlSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+      const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+      let lastDownload = '';
+      const createElementOrig = document.createElement.bind(document);
+      const createElementSpy = vi
+        .spyOn(document, 'createElement')
+        .mockImplementation((tagName: string) => {
+          const el = createElementOrig(tagName);
+          if (tagName.toLowerCase() === 'a') {
+            vi.spyOn(el as HTMLAnchorElement, 'download', 'set').mockImplementation((v: string) => {
+              lastDownload = v;
+            });
+          }
+          return el;
+        });
+
+      try {
+        dlBtn.click();
+        await fixture.whenStable();
+        expect(mockCatalogService.downloadImportTemplate).toHaveBeenCalledWith(false);
+        expect(lastDownload).toBe('forum-catalog-2026-12-16.xlsx');
+        expect(clickSpy).toHaveBeenCalledTimes(1);
+        expect(revokeObjectUrlSpy).toHaveBeenCalledWith('blob:mock-catalog');
+
+        blankBtn.click();
+        await fixture.whenStable();
+        expect(mockCatalogService.downloadImportTemplate).toHaveBeenCalledWith(true);
+        expect(clickSpy).toHaveBeenCalledTimes(2);
+      } finally {
+        createObjectUrlSpy.mockRestore();
+        revokeObjectUrlSpy.mockRestore();
+        clickSpy.mockRestore();
+        createElementSpy.mockRestore();
+      }
+    });
+
+    it('shows error banner if downloading fails', async () => {
+      mockCatalogService.downloadImportTemplate.mockRejectedValueOnce(new Error('network fail'));
+      await component.onDownloadCatalog();
+      expect(component.errorMessage()).toBe('Failed to download catalog');
+      expect(component.downloadingCatalog()).toBe(false);
+    });
+
+    it('shows clear 409 catalog_too_large_for_one_file message when download is refused over row limit', async () => {
+      mockCatalogService.downloadImportTemplate.mockRejectedValueOnce(
+        new ApiClientError(
+          409,
+          'catalog_too_large_for_one_file',
+          'The catalog has more than 2000 rows in one sheet and cannot be downloaded in a single Excel file.',
+        ),
+      );
+      await component.onDownloadCatalog();
+      fixture.detectChanges();
+      expect(component.errorMessage()).toContain('more than 2000 rows');
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('more than 2000 rows');
+    });
+  });
+
+  describe('give codes to items without one box (S1)', () => {
+    it('shows missing-code banner, previews proposed codes table, and applies them', async () => {
+      mockCatalogService.getItems.mockResolvedValue([
+        { id: 'pkg-1', kind: 'package', code: null, name: 'Diabetes Pack' },
+        { id: 'tst-1', kind: 'test', code: null, name: 'Uncoded Test' },
+        { id: 'tst-2', kind: 'test', code: 'CBC', name: 'CBC' },
+      ]);
+      await component.loadUncodedCount();
+      fixture.detectChanges();
+
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.textContent).toContain(
+        "2 tests and packages have no code, so they can't go in the Excel",
+      );
+
+      const giveBtn = el.querySelector('[data-testid="give-them-codes"]') as HTMLButtonElement;
+      giveBtn.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(mockCatalogService.previewMissingCodes).toHaveBeenCalledTimes(1);
+      expect(el.textContent).toContain('Diabetes Pack');
+      expect(el.textContent).toContain('FL-P-0001');
+      expect(el.textContent).toContain('Uncoded Test');
+      expect(el.textContent).toContain('FL-T-0001');
+
+      mockCatalogService.getItems.mockResolvedValue([
+        { id: 'pkg-1', kind: 'package', code: 'FL-P-0001', name: 'Diabetes Pack' },
+        { id: 'tst-1', kind: 'test', code: 'FL-T-0001', name: 'Uncoded Test' },
+        { id: 'tst-2', kind: 'test', code: 'CBC', name: 'CBC' },
+      ]);
+      const applyBtn = el.querySelector('[data-testid="apply-missing-codes"]') as HTMLButtonElement;
+      applyBtn.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(mockCatalogService.applyMissingCodes).toHaveBeenCalledWith(7);
+      expect(component.uncodedCount()).toBe(0);
+      expect(component.successMessage()).toContain('Assigned codes to 2 tests and packages');
+      expect(el.querySelector('[data-testid="missing-codes-box"]')).toBeNull();
     });
   });
 });

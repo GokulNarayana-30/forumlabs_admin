@@ -199,4 +199,47 @@ describe('DispatchTodayComponent', () => {
       expect(getIstTodayString(d)).toBe('2026-10-21');
     });
   });
+
+  it('lists not-received orders on inactive labs and allows moving them to another lab (F4)', async () => {
+    mockDispatchService.getTodayMetrics.mockResolvedValueOnce({
+      ...mockTodayData,
+      inactive_lab_orders: [
+        {
+          ...mockTodayData.unassigned[0]!,
+          order_id: '33333333-3333-4333-8333-333333333333',
+          booking_ref: 'FL-2026-9999',
+          status: 'collected',
+          assigned_lab: {
+            id: 'lab-old',
+            code: 'old_lab',
+            name: 'Old Partner Lab',
+            kind: 'partner',
+            active: false,
+          },
+        },
+      ],
+      counts: { ...mockTodayData.counts, inactive_lab: 1 },
+    });
+
+    await component.loadToday();
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="inactive-lab-dispatch-banner"]')?.textContent).toContain(
+      '1 not-received order(s) are currently assigned to an inactive lab',
+    );
+    (el.querySelector('[data-testid="tab-inactive-lab"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(el.textContent).toContain('FL-2026-9999');
+    expect(el.textContent).toContain('Old Partner Lab (Inactive)');
+    const moveBtn = el.querySelector(
+      '[data-testid="dispatch-assign-lab-btn"]',
+    ) as HTMLButtonElement;
+    expect(moveBtn.textContent?.trim()).toBe('Move Lab');
+    moveBtn.click();
+    fixture.detectChanges();
+    expect(component.assignLabModalVisible()).toBe(true);
+    expect(component.assigningLabOrderId()).toBe('33333333-3333-4333-8333-333333333333');
+  });
 });

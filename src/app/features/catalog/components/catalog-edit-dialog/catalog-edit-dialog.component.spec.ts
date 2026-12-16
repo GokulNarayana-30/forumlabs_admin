@@ -124,4 +124,18 @@ describe('CatalogEditDialogComponent', () => {
     expect(component.eligibleGender()).toBe('any');
     expect(component.active()).toBe(true);
   });
+
+  it('allows editing an item code one by one and rejects invalid formats client-side', async () => {
+    component.codeInput.set('bad code!');
+    await component.onSubmit();
+    expect(component.errorMessage()).toContain('1 to 40 letters');
+    expect(mockCatalogService.updateItem).not.toHaveBeenCalled();
+
+    component.codeInput.set('fl-t-0099');
+    await component.onSubmit();
+    expect(mockCatalogService.updateItem).toHaveBeenCalledWith(
+      'item-1',
+      expect.objectContaining({ code: 'FL-T-0099' }),
+    );
+  });
 });

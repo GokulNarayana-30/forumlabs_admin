@@ -75,6 +75,7 @@ export interface StaffCatalogCategoryListItemDto {
 }
 
 export interface UpdateCatalogItemDto {
+  code?: string;
   mrp_paise?: number;
   offer_price_paise?: number | null;
   category_ids?: string[];
@@ -207,6 +208,47 @@ export type CatalogImportApplyResultDto =
   | { kind: 'import_has_errors'; import_id: string }
   | { kind: 'import_preview_stale'; import_id: string };
 
+export function parseContentDispositionFilename(
+  header: string | null,
+  fallback = 'forum-catalog.xlsx',
+): string {
+  if (!header) return fallback;
+  const starMatch = /filename\*\s*=\s*UTF-8''([^;\r\n]+)/i.exec(header);
+  if (starMatch?.[1]) {
+    try {
+      const decoded = decodeURIComponent(starMatch[1].trim());
+      if (decoded) return decoded;
+    } catch {
+      // fall through to quoted filename
+    }
+  }
+  const match = /filename\s*=\s*"?([^";\r\n]+)"?/i.exec(header);
+  const raw = match?.[1]?.trim();
+  return raw ? raw : fallback;
+}
+
+export interface CatalogCodePreviewItemDto {
+  id: string;
+  name: string;
+  kind: 'test' | 'package';
+  active: boolean;
+  category: string | null;
+  proposed_code: string;
+}
+
+export interface CatalogCodesPreviewDto {
+  kind: 'catalog_codes_preview';
+  base_version: number;
+  items: CatalogCodePreviewItemDto[];
+}
+
+export interface CatalogCodesApplyResultDto {
+  kind: 'catalog_codes_applied';
+  catalog_version: number;
+  applied_count: number;
+  items: { id: string; code: string }[];
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -243,6 +285,34 @@ export class CatalogService {
         { idempotent: true },
       ),
     );
+  }
+
+  async applyMissingCodes(baseVersion: number): Promise<CatalogCodesApplyResultDto> {
+    return firstValueFrom(
+      this.api.post<CatalogCodesApplyResultDto>(
+        '/staff/catalog/codes/apply',
+        { base_version: baseVersion },
+        { idempotent: true },
+      ),
+    );
+  }
+
+  async previewMissingCodes(): Promise<CatalogCodesPreviewDto> {
+    return firstValueFrom(
+      this.api.post<CatalogCodesPreviewDto>('/staff/catalog/codes/preview', {}),
+    );
+  }
+
+  async downloadImportTemplate(blank = false): Promise<{ blob: Blob; filename: string }> {
+    const res = await firstValueFrom(
+      this.api.getBlobResponse('/staff/catalog/imports/template', {
+        ...(blank ? { params: { blank: '1' } } : {}),
+      }),
+    );
+    return {
+      blob: res.body ?? new Blob(),
+      filename: parseContentDispositionFilename(res.headers.get('Content-Disposition')),
+    };
   }
 
   async uploadImportFile(file: File): Promise<CatalogImportPreviewResultDto> {

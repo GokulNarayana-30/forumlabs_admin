@@ -107,7 +107,9 @@
                     } @else {
                       Ordinal #{{ tube.test_ordinal + 1 }}
                     }
-                    · Attempt {{ tube.attempt }}
+                    @if (tube.attempt > 1) {
+                      · Attempt {{ tube.attempt }}
+                    }
                   </div>
                 </div>
 

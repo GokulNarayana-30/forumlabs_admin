@@ -39,6 +39,13 @@ export interface DispatchVisit {
   is_late: boolean;
   attempt: number;
   accepted_at: string | null;
+  assigned_lab?: {
+    id: string;
+    code: string;
+    name: string;
+    kind: 'own' | 'partner';
+    active?: boolean;
+  };
 }
 
 export interface DispatchVisitsResult {
@@ -66,11 +73,13 @@ export interface DispatchTodayResult {
   unassigned: DispatchVisit[];
   late: DispatchVisit[];
   unreceived: DispatchVisit[];
+  inactive_lab_orders?: DispatchVisit[];
   phlebotomists: DispatchMemberLabel[];
   counts: {
     unassigned: number;
     late: number;
     unreceived: number;
+    inactive_lab?: number;
   };
 }
 

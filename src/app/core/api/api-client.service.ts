@@ -1,5 +1,11 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpErrorResponse, HttpHeaders, HttpParams } from '@angular/common/http';
+import {
+  HttpClient,
+  HttpErrorResponse,
+  HttpHeaders,
+  HttpParams,
+  HttpResponse,
+} from '@angular/common/http';
 import { Observable, catchError, tap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
@@ -139,6 +145,78 @@ export class ApiClient {
     return this.http
       .get<T>(url, { params: options?.params, headers: options?.headers })
       .pipe(catchError((err) => this.handleError(err)));
+  }
+
+  getBlob(path: string, options?: ApiClientOptions): Observable<Blob> {
+    const url = this.buildUrl(path);
+    return this.http
+      .get(url, { params: options?.params, headers: options?.headers, responseType: 'blob' })
+      .pipe(catchError((err) => this.handleError(err)));
+  }
+
+  private handleBlobError(err: unknown): Observable<never> {
+    if (err instanceof HttpErrorResponse && err.error instanceof Blob) {
+      return new Observable<never>((subscriber) => {
+        err.error
+          .text()
+          .then((txt: string) => {
+            let parsed: {
+              code?: string;
+              message?: string;
+              details?: Record<string, unknown>;
+            } = {};
+            try {
+              parsed = JSON.parse(txt);
+            } catch {
+              parsed = {};
+            }
+            subscriber.error(
+              new ApiClientError(
+                err.status,
+                typeof parsed.code === 'string' ? parsed.code : 'api_error',
+                typeof parsed.message === 'string'
+                  ? parsed.message
+                  : err.statusText || 'Request failed',
+                parsed.details,
+              ),
+            );
+          })
+          .catch(() => {
+            subscriber.error(
+              new ApiClientError(err.status, 'api_error', err.statusText || 'Request failed'),
+            );
+          });
+      });
+    }
+    return this.handleError(err);
+  }
+
+  getBlobResponse(path: string, options?: ApiClientOptions): Observable<HttpResponse<Blob>> {
+    const url = this.buildUrl(path);
+    return this.http
+      .get(url, {
+        params: options?.params,
+        headers: options?.headers,
+        observe: 'response',
+        responseType: 'blob',
+      })
+      .pipe(catchError((err) => this.handleBlobError(err)));
+  }
+
+  postBlobResponse(
+    path: string,
+    body: unknown = {},
+    options?: ApiClientOptions,
+  ): Observable<HttpResponse<Blob>> {
+    const url = this.buildUrl(path);
+    return this.http
+      .post(url, body, {
+        params: options?.params,
+        headers: options?.headers,
+        observe: 'response',
+        responseType: 'blob',
+      })
+      .pipe(catchError((err) => this.handleBlobError(err)));
   }
 
   post<T>(path: string, body: unknown = {}, options?: ApiClientOptions): Observable<T> {

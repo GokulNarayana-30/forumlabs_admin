@@ -108,6 +108,71 @@ export interface StaffOrderListItemDto {
     id: string;
     name: string;
   } | null;
+  assigned_lab?: AssignedLabSummary;
+}
+
+export interface AssignedLabSummary {
+  id: string;
+  code: string;
+  name: string;
+  kind: 'own' | 'partner';
+  active?: boolean;
+}
+
+export interface OrderLabMissingTest {
+  catalog_item_id: string;
+  code: string | null;
+  name: string;
+  reason: 'missing' | 'paused';
+  parent_package_name?: string;
+}
+
+export interface OrderLabOptionDto {
+  lab: AssignedLabSummary;
+  is_current: boolean;
+  eligible: boolean;
+  estimated_total_paise: number | null;
+  missing_tests: OrderLabMissingTest[];
+  city?: string | null;
+  pincode?: string | null;
+  distance_km?: number | null;
+  distance_basis?: 'exact' | 'pincode' | 'same_pincode' | 'unknown';
+  /** The nearest eligible lab: a suggestion only, never pre-selected. */
+  recommended?: boolean;
+}
+
+export interface OrderLabAssignmentHistoryItem {
+  id: string;
+  attempt: number;
+  lab: AssignedLabSummary;
+  reason: string | null;
+  assigned_by: string;
+  assigned_by_name: string | null;
+  assigned_at: string;
+}
+
+export interface OrderLabAssignmentOptionsResult {
+  kind: 'order_lab_assignment_options';
+  order_id: string;
+  booking_ref: string;
+  attempt: number;
+  can_assign: boolean;
+  lock_reason: string | null;
+  pricing_ist_date: string;
+  current_lab: AssignedLabSummary;
+  collection?: { pincode: string | null; area: string | null };
+  history: OrderLabAssignmentHistoryItem[];
+  labs: OrderLabOptionDto[];
+}
+
+export interface AssignOrderLabResult {
+  kind: 'order_lab_assigned';
+  order_id: string;
+  attempt: number;
+  changed: boolean;
+  assigned_lab: AssignedLabSummary;
+  assignment: OrderLabAssignmentHistoryItem | null;
+  estimated_total_paise: number | null;
 }
 
 export interface StaffPhlebotomistDto {
@@ -157,6 +222,7 @@ export interface StaffOrderView {
   };
   patients: StaffOrderPatientDto[];
   events: StaffOrderTimelineEvent[];
+  assigned_lab?: AssignedLabSummary;
 }
 
 export interface StaffOrderEventRecordResult {
@@ -243,6 +309,25 @@ export class BookingsService {
   async recordEvent(orderId: string, body: unknown): Promise<StaffOrderEventRecordResult> {
     return firstValueFrom(
       this.api.post<StaffOrderEventRecordResult>(`/staff/orders/${orderId}/events`, body, {
+        idempotent: true,
+      }),
+    );
+  }
+
+  async getLabAssignmentOptions(orderId: string): Promise<OrderLabAssignmentOptionsResult> {
+    return firstValueFrom(
+      this.api.get<OrderLabAssignmentOptionsResult>(
+        `/staff/orders/${orderId}/lab-assignment/options`,
+      ),
+    );
+  }
+
+  async assignOrderLab(
+    orderId: string,
+    body: { lab_id: string; reason?: string | null },
+  ): Promise<AssignOrderLabResult> {
+    return firstValueFrom(
+      this.api.post<AssignOrderLabResult>(`/staff/orders/${orderId}/lab-assignment`, body, {
         idempotent: true,
       }),
     );

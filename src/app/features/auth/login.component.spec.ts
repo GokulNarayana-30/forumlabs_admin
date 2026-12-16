@@ -3,7 +3,12 @@ import { Router } from '@angular/router';
 import { signal } from '@angular/core';
 import { LoginComponent } from './login.component';
 import { AuthService } from '../../core/auth/auth.service';
-import { StaffStateService, StaffRole } from '../../core/state/staff-state.service';
+import {
+  LabKind,
+  StaffMeLab,
+  StaffStateService,
+  StaffRole,
+} from '../../core/state/staff-state.service';
 
 describe('LoginComponent', () => {
   let fixture: ComponentFixture<LoginComponent>;
@@ -12,9 +17,16 @@ describe('LoginComponent', () => {
   let mockStaffState: any;
   let mockRouter: any;
   let rolesSignal: any;
+  let labSignal: any;
 
   beforeEach(async () => {
     rolesSignal = signal<StaffRole[]>([]);
+    labSignal = signal<StaffMeLab | null>({
+      id: '11111111-1111-4111-8111-111111111111',
+      code: 'forum_labs',
+      name: 'Forum Labs',
+      kind: 'own',
+    });
 
     mockAuthService = {
       signIn: vi.fn(),
@@ -23,6 +35,7 @@ describe('LoginComponent', () => {
 
     mockStaffState = {
       roles: rolesSignal,
+      lab: labSignal,
       loadProfile: vi.fn().mockResolvedValue({ ok: true }),
     };
 
@@ -192,4 +205,69 @@ describe('LoginComponent', () => {
     expect(component.errorMessage()).toContain('Service unavailable');
     expect(mockAuthService.signOut).toHaveBeenCalledTimes(1);
   });
+
+  it('shows an error, signs out once, and never navigates when the profile has no lab', async () => {
+    mockAuthService.signIn.mockResolvedValue({ session: { access_token: 'jwt' }, error: null });
+    mockStaffState.loadProfile.mockImplementation(async () => {
+      rolesSignal.set(['lab_admin']);
+      labSignal.set(null);
+      return { ok: true };
+    });
+
+    component.email.set('nolab@example.com');
+    component.password.set('password123');
+    await component.onSubmit();
+
+    expect(component.errorMessage()).toContain('assigned lab');
+    expect(mockAuthService.signOut).toHaveBeenCalledTimes(1);
+    expect(mockRouter.navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  const LANDING_CASES: Array<{ labKind: LabKind; role: StaffRole; expectedPath: string }> = [
+    { labKind: 'own', role: 'super_admin', expectedPath: '/overview' },
+    { labKind: 'own', role: 'booking_dispatch', expectedPath: '/bookings' },
+    { labKind: 'own', role: 'phlebotomist', expectedPath: '/field' },
+    { labKind: 'own', role: 'catalog_manager', expectedPath: '/catalog' },
+    { labKind: 'own', role: 'lab_staff', expectedPath: '/lab' },
+    { labKind: 'own', role: 'report_approver', expectedPath: '/reports' },
+    { labKind: 'own', role: 'pathologist', expectedPath: '/lab/verify' },
+    { labKind: 'own', role: 'finance', expectedPath: '/finance/cash-close' },
+    { labKind: 'own', role: 'support', expectedPath: '/tickets' },
+    { labKind: 'own', role: 'marketing', expectedPath: '/no-access' },
+    { labKind: 'own', role: 'lab_admin', expectedPath: '/no-access' },
+    { labKind: 'partner', role: 'lab_admin', expectedPath: '/my-lab' },
+    { labKind: 'partner', role: 'lab_staff', expectedPath: '/my-lab/samples' },
+    { labKind: 'partner', role: 'pathologist', expectedPath: '/my-lab/verify' },
+    { labKind: 'partner', role: 'super_admin', expectedPath: '/no-access' },
+    { labKind: 'partner', role: 'booking_dispatch', expectedPath: '/no-access' },
+    { labKind: 'partner', role: 'phlebotomist', expectedPath: '/no-access' },
+    { labKind: 'partner', role: 'catalog_manager', expectedPath: '/no-access' },
+    { labKind: 'partner', role: 'report_approver', expectedPath: '/no-access' },
+    { labKind: 'partner', role: 'finance', expectedPath: '/no-access' },
+    { labKind: 'partner', role: 'support', expectedPath: '/no-access' },
+    { labKind: 'partner', role: 'marketing', expectedPath: '/no-access' },
+  ];
+
+  it.each(LANDING_CASES)(
+    'routes signed-in $labKind $role to $expectedPath',
+    async ({ labKind, role, expectedPath }) => {
+      mockAuthService.signIn.mockResolvedValue({ session: { access_token: 'jwt' }, error: null });
+      mockStaffState.loadProfile.mockImplementation(async () => {
+        rolesSignal.set([role]);
+        labSignal.set({
+          id: `lab-${labKind}`,
+          code: labKind === 'own' ? 'forum_labs' : 'partner_diag',
+          name: labKind === 'own' ? 'Forum Labs' : 'Partner Diag',
+          kind: labKind,
+        });
+        return { ok: true };
+      });
+
+      component.email.set(`${labKind}.${role}@example.com`);
+      component.password.set('password123');
+      await component.onSubmit();
+
+      expect(mockRouter.navigateByUrl).toHaveBeenCalledWith(expectedPath);
+    },
+  );
 });

@@ -1,10 +1,12 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { signal } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { AdminLayoutComponent } from './admin-layout.component';
 import { StaffStateService, StaffRole } from '../core/state/staff-state.service';
 import { AuthService } from '../core/auth/auth.service';
 import { SupportChatSocketService } from '../features/tickets/services/support-chat-socket.service';
+import { formatRoleLabel, formatUserInitials, STAFF_ROLE_LABELS } from '../core/auth/role-labels';
+import { ALL_STAFF_ROLES } from '../core/auth/staff-role-matrix.spec';
 
 describe('AdminLayoutComponent', () => {
   let fixture: ComponentFixture<AdminLayoutComponent>;
@@ -15,15 +17,26 @@ describe('AdminLayoutComponent', () => {
   let rolesSignal: any;
   let displayNameSignal: any;
   let totalUnreadSignal: any;
+  let labSignal: any;
+  let isPartnerLabSignal: any;
 
   beforeEach(async () => {
     rolesSignal = signal<StaffRole[]>(['super_admin']);
     displayNameSignal = signal<string>('Super Admin User');
     totalUnreadSignal = signal<number>(0);
+    labSignal = signal({
+      id: 'lab-own',
+      code: 'forum_labs',
+      name: 'Forum Labs',
+      kind: 'own',
+    });
+    isPartnerLabSignal = signal(false);
 
     mockStaffState = {
       roles: rolesSignal,
       displayName: displayNameSignal,
+      lab: labSignal,
+      isPartnerLab: isPartnerLabSignal,
       currentUser: signal({
         id: 'staff-1',
         email: 'staff@example.com',
@@ -65,11 +78,57 @@ describe('AdminLayoutComponent', () => {
     fixture.detectChanges();
   });
 
-  it('renders Forum Labs wordmark, user display name, and role badges', () => {
+  it('renders Forum Labs wordmark, user display name, and human-readable role labels', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('Forum Labs');
     expect(el.textContent).toContain('Super Admin User');
-    expect(el.textContent).toContain('super_admin');
+    expect(el.textContent).toContain('Super admin');
+    expect(el.textContent).not.toContain('super_admin');
+  });
+
+  it('uses Forum purple sidebar, icon rail collapse on md, all 6 section headings, user name once, and letters-only initials', () => {
+    rolesSignal.set(['lab_staff', 'pathologist']);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const aside = el.querySelector('#main-menu') as HTMLElement;
+    const footer = el.querySelector('[data-testid="sidebar-user-footer"]') as HTMLElement;
+    expect(aside.className).toContain('bg-primary-700');
+    expect(aside.className).not.toContain('bg-primary-950');
+    expect(aside.className).toContain('md:w-16');
+    expect(aside.className).toContain('lg:w-60');
+    expect(aside.querySelectorAll('nav a i.pi').length).toBeGreaterThan(0);
+    expect(footer.textContent).toContain('Super Admin User');
+    expect(footer.textContent).toContain('Lab staff');
+    expect(footer.textContent).toContain('Pathologist');
+    expect(el.textContent).not.toContain('lab_staff');
+    expect(el.textContent?.match(/Super Admin User/g)).toHaveLength(1);
+
+    rolesSignal.set(['super_admin']);
+    fixture.detectChanges();
+    const headings = Array.from(el.querySelectorAll('[data-nav-heading]')).map((n) =>
+      n.textContent?.trim(),
+    );
+    expect(headings).toEqual([
+      'Operations',
+      'Lab',
+      'Lab setup',
+      'Finance',
+      'Marketing',
+      'Administration',
+    ]);
+
+    expect(formatUserInitials('Lab (Staging)')).toBe('L');
+    expect(formatUserInitials('Lab Staff (Demo)')).toBe('LS');
+    expect(formatUserInitials('L (Test)')).toBe('L');
+    expect(formatUserInitials('Dr. Asha Rao')).toBe('AR');
+    expect(formatUserInitials('')).toBe('FL');
+
+    for (const role of ALL_STAFF_ROLES) {
+      const label = formatRoleLabel(role);
+      expect(STAFF_ROLE_LABELS[role]).toBe(label);
+      expect(label).not.toContain('_');
+    }
   });
 
   it('invokes authService.signOut() when sign out button is clicked', () => {
@@ -143,8 +202,16 @@ describe('AdminLayoutComponent', () => {
     rolesSignal.set(['lab_staff']);
     fixture.detectChanges();
     let labels = component.navItems().map((i: { label: string }) => i.label);
-    expect(labels).toContain('Reports');
-    expect(labels).toContain('Samples');
+    expect(labels).toEqual([
+      'Lab home',
+      'Samples',
+      'Result entry',
+      'Verify',
+      'Reports',
+      'Tests and ranges',
+    ]);
+    expect(fixture.nativeElement.textContent).toContain('Lab');
+    expect(fixture.nativeElement.textContent).toContain('Lab setup');
     expect(labels).not.toContain('Field / Collection');
     expect(labels).not.toContain('Tickets');
     expect(labels).not.toContain('Dispatch');
@@ -152,6 +219,12 @@ describe('AdminLayoutComponent', () => {
     expect(labels).not.toContain('Cash Close');
     expect(labels).not.toContain('Refunds');
     expect(labels).not.toContain('Members');
+
+    rolesSignal.set(['pathologist']);
+    fixture.detectChanges();
+    labels = component.navItems().map((i: { label: string }) => i.label);
+    expect(labels).toEqual(['Lab home', 'Result entry', 'Verify', 'Reports', 'Tests and ranges']);
+    expect(labels).not.toContain('Samples');
 
     rolesSignal.set(['report_approver']);
     fixture.detectChanges();
@@ -203,7 +276,15 @@ describe('AdminLayoutComponent', () => {
     rolesSignal.set(['finance']);
     fixture.detectChanges();
     const labels = component.navItems().map((i: { label: string }) => i.label);
-    expect(labels).toEqual(['Cash Close', 'Revenue', 'Reconciliation', 'Refunds']);
+    expect(labels).toEqual([
+      'Cash Close',
+      'Revenue',
+      'Reconciliation',
+      'Refunds',
+      'Price missing',
+      'Lab counts & summary',
+      'Lab statements',
+    ]);
   });
 
   it('filters navigation for marketing role with three marketing links and no settings', () => {
@@ -322,5 +403,102 @@ describe('AdminLayoutComponent', () => {
       'Account Deletions',
       'Tickets',
     ]);
+  });
+
+  it('shows Labs link for super_admin in Forum own lab and isolates partner roles cleanly with zero chat socket startup', () => {
+    rolesSignal.set(['super_admin']);
+    isPartnerLabSignal.set(false);
+    fixture.detectChanges();
+    expect(component.navItems().map((i) => i.label)).toContain('Labs');
+    expect(mockChatSocket.ensureStarted).toHaveBeenCalledTimes(1);
+
+    mockChatSocket.ensureStarted.mockClear();
+    isPartnerLabSignal.set(true);
+    labSignal.set({
+      id: 'lab-partner',
+      code: 'metro_diag',
+      name: 'Metro Diagnostics',
+      kind: 'partner',
+    });
+    rolesSignal.set(['lab_admin']);
+    totalUnreadSignal.set(5);
+    fixture.detectChanges();
+
+    component.ngOnInit();
+    expect(mockChatSocket.ensureStarted).not.toHaveBeenCalled();
+    expect(component.ticketsUnread()).toBe(0);
+    expect(component.navItems().map((i) => i.label)).toEqual([
+      'My lab',
+      'Staff',
+      'Prices',
+      'Normal ranges',
+      'This month',
+      'Statements',
+    ]);
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Metro Diagnostics');
+
+    rolesSignal.set(['lab_staff']);
+    fixture.detectChanges();
+    expect(component.navItems().map((i) => i.label)).toEqual([
+      'Samples',
+      'Results',
+      'Normal ranges',
+      'This month',
+    ]);
+
+    rolesSignal.set(['pathologist']);
+    fixture.detectChanges();
+    expect(component.navItems().map((i) => i.label)).toEqual([
+      'Results',
+      'Verify & sign',
+      'Normal ranges',
+    ]);
+  });
+
+  it('uses an exact active match for /my-lab so /my-lab/staff highlights only Staff', async () => {
+    @Component({ standalone: true, template: '<div>stub</div>' })
+    class StubPageComponent {}
+
+    TestBed.resetTestingModule();
+    isPartnerLabSignal.set(true);
+    labSignal.set({
+      id: 'lab-partner',
+      code: 'metro_diag',
+      name: 'Metro Diagnostics',
+      kind: 'partner',
+    });
+    rolesSignal.set(['lab_admin']);
+
+    await TestBed.configureTestingModule({
+      imports: [AdminLayoutComponent],
+      providers: [
+        provideRouter([
+          { path: 'my-lab', component: StubPageComponent },
+          { path: 'my-lab/staff', component: StubPageComponent },
+        ]),
+        { provide: StaffStateService, useValue: mockStaffState },
+        { provide: AuthService, useValue: mockAuthService },
+        { provide: SupportChatSocketService, useValue: mockChatSocket },
+      ],
+    }).compileComponents();
+
+    const router = TestBed.inject(Router);
+    const localFixture = TestBed.createComponent(AdminLayoutComponent);
+    await router.navigateByUrl('/my-lab/staff');
+    localFixture.detectChanges();
+    await localFixture.whenStable();
+    localFixture.detectChanges();
+
+    const links = Array.from(
+      (localFixture.nativeElement as HTMLElement).querySelectorAll('#main-menu nav a'),
+    ) as HTMLAnchorElement[];
+    const myLabLink = links.find((a) => a.textContent?.trim() === 'My lab');
+    const staffLink = links.find((a) => a.textContent?.trim() === 'Staff');
+
+    expect(myLabLink).toBeTruthy();
+    expect(staffLink).toBeTruthy();
+    expect(myLabLink!.className).not.toContain('bg-primary-900');
+    expect(staffLink!.className).toContain('bg-primary-900');
   });
 });

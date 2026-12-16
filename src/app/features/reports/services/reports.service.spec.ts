@@ -53,6 +53,13 @@ describe('ReportsService', () => {
     service = TestBed.inject(ReportsService);
   });
 
+  it('reads the lab link status', async () => {
+    const status = { kind: 'lab_link', enabled: true, problems: [] };
+    mockApiClient.get.mockReturnValue(of(status));
+    await expect(service.getLabLink()).resolves.toEqual(status);
+    expect(mockApiClient.get).toHaveBeenCalledWith('/staff/lab-link');
+  });
+
   it('getQueues calls GET /staff/reports/queue with stage parameter', async () => {
     mockApiClient.get.mockReturnValue(of(mockIntakeQueue));
 

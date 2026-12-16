@@ -54,6 +54,7 @@ describe('ReportsDashboardComponent', () => {
         }
         return Promise.resolve([]);
       }),
+      getLabLink: vi.fn().mockResolvedValue({ kind: 'lab_link', enabled: true, problems: [] }),
       getOrder: vi.fn(),
       uploadReport: vi.fn(),
       linkReport: vi.fn(),
@@ -85,6 +86,36 @@ describe('ReportsDashboardComponent', () => {
     component = fixture.componentInstance;
     fixture.detectChanges();
     await fixture.whenStable();
+  });
+
+  it('shows bookings the lab system did not take', async () => {
+    expect(fixture.nativeElement.textContent).not.toContain('Needs attention');
+    mockReportsService.getLabLink.mockResolvedValue({
+      kind: 'lab_link',
+      enabled: true,
+      problems: [
+        {
+          order_id: 'ord-9',
+          booking_ref: 'BK-1009',
+          patient_code: 'P09',
+          failure: 'unknown_tests',
+          unknown_tests: ['VITD'],
+          failures: 1,
+          last_tried_at: '2026-12-12T10:00:00Z',
+        },
+      ],
+    });
+    await component.loadQueues();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('BK-1009');
+  });
+
+  it('still shows the queues when the lab link check fails', async () => {
+    mockReportsService.getLabLink.mockRejectedValue(new Error('down'));
+    component.intakeQueue.set([]);
+    await component.loadQueues();
+    expect(component.intakeQueue()).toEqual(mockIntakeItems);
+    expect(component.loading()).toBe(false);
   });
 
   it('loads and displays intake queue and approval queue on init', () => {
@@ -128,5 +159,54 @@ describe('ReportsDashboardComponent', () => {
     component.openAddReport(mockIntakeItems[0]);
     expect(component.uploadDialogVisible()).toBe(true);
     expect(component.selectedIntakeItem()).toEqual(mockIntakeItems[0]);
+  });
+
+  it('shows two-person segregation note on approval row when current user signed a lab test (F1)', () => {
+    mockStaffStateService.currentUser.set({
+      user_id: 'usr-signer-1',
+      display_name: 'Dr. Signer',
+      email: 'signer@forumlabs.in',
+      roles: ['pathologist', 'report_approver'],
+    });
+    component.approvalQueue.set([
+      {
+        ...mockApprovalItems[0]!,
+        source: 'lab',
+        uploaded_by_user_id: 'usr-other-2',
+        signed_by_user_ids: ['usr-signer-1'],
+      },
+    ]);
+    component.selectTab('approval');
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'You signed a test in this report — another approver must release it.',
+    );
+  });
+
+  it('shows Not included in this report warning in approval queue row for incomplete lab drafts (F7)', () => {
+    component.approvalQueue.set([
+      {
+        ...component.approvalQueue()[0]!,
+        order_id: 'ord-f7',
+        booking_ref: 'FL-F7',
+        status: 'processing',
+        patient_id: 'pat-f7',
+        patient_name: 'Partial Patient',
+        patient_code: 'PAT-F7',
+        test_names: ['CBC', 'External Scan'],
+        report_id: 'rep-f7',
+        version: 1,
+        reg_no: 'KMC-F7',
+        source: 'lab',
+        not_included_test_names: ['External Scan'],
+      },
+    ]);
+    component.selectTab('approval');
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Not included in this report: External Scan',
+    );
   });
 });

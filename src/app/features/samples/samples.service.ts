@@ -39,7 +39,8 @@ export interface Tube {
   collected_at: string | null;
 }
 
-export type SampleStage = 'all' | 'with_collector' | 'handed_over' | 'received' | 'rejected';
+export type SampleStage =
+  'all' | 'to_receive' | 'with_collector' | 'handed_over' | 'received' | 'rejected';
 
 /** A collected sample on the lab board: the tube and when each step happened (null until it did). */
 export interface Sample extends Tube {
@@ -52,7 +53,7 @@ export interface Sample extends Tube {
 
 export interface SamplesResult {
   kind: 'samples';
-  date: string;
+  date: string | null;
   samples: Sample[];
   next_cursor: string | null;
 }
@@ -128,12 +129,14 @@ export class SamplesService {
   async getSamples(params: {
     stage?: SampleStage;
     date?: string;
+    all_days?: 'true' | 'false';
     limit?: number;
     cursor?: string;
   }): Promise<SamplesResult> {
     const queryParams: Record<string, string | number> = {};
     if (params.stage) queryParams['stage'] = params.stage;
     if (params.date) queryParams['date'] = params.date;
+    if (params.all_days) queryParams['all_days'] = params.all_days;
     if (params.limit !== undefined) queryParams['limit'] = params.limit;
     if (params.cursor) queryParams['cursor'] = params.cursor;
     return firstValueFrom(this.api.get<SamplesResult>('/staff/tubes', { params: queryParams }));

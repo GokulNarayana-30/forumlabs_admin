@@ -193,4 +193,53 @@ describe('ApiClient (Typed Error & Idempotency Key Handling)', () => {
       import_id: 'imp-1',
     });
   });
+
+  it('getBlobResponse returns HttpResponse<Blob> with Content-Disposition header', () => {
+    let responseHeaders: string | null = null;
+    client
+      .getBlobResponse('/staff/catalog/imports/template', { params: { blank: '1' } })
+      .subscribe((res) => {
+        responseHeaders = res.headers.get('Content-Disposition');
+        expect(res.body).toBeInstanceOf(Blob);
+      });
+
+    const req = httpMock.expectOne(`${environment.apiUrl}/staff/catalog/imports/template?blank=1`);
+    expect(req.request.method).toBe('GET');
+    expect(req.request.responseType).toBe('blob');
+    req.flush(new Blob(['xlsx']), {
+      headers: { 'Content-Disposition': 'attachment; filename="forum-catalog-2026-12-16.xlsx"' },
+    });
+
+    expect(responseHeaders).toBe('attachment; filename="forum-catalog-2026-12-16.xlsx"');
+  });
+
+  it('getBlobResponse extracts ApiClientError from JSON error Blob (e.g. 409 catalog_too_large_for_one_file)', async () => {
+    let captured: unknown;
+    const done = new Promise<void>((resolve) => {
+      client.getBlobResponse('/staff/catalog/imports/template').subscribe({
+        error: (err) => {
+          captured = err;
+          resolve();
+        },
+      });
+    });
+
+    const errBlob = new Blob([
+      JSON.stringify({
+        code: 'catalog_too_large_for_one_file',
+        message: 'Catalog exceeds 2000 rows per sheet.',
+      }),
+    ]);
+    httpMock
+      .expectOne(`${environment.apiUrl}/staff/catalog/imports/template`)
+      .flush(errBlob, { status: 409, statusText: 'Conflict' });
+
+    await done;
+    expect(captured).toBeInstanceOf(ApiClientError);
+    expect(captured).toMatchObject({
+      status: 409,
+      code: 'catalog_too_large_for_one_file',
+      message: 'Catalog exceeds 2000 rows per sheet.',
+    });
+  });
 });

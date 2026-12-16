@@ -133,6 +133,14 @@
                   You
                 </span>
               </div>
+              <div
+                *ngIf="member.signature_title || member.registration_no"
+                class="mt-0.5 text-[11px] font-normal text-surface-500"
+              >
+                <span *ngIf="member.signature_title">{{ member.signature_title }}</span>
+                <span *ngIf="member.signature_title && member.registration_no"> · </span>
+                <span *ngIf="member.registration_no">Reg: {{ member.registration_no }}</span>
+              </div>
             </td>
 
             <!-- Email -->
@@ -187,6 +195,13 @@
                   class="rounded-lg border border-surface-300 bg-surface-0 px-2.5 py-1 text-[11px] font-medium text-surface-700 hover:bg-surface-50"
                 >
                   Manage Roles
+                </button>
+                <button
+                  type="button"
+                  (click)="openCredentialsModal(member)"
+                  class="rounded-lg border border-surface-300 bg-surface-0 px-2.5 py-1 text-[11px] font-medium text-surface-700 hover:bg-surface-50"
+                >
+                  Credentials
                 </button>
                 <button
                   type="button"
@@ -269,4 +284,11 @@
     (visibleChange)="isDeactivateModalVisible.set($event)"
     (memberDeactivated)="onMemberDeactivated($event)"
   ></app-deactivate-member-modal>
+
+  <app-member-credentials-modal
+    [visible]="isCredentialsModalVisible()"
+    [member]="activeMember()"
+    (visibleChange)="isCredentialsModalVisible.set($event)"
+    (memberUpdated)="onMemberUpdated($event)"
+  ></app-member-credentials-modal>
 </div>

@@ -1,0 +1,27 @@
+@if (problems().length > 0) {
+  <section
+    aria-labelledby="lab-link-problems-title"
+    class="p-4 bg-amber-50 border border-amber-200 rounded-xl"
+  >
+    <h2 id="lab-link-problems-title" class="text-sm font-semibold text-amber-800">
+      Needs attention: not exchanged with OpenLIMS ({{ problems().length }})
+    </h2>
+    <ul class="mt-2 divide-y divide-amber-200">
+      @for (problem of problems(); track problem.order_id + problem.patient_code) {
+        <li class="py-2 text-sm text-surface-900">
+          <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <span class="font-mono font-semibold">{{ problem.booking_ref }}</span>
+            <span class="font-mono text-xs text-surface-600">{{ problem.patient_code }}</span>
+            <span class="text-xs text-surface-600">
+              Last tried {{ problem.last_tried_at | date: 'medium' }}
+            </span>
+          </div>
+          <p class="mt-1">{{ reason(problem) }}</p>
+          @if (problem.unknown_tests.length > 0) {
+            <p class="mt-1 text-xs font-mono break-words">{{ problem.unknown_tests.join(', ') }}</p>
+          }
+        </li>
+      }
+    </ul>
+  </section>
+}

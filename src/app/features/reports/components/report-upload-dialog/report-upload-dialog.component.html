@@ -14,6 +14,12 @@
       <div class="text-xs text-surface-500 mt-1 font-mono">Order: {{ orderId }}</div>
     </div>
 
+    <!-- Single-Draft Replacement Warning -->
+    <div class="p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-900">
+      The uploaded PDF must contain ALL of the patient's tests, because it withdraws and replaces
+      any open lab draft for this patient.
+    </div>
+
     <!-- Mode Selector -->
     <div class="grid grid-cols-2 gap-2 bg-surface-100 p-1 rounded-lg">
       <button

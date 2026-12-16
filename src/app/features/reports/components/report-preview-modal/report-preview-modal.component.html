@@ -4,7 +4,7 @@
   (visibleChange)="close()"
   [modal]="true"
   [closable]="true"
-  [style]="{ width: '56rem', maxWidth: '98vw' }"
+  [style]="{ width: originalPreviewUrl() ? '78rem' : '56rem', maxWidth: '98vw' }"
 >
   <div class="space-y-4 pt-2">
     <!-- Header Details Bar -->
@@ -34,16 +34,53 @@
       </div>
     </div>
 
+    <!-- Excluded Tests Warning (F7) -->
+    <div
+      *ngIf="(item?.not_included_test_names?.length ?? 0) > 0"
+      role="alert"
+      class="p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-900 flex items-start gap-2"
+    >
+      <i class="pi pi-exclamation-triangle text-amber-600 mt-0.5"></i>
+      <div>
+        <span class="font-semibold"
+          >Not included in this report: {{ item!.not_included_test_names!.join(', ') }}</span
+        >
+        — These ordered tests had no active lab setup or catalog link. If a manual PDF is uploaded
+        instead, it must contain ALL of the patient's tests because it replaces this lab draft.
+      </div>
+    </div>
+
     <!-- Two-Person Segregation Notice -->
     <div
-      *ngIf="isUploader()"
+      *ngIf="isUploader() || isSigner()"
       class="p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-800 flex items-start gap-2"
     >
       <i class="pi pi-exclamation-triangle text-amber-600 mt-0.5"></i>
       <div>
         <span class="font-semibold">Two-Person Segregation Policy Enforced:</span>
-        You uploaded this draft report version. Under hospital compliance rules (B-04), a different
-        authorized approver must review and release this document.
+        <ng-container *ngIf="isUploader()">
+          You uploaded or generated this draft report version.
+        </ng-container>
+        <ng-container *ngIf="!isUploader() && isSigner()">
+          You signed test results included in this lab report.
+        </ng-container>
+        Under hospital compliance rules (B-04), a different authorized approver must review and
+        release this document.
+      </div>
+    </div>
+
+    <!-- Partner Scaling Warning (Part D) -->
+    <div
+      *ngIf="!loading() && letterheadMinScalePct() !== null && letterheadMinScalePct()! < 75"
+      role="alert"
+      data-testid="partner-scale-warning"
+      class="p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-900 flex items-start gap-2"
+    >
+      <i class="pi pi-exclamation-triangle text-amber-600 mt-0.5"></i>
+      <div>
+        <span class="font-semibold"> Page Scaling Warning ({{ letterheadMinScalePct() }}%): </span>
+        The partner PDF page size was scaled down below 75% to fit inside Forum's letterhead. Verify
+        that all test numbers, units, and signatures remain clearly readable before releasing.
       </div>
     </div>
 
@@ -56,41 +93,108 @@
     </div>
 
     <!-- Viewer Area -->
-    <div
-      class="border border-surface-200 rounded-lg overflow-hidden bg-surface-100 flex flex-col items-center justify-center min-h-[28rem] relative"
-    >
-      <div *ngIf="loading()" class="text-center py-12 text-surface-500 text-sm">
-        <i class="pi pi-spin pi-spinner text-2xl text-primary-600 mb-2"></i>
-        <div>Fetching secure preview document...</div>
-      </div>
-
-      <iframe
-        *ngIf="!loading() && safePreviewUrl()"
-        [src]="safePreviewUrl()!"
-        class="w-full h-[28rem] border-0"
-        title="Diagnostic Report PDF Preview"
-      ></iframe>
-
+    @if (loading()) {
       <div
-        *ngIf="!loading() && !safePreviewUrl() && !errorMessage()"
-        class="text-surface-500 text-sm py-12"
+        class="border border-surface-200 rounded-lg overflow-hidden bg-surface-100 flex flex-col items-center justify-center min-h-[28rem] relative"
       >
-        No preview available.
+        <div class="text-center py-12 text-surface-500 text-sm">
+          <i class="pi pi-spin pi-spinner text-2xl text-primary-600 mb-2"></i>
+          <div>Fetching secure preview document...</div>
+        </div>
       </div>
-    </div>
+    } @else if (originalPreviewUrl() && safeOriginalPreviewUrl() && safePreviewUrl()) {
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4" data-testid="side-by-side-preview">
+        <div
+          class="border border-surface-200 rounded-lg overflow-hidden bg-surface-50 flex flex-col"
+        >
+          <div
+            class="flex items-center justify-between px-3 py-2 bg-surface-100 border-b border-surface-200 text-xs"
+          >
+            <span class="font-semibold text-surface-800">Partner Original PDF</span>
+            <a
+              [href]="originalPreviewUrl()!"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-primary-600 hover:text-primary-800 font-medium inline-flex items-center gap-1"
+            >
+              <i class="pi pi-external-link"></i>
+              <span>Open</span>
+            </a>
+          </div>
+          <iframe
+            [src]="safeOriginalPreviewUrl()!"
+            class="w-full h-[28rem] border-0 bg-surface-100"
+            title="Partner Original Report PDF"
+          ></iframe>
+        </div>
 
-    <!-- Direct Download / New Tab Option -->
-    <div *ngIf="previewUrl()" class="flex justify-end">
-      <a
-        [href]="previewUrl()!"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="text-xs text-primary-600 hover:text-primary-800 flex items-center gap-1 font-medium"
+        <div
+          class="border border-surface-200 rounded-lg overflow-hidden bg-surface-50 flex flex-col"
+        >
+          <div
+            class="flex items-center justify-between px-3 py-2 bg-surface-100 border-b border-surface-200 text-xs"
+          >
+            <span class="font-semibold text-surface-800">Forum Letterhead PDF (Customer Copy)</span>
+            <a
+              [href]="previewUrl()!"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-primary-600 hover:text-primary-800 font-medium inline-flex items-center gap-1"
+            >
+              <i class="pi pi-external-link"></i>
+              <span>Open</span>
+            </a>
+          </div>
+          <iframe
+            [src]="safePreviewUrl()!"
+            class="w-full h-[28rem] border-0 bg-surface-100"
+            title="Forum Letterhead Diagnostic Report PDF"
+          ></iframe>
+        </div>
+      </div>
+    } @else {
+      <div
+        class="border border-surface-200 rounded-lg overflow-hidden bg-surface-100 flex flex-col items-center justify-center min-h-[28rem] relative"
       >
-        <i class="pi pi-external-link"></i>
-        <span>Open PDF in new window</span>
-      </a>
-    </div>
+        <iframe
+          *ngIf="safePreviewUrl()"
+          [src]="safePreviewUrl()!"
+          class="w-full h-[28rem] border-0"
+          title="Diagnostic Report PDF Preview"
+        ></iframe>
+
+        <div *ngIf="!safePreviewUrl() && !errorMessage()" class="text-surface-500 text-sm py-12">
+          No preview available.
+        </div>
+      </div>
+
+      <!-- Direct Download / New Tab Option -->
+      <div *ngIf="previewUrl()" class="flex justify-end">
+        <a
+          [href]="previewUrl()!"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="text-xs text-primary-600 hover:text-primary-800 flex items-center gap-1 font-medium"
+        >
+          <i class="pi pi-external-link"></i>
+          <span>Open PDF in new window</span>
+        </a>
+      </div>
+    }
+
+    @if (!loading() && requiresMatchConfirmation() && canRelease()) {
+      <label
+        class="flex items-center gap-2.5 p-3 rounded-lg border border-surface-300 bg-surface-50 text-xs font-medium text-surface-900 cursor-pointer"
+      >
+        <input
+          type="checkbox"
+          data-testid="partner-match-confirm-checkbox"
+          [checked]="matchConfirmed()"
+          (change)="matchConfirmed.set($any($event.target).checked)"
+        />
+        <span>Patient name, tests and signature match</span>
+      </label>
+    }
   </div>
 
   <div dialog-footer>
@@ -131,7 +235,7 @@
             icon="pi pi-check"
             size="small"
             styleClass="btn-release-confirm"
-            [disabled]="!canRelease() || releasing()"
+            [disabled]="!canRelease() || releasing() || hasUnconfirmedPartnerMatch()"
             [loading]="releasing()"
             (onClick)="release()"
           ></ui-button>
@@ -142,7 +246,7 @@
               icon="pi pi-check"
               size="small"
               styleClass="btn-release"
-              [disabled]="!canRelease() || releasing()"
+              [disabled]="!canRelease() || releasing() || hasUnconfirmedPartnerMatch()"
               (onClick)="release()"
             ></ui-button>
           </span>

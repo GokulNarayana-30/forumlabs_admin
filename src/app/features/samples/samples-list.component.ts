@@ -1,8 +1,10 @@
 import { Component, EventEmitter, OnInit, Output, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { Sample, SampleStage, SamplesService } from './samples.service';
 import { errorText } from '../../core/api/error-text';
+import { UI_TABLE_STYLES, UiCardComponent, UiStatusBadgeComponent } from '../../shared/ui';
 
 /** Today's date in India (YYYY-MM-DD), whatever time zone the browser is in. */
 export function todayInIndia(now: Date = new Date()): string {
@@ -11,6 +13,7 @@ export function todayInIndia(now: Date = new Date()): string {
 
 export const SAMPLE_STAGE_OPTIONS: ReadonlyArray<{ value: SampleStage; label: string }> = [
   { value: 'all', label: 'All samples' },
+  { value: 'to_receive', label: 'Samples to receive (all days)' },
   { value: 'with_collector', label: 'With phlebotomist' },
   { value: 'handed_over', label: 'Handed over, waiting for lab' },
   { value: 'received', label: 'Received at lab' },
@@ -21,11 +24,13 @@ export const SAMPLE_STAGE_OPTIONS: ReadonlyArray<{ value: SampleStage; label: st
 @Component({
   selector: 'app-samples-list',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, UiCardComponent, UiStatusBadgeComponent],
   templateUrl: './samples-list.component.html',
 })
 export class SamplesListComponent implements OnInit {
   private readonly samplesService = inject(SamplesService);
+  private readonly route = inject(ActivatedRoute, { optional: true });
+  readonly tableStyles = UI_TABLE_STYLES;
 
   /** The barcode (or tube code) of the row the lab staff member wants to open for receipt. */
   @Output() readonly openSample = new EventEmitter<string>();
@@ -36,11 +41,25 @@ export class SamplesListComponent implements OnInit {
   readonly samples = signal<Sample[]>([]);
   readonly stage = signal<SampleStage>('all');
   readonly date = signal<string>(todayInIndia());
+  readonly allDays = signal<boolean>(false);
   readonly nextCursor = signal<string | null>(null);
 
   private generation = 0;
 
   async ngOnInit(): Promise<void> {
+    const rawStage = this.route?.snapshot.queryParamMap.get('stage');
+    const rawDate = this.route?.snapshot.queryParamMap.get('date');
+    const rawAllDays = this.route?.snapshot.queryParamMap.get('all_days');
+    if (rawStage && SAMPLE_STAGE_OPTIONS.some((o) => o.value === rawStage)) {
+      this.stage.set(rawStage as SampleStage);
+    }
+    if (rawDate) {
+      this.date.set(rawDate);
+      this.allDays.set(false);
+    } else if (rawAllDays === 'true' || this.stage() === 'to_receive') {
+      this.date.set('');
+      this.allDays.set(true);
+    }
     await this.load();
   }
 
@@ -51,7 +70,8 @@ export class SamplesListComponent implements OnInit {
     try {
       const res = await this.samplesService.getSamples({
         stage: this.stage(),
-        date: this.date() || undefined,
+        date: this.allDays() ? undefined : this.date() || undefined,
+        all_days: this.allDays() ? 'true' : undefined,
         limit: 100,
       });
       if (generation !== this.generation) return;
@@ -75,7 +95,8 @@ export class SamplesListComponent implements OnInit {
     try {
       const res = await this.samplesService.getSamples({
         stage: this.stage(),
-        date: this.date() || undefined,
+        date: this.allDays() ? undefined : this.date() || undefined,
+        all_days: this.allDays() ? 'true' : undefined,
         limit: 100,
         cursor,
       });
@@ -92,11 +113,32 @@ export class SamplesListComponent implements OnInit {
 
   setStage(stage: SampleStage): void {
     this.stage.set(stage);
+    if (stage === 'to_receive') {
+      this.date.set('');
+      this.allDays.set(true);
+    } else if (this.allDays() && !this.date()) {
+      this.date.set(todayInIndia());
+      this.allDays.set(false);
+    }
     void this.load();
   }
 
   setDate(date: string): void {
-    this.date.set(date);
+    const trimmed = date.trim();
+    this.date.set(trimmed);
+    this.allDays.set(trimmed.length === 0);
+    void this.load();
+  }
+
+  showAllDays(): void {
+    this.date.set('');
+    this.allDays.set(true);
+    void this.load();
+  }
+
+  showToday(): void {
+    this.date.set(todayInIndia());
+    this.allDays.set(false);
     void this.load();
   }
 

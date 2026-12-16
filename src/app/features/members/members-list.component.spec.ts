@@ -15,6 +15,7 @@ import { CreateMemberModalComponent } from './create-member-modal.component';
 import { ManageRolesModalComponent } from './manage-roles-modal.component';
 import { ResetPasswordModalComponent } from './reset-password-modal.component';
 import { DeactivateMemberModalComponent } from './deactivate-member-modal.component';
+import { MemberCredentialsModalComponent } from './member-credentials-modal.component';
 
 describe('MembersListComponent and Action Modals', () => {
   let component: MembersListComponent;
@@ -26,6 +27,8 @@ describe('MembersListComponent and Action Modals', () => {
     user_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
     email: 'superadmin@forumlabs.in',
     display_name: 'Ananya SuperAdmin',
+    signature_title: null,
+    registration_no: null,
     phone: '+919876543210',
     status: 'active',
     roles: ['super_admin'],
@@ -38,6 +41,8 @@ describe('MembersListComponent and Action Modals', () => {
     user_id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
     email: 'karan.phlebo@forumlabs.in',
     display_name: 'Karan Phlebotomist',
+    signature_title: null,
+    registration_no: null,
     phone: '+919876543211',
     status: 'active',
     roles: ['phlebotomist'],
@@ -50,6 +55,8 @@ describe('MembersListComponent and Action Modals', () => {
     user_id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
     email: 'old.staff@forumlabs.in',
     display_name: 'Old Staff',
+    signature_title: null,
+    registration_no: null,
     phone: null,
     status: 'disabled',
     roles: ['lab_staff'],
@@ -70,6 +77,7 @@ describe('MembersListComponent and Action Modals', () => {
       resetPassword: vi.fn(),
       deactivateMember: vi.fn(),
       reactivateMember: vi.fn(),
+      updateCredentials: vi.fn(),
     };
 
     await TestBed.configureTestingModule({
@@ -79,6 +87,7 @@ describe('MembersListComponent and Action Modals', () => {
         ManageRolesModalComponent,
         ResetPasswordModalComponent,
         DeactivateMemberModalComponent,
+        MemberCredentialsModalComponent,
       ],
       providers: [{ provide: MembersService, useValue: mockMembersService }],
     }).compileComponents();
@@ -170,6 +179,8 @@ describe('MembersListComponent and Action Modals', () => {
       user_id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
       email: 'vikram.new@forumlabs.in',
       display_name: 'Vikram NewPhlebo',
+      signature_title: null,
+      registration_no: null,
       phone: '+919876543299',
       status: 'active',
       roles: ['phlebotomist'],
@@ -393,5 +404,64 @@ describe('MembersListComponent and Action Modals', () => {
     expect(fixture.nativeElement.textContent).toContain('Finance latest');
     expect(fixture.nativeElement.textContent).not.toContain('Support stale');
     expect(component.nextCursor()).toBeNull();
+  });
+
+  it('shows Pathologist label and updates credentials via MemberCredentialsModalComponent', async () => {
+    expect(component.getRoleLabel('pathologist')).toBe('Pathologist');
+    const roleFilterOptions = Array.from(
+      fixture.nativeElement.querySelectorAll('#roleFilter option') as NodeListOf<HTMLOptionElement>,
+    ).map((o) => o.value);
+    expect(roleFilterOptions).toContain('pathologist');
+
+    const pathologistMember: StaffMember = {
+      ...otherStaff,
+      member_id: '55555555-5555-4555-8555-555555555555',
+      display_name: 'Dr Meera Path',
+      signature_title: 'MD Pathology',
+      registration_no: 'KMC 7777',
+      roles: ['pathologist'],
+    };
+    mockMembersService.listMembers.mockResolvedValueOnce({
+      kind: 'staff_members',
+      members: [pathologistMember],
+      next_cursor: null,
+    });
+
+    await component.loadMembers();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Pathologist');
+    expect(fixture.nativeElement.textContent).toContain('MD Pathology');
+    expect(fixture.nativeElement.textContent).toContain('Reg: KMC 7777');
+
+    component.openCredentialsModal(pathologistMember);
+    fixture.detectChanges();
+
+    const credModalEl = fixture.debugElement.query(By.directive(MemberCredentialsModalComponent));
+    const credModal = credModalEl.componentInstance as MemberCredentialsModalComponent;
+    expect(credModal.visible).toBe(true);
+    credModal.signatureTitle.set('MD Pathology, Senior Consultant');
+    credModal.registrationNo.set('KMC 8888');
+
+    const updatedMember: StaffMember = {
+      ...pathologistMember,
+      signature_title: 'MD Pathology, Senior Consultant',
+      registration_no: 'KMC 8888',
+    };
+    mockMembersService.updateCredentials.mockResolvedValueOnce({
+      kind: 'staff_member_updated',
+      member: updatedMember,
+    } as StaffMemberUpdatedResult);
+
+    await credModal.save();
+    fixture.detectChanges();
+
+    expect(mockMembersService.updateCredentials).toHaveBeenCalledWith(pathologistMember.member_id, {
+      signature_title: 'MD Pathology, Senior Consultant',
+      registration_no: 'KMC 8888',
+    });
+    expect(credModal.visible).toBe(false);
+    expect(fixture.nativeElement.textContent).toContain('MD Pathology, Senior Consultant');
+    expect(fixture.nativeElement.textContent).toContain('Reg: KMC 8888');
   });
 });

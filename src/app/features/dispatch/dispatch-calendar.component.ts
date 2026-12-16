@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 import { DispatchService, DispatchVisit, DispatchPhlebotomistRosterItem } from './dispatch.service';
+import { AssignLabModalComponent } from '../bookings/components/assign-lab-modal/assign-lab-modal.component';
 import { AssignPhlebotomistModalComponent } from './assign-phlebotomist-modal.component';
 import { errorText } from '../../core/api/error-text';
 
@@ -27,7 +28,13 @@ import { isAssignableStatus } from './assignable-status';
 @Component({
   selector: 'app-dispatch-calendar',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, AssignPhlebotomistModalComponent],
+  imports: [
+    CommonModule,
+    FormsModule,
+    RouterModule,
+    AssignPhlebotomistModalComponent,
+    AssignLabModalComponent,
+  ],
   templateUrl: './dispatch-calendar.component.html',
 })
 export class DispatchCalendarComponent implements OnInit, OnDestroy {
@@ -44,6 +51,8 @@ export class DispatchCalendarComponent implements OnInit, OnDestroy {
 
   readonly assignModalVisible = signal<boolean>(false);
   readonly assigningVisit = signal<DispatchVisit | null>(null);
+  readonly assignLabModalVisible = signal<boolean>(false);
+  readonly assigningLabOrderId = signal<string | null>(null);
 
   /** Generation counter to ignore stale/out-of-order responses after date changes. */
   private loadGeneration = 0;
@@ -182,6 +191,23 @@ export class DispatchCalendarComponent implements OnInit, OnDestroy {
   openAssignModal(visit: DispatchVisit): void {
     this.assigningVisit.set(visit);
     this.assignModalVisible.set(true);
+  }
+
+  canAssignLab(visit: DispatchVisit): boolean {
+    return ![
+      'cancelled',
+      'refunded',
+      'payment_pending',
+      'received_by_lab',
+      'processing',
+      'report_ready',
+      'recollection_required',
+    ].includes(visit.status);
+  }
+
+  openAssignLabModal(visit: DispatchVisit): void {
+    this.assigningLabOrderId.set(visit.order_id);
+    this.assignLabModalVisible.set(true);
   }
 
   async onAssigned(): Promise<void> {

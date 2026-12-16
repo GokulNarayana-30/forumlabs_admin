@@ -2,17 +2,28 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ApiClient } from '../api/api-client.service';
 
-/** The nine staff roles, exactly as apps/api/src/staff/staff-roles.ts (STAFF_ROLES). */
+/** The eleven staff roles, matching apps/api/src/staff/staff-roles.ts (STAFF_ROLES). */
 export type StaffRole =
   | 'super_admin'
   | 'booking_dispatch'
   | 'phlebotomist'
   | 'lab_staff'
+  | 'pathologist'
   | 'report_approver'
   | 'support'
   | 'finance'
   | 'catalog_manager'
-  | 'marketing';
+  | 'marketing'
+  | 'lab_admin';
+
+export type LabKind = 'own' | 'partner';
+
+export interface StaffMeLab {
+  id: string;
+  code: string;
+  name: string;
+  kind: LabKind;
+}
 
 /** GET /staff/me (StaffMeResponse in apps/api/src/staff/staff-me.controller.ts). */
 export interface StaffUserProfile {
@@ -20,6 +31,7 @@ export interface StaffUserProfile {
   email: string;
   display_name: string;
   roles: StaffRole[];
+  lab: StaffMeLab;
 }
 
 @Injectable({
@@ -40,6 +52,8 @@ export class StaffStateService {
 
   /** The signed-in staff user id (the wire field user_id). */
   readonly currentUserId = computed(() => this._currentUser()?.user_id ?? null);
+  readonly lab = computed(() => this._currentUser()?.lab ?? null);
+  readonly isPartnerLab = computed(() => this._currentUser()?.lab?.kind === 'partner');
 
   hasRole(...requiredRoles: string[]): boolean {
     const currentRoles = this._roles();
@@ -47,6 +61,11 @@ export class StaffStateService {
       return true;
     }
     return requiredRoles.some((r) => currentRoles.includes(r));
+  }
+
+  /** Explicit role check without super_admin bypass (used for pathologist-only actions). */
+  hasExplicitRole(role: StaffRole): boolean {
+    return this._roles().includes(role);
   }
 
   /**

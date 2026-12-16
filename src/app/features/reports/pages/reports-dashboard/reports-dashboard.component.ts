@@ -1,15 +1,23 @@
-import { UiTagComponent } from '../../../../shared/ui/ui-tag.component';
-import { UiButtonComponent } from '../../../../shared/ui/ui-button.component';
-import { ToastService } from '../../../../shared/ui/toast.service';
+import {
+  ToastService,
+  UI_TABLE_STYLES,
+  UiButtonComponent,
+  UiCardComponent,
+  UiPatientCellComponent,
+  UiStatusBadgeComponent,
+  UiTestNamesComponent,
+} from '../../../../shared/ui';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
+  LabLinkProblem,
   ReportsService,
   StaffReportQueueItem,
   AddReportResult,
 } from '../../services/reports.service';
 import { StaffStateService } from '../../../../core/state/staff-state.service';
+import { LabLinkProblemsComponent } from '../../components/lab-link-problems/lab-link-problems.component';
 import { ReportUploadDialogComponent } from '../../components/report-upload-dialog/report-upload-dialog.component';
 import { ReportPreviewModalComponent } from '../../components/report-preview-modal/report-preview-modal.component';
 import { ReportWithdrawDialogComponent } from '../../components/report-withdraw-dialog/report-withdraw-dialog.component';
@@ -21,7 +29,11 @@ import { ReportWithdrawDialogComponent } from '../../components/report-withdraw-
     CommonModule,
     FormsModule,
     UiButtonComponent,
-    UiTagComponent,
+    UiCardComponent,
+    UiPatientCellComponent,
+    UiStatusBadgeComponent,
+    UiTestNamesComponent,
+    LabLinkProblemsComponent,
     ReportUploadDialogComponent,
     ReportPreviewModalComponent,
     ReportWithdrawDialogComponent,
@@ -32,6 +44,7 @@ export class ReportsDashboardComponent implements OnInit {
   private readonly reportsService = inject(ReportsService);
   readonly staffState = inject(StaffStateService);
   private readonly messageService = inject(ToastService);
+  readonly tableStyles = UI_TABLE_STYLES;
 
   readonly activeTab = signal<'intake' | 'approval' | 'released' | 'withdrawn'>('intake');
   readonly loading = signal<boolean>(false);
@@ -40,6 +53,8 @@ export class ReportsDashboardComponent implements OnInit {
   readonly approvalQueue = signal<StaffReportQueueItem[]>([]);
   readonly releasedQueue = signal<StaffReportQueueItem[]>([]);
   readonly withdrawnQueue = signal<StaffReportQueueItem[]>([]);
+
+  readonly labLinkProblems = signal<LabLinkProblem[]>([]);
 
   // Dialog state
   readonly uploadDialogVisible = signal<boolean>(false);
@@ -57,6 +72,8 @@ export class ReportsDashboardComponent implements OnInit {
 
   async loadQueues(): Promise<void> {
     this.loading.set(true);
+    // On its own, so that the queues still show when this fails (pathologist is read-only without lab-link).
+    const labLink = this.canIntake() ? this.loadLabLink() : Promise.resolve();
     try {
       const [intake, approval, released, withdrawn] = await Promise.all([
         this.reportsService.getQueues('intake'),
@@ -75,7 +92,20 @@ export class ReportsDashboardComponent implements OnInit {
         detail: 'Failed to load report queues',
       });
     } finally {
+      await labLink;
       this.loading.set(false);
+    }
+  }
+
+  private async loadLabLink(): Promise<void> {
+    try {
+      this.labLinkProblems.set((await this.reportsService.getLabLink()).problems);
+    } catch {
+      this.messageService.add({
+        severity: 'error',
+        summary: 'Error',
+        detail: 'Failed to check the link with OpenLIMS',
+      });
     }
   }
 
@@ -159,6 +189,15 @@ export class ReportsDashboardComponent implements OnInit {
   isUploader(item: StaffReportQueueItem): boolean {
     const curUserId = this.staffState.currentUser()?.user_id;
     return !!(curUserId && item.uploaded_by_user_id && curUserId === item.uploaded_by_user_id);
+  }
+
+  isSigner(item: StaffReportQueueItem): boolean {
+    const curUserId = this.staffState.currentUser()?.user_id;
+    return !!(curUserId && item.source === 'lab' && item.signed_by_user_ids?.includes(curUserId));
+  }
+
+  canIntake(): boolean {
+    return this.staffState.hasRole('lab_staff', 'report_approver', 'super_admin');
   }
 
   canRelease(): boolean {

@@ -3,7 +3,7 @@
   <div class="admin-page-header flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
     <div>
       <h1 class="text-2xl font-bold tracking-tight text-surface-900">Diagnostic Reports</h1>
-      <p class="text-sm text-surface-500 mt-1">
+      <p class="text-sm text-surface-600 mt-1">
         Manage report intake, two-person approver review, and canonical withdrawals.
       </p>
     </div>
@@ -14,7 +14,7 @@
         (input)="searchQuery.set($any($event.target).value)"
         placeholder="Search ref, patient, reg no..."
         aria-label="Search reports"
-        class="px-3 py-1.5 rounded-lg border border-surface-300 text-sm text-surface-900 bg-white w-56 focus:outline-none focus:border-primary-500"
+        class="h-10 px-3 rounded-xl border border-surface-300 text-sm text-surface-900 bg-surface-0 w-56 focus:outline-none focus:border-primary-600"
       />
       <ui-button
         label="Refresh"
@@ -27,24 +27,26 @@
     </div>
   </div>
 
+  <app-lab-link-problems *ngIf="canIntake()" [problems]="labLinkProblems()"></app-lab-link-problems>
+
   <!-- Tabs -->
   <div class="admin-tabs flex flex-wrap border-b border-surface-200 gap-4">
     <button
       type="button"
       (click)="selectTab('intake')"
-      [class.border-primary-600]="activeTab() === 'intake'"
-      [class.text-primary-600]="activeTab() === 'intake'"
+      [class.border-primary-700]="activeTab() === 'intake'"
+      [class.text-primary-800]="activeTab() === 'intake'"
       [class.border-transparent]="activeTab() !== 'intake'"
-      [class.text-surface-600]="activeTab() !== 'intake'"
+      [class.text-surface-700]="activeTab() !== 'intake'"
       class="pb-3 px-2 font-medium text-sm border-b-2 flex items-center gap-2 transition-colors cursor-pointer"
     >
       <span>Pending Intake</span>
       <span
-        class="text-xs px-2 py-0.5 rounded-full font-semibold"
+        class="text-xs px-2 py-0.5 rounded-full font-semibold tabular-nums"
         [class.bg-primary-100]="activeTab() === 'intake'"
-        [class.text-primary-800]="activeTab() === 'intake'"
+        [class.text-primary-900]="activeTab() === 'intake'"
         [class.bg-surface-100]="activeTab() !== 'intake'"
-        [class.text-surface-600]="activeTab() !== 'intake'"
+        [class.text-surface-700]="activeTab() !== 'intake'"
       >
         {{ intakeQueue().length }}
       </span>
@@ -53,19 +55,19 @@
     <button
       type="button"
       (click)="selectTab('approval')"
-      [class.border-primary-600]="activeTab() === 'approval'"
-      [class.text-primary-600]="activeTab() === 'approval'"
+      [class.border-primary-700]="activeTab() === 'approval'"
+      [class.text-primary-800]="activeTab() === 'approval'"
       [class.border-transparent]="activeTab() !== 'approval'"
-      [class.text-surface-600]="activeTab() !== 'approval'"
+      [class.text-surface-700]="activeTab() !== 'approval'"
       class="pb-3 px-2 font-medium text-sm border-b-2 flex items-center gap-2 transition-colors cursor-pointer"
     >
       <span>Pending Approval</span>
       <span
-        class="text-xs px-2 py-0.5 rounded-full font-semibold"
+        class="text-xs px-2 py-0.5 rounded-full font-semibold tabular-nums"
         [class.bg-primary-100]="activeTab() === 'approval'"
-        [class.text-primary-800]="activeTab() === 'approval'"
+        [class.text-primary-900]="activeTab() === 'approval'"
         [class.bg-surface-100]="activeTab() !== 'approval'"
-        [class.text-surface-600]="activeTab() !== 'approval'"
+        [class.text-surface-700]="activeTab() !== 'approval'"
       >
         {{ approvalQueue().length }}
       </span>
@@ -74,19 +76,19 @@
     <button
       type="button"
       (click)="selectTab('released')"
-      [class.border-primary-600]="activeTab() === 'released'"
-      [class.text-primary-600]="activeTab() === 'released'"
+      [class.border-primary-700]="activeTab() === 'released'"
+      [class.text-primary-800]="activeTab() === 'released'"
       [class.border-transparent]="activeTab() !== 'released'"
-      [class.text-surface-600]="activeTab() !== 'released'"
+      [class.text-surface-700]="activeTab() !== 'released'"
       class="pb-3 px-2 font-medium text-sm border-b-2 flex items-center gap-2 transition-colors cursor-pointer"
     >
       <span>Released</span>
       <span
-        class="text-xs px-2 py-0.5 rounded-full font-semibold"
+        class="text-xs px-2 py-0.5 rounded-full font-semibold tabular-nums"
         [class.bg-primary-100]="activeTab() === 'released'"
-        [class.text-primary-800]="activeTab() === 'released'"
+        [class.text-primary-900]="activeTab() === 'released'"
         [class.bg-surface-100]="activeTab() !== 'released'"
-        [class.text-surface-600]="activeTab() !== 'released'"
+        [class.text-surface-700]="activeTab() !== 'released'"
       >
         {{ releasedQueue().length }}
       </span>
@@ -95,19 +97,19 @@
     <button
       type="button"
       (click)="selectTab('withdrawn')"
-      [class.border-primary-600]="activeTab() === 'withdrawn'"
-      [class.text-primary-600]="activeTab() === 'withdrawn'"
+      [class.border-primary-700]="activeTab() === 'withdrawn'"
+      [class.text-primary-800]="activeTab() === 'withdrawn'"
       [class.border-transparent]="activeTab() !== 'withdrawn'"
-      [class.text-surface-600]="activeTab() !== 'withdrawn'"
+      [class.text-surface-700]="activeTab() !== 'withdrawn'"
       class="pb-3 px-2 font-medium text-sm border-b-2 flex items-center gap-2 transition-colors cursor-pointer"
     >
       <span>Withdrawn</span>
       <span
-        class="text-xs px-2 py-0.5 rounded-full font-semibold"
+        class="text-xs px-2 py-0.5 rounded-full font-semibold tabular-nums"
         [class.bg-primary-100]="activeTab() === 'withdrawn'"
-        [class.text-primary-800]="activeTab() === 'withdrawn'"
+        [class.text-primary-900]="activeTab() === 'withdrawn'"
         [class.bg-surface-100]="activeTab() !== 'withdrawn'"
-        [class.text-surface-600]="activeTab() !== 'withdrawn'"
+        [class.text-surface-700]="activeTab() !== 'withdrawn'"
       >
         {{ withdrawnQueue().length }}
       </span>
@@ -115,127 +117,98 @@
   </div>
 
   <!-- Intake Queue Table -->
-  <div
-    *ngIf="activeTab() === 'intake'"
-    class="bg-surface-0 border border-surface-200 rounded-xl overflow-hidden shadow-xs"
-  >
-    <div class="overflow-x-auto">
-      <table role="table" class="admin-responsive-table w-full text-left">
-        <thead class="bg-surface-50 border-b border-surface-200">
+  <ui-card *ngIf="activeTab() === 'intake'">
+    <div [class]="tableStyles.wrap">
+      <table role="table" class="admin-responsive-table w-full border-collapse text-left">
+        <thead [class]="tableStyles.thead">
           <tr role="row">
-            <th
-              scope="col"
-              class="text-xs font-semibold uppercase tracking-wider text-surface-600 py-3 px-4"
-            >
-              Booking Ref
-            </th>
-            <th
-              scope="col"
-              class="text-xs font-semibold uppercase tracking-wider text-surface-600 py-3 px-4"
-            >
-              Patient
-            </th>
-            <th
-              scope="col"
-              class="text-xs font-semibold uppercase tracking-wider text-surface-600 py-3 px-4"
-            >
-              Bottle barcode
-            </th>
-            <th
-              scope="col"
-              class="text-xs font-semibold uppercase tracking-wider text-surface-600 py-3 px-4"
-            >
-              Tests
-            </th>
-            <th
-              scope="col"
-              class="text-xs font-semibold uppercase tracking-wider text-surface-600 py-3 px-4"
-            >
-              Slot Date
-            </th>
-            <th
-              scope="col"
-              class="text-xs font-semibold uppercase tracking-wider text-surface-600 py-3 px-4"
-            >
-              Status
-            </th>
-            <th
-              scope="col"
-              class="text-xs font-semibold uppercase tracking-wider text-surface-600 py-3 px-4 text-right"
-            >
-              Actions
-            </th>
+            <th scope="col" [class]="tableStyles.th">Booking Ref</th>
+            <th scope="col" [class]="tableStyles.th">Patient</th>
+            <th scope="col" [class]="tableStyles.th">Bottle barcode</th>
+            <th scope="col" [class]="tableStyles.th">Tests</th>
+            <th scope="col" [class]="tableStyles.th">Slot Date</th>
+            <th scope="col" [class]="tableStyles.th">Status</th>
+            <th scope="col" [class]="tableStyles.thRight">Actions</th>
           </tr>
         </thead>
-        <tbody role="rowgroup">
+        <tbody role="rowgroup" [class]="tableStyles.tbody">
           @if (loading()) {
             <tr role="row">
-              <td colspan="99" class="text-center py-8 text-surface-500 text-sm" role="status">
+              <td colspan="99" class="text-center py-8 text-surface-600 text-sm" role="status">
                 Loading…
               </td>
             </tr>
           } @else {
             @for (item of filterQueue(intakeQueue()); track $index) {
-              <tr
-                role="row"
-                class="hover:bg-surface-50 transition-colors border-b border-surface-100 last:border-0"
-              >
+              <tr role="row" [class]="tableStyles.tr">
                 <td
                   role="cell"
                   data-label="Booking Ref"
-                  class="py-3 px-4 font-mono text-sm font-semibold text-surface-900"
+                  [class]="tableStyles.td + ' font-mono text-xs font-semibold text-surface-900'"
                 >
-                  {{ item.booking_ref }}
+                  <div>{{ item.booking_ref }}</div>
+                  @if (item.assigned_lab?.kind === 'partner') {
+                    <span
+                      class="mt-1 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-sans font-medium bg-primary-50 text-primary-800 border border-primary-200"
+                    >
+                      {{ item.assigned_lab!.name }}
+                    </span>
+                  }
                 </td>
-                <td role="cell" data-label="Patient" class="py-3 px-4 text-sm">
-                  <div class="font-medium text-surface-900">{{ item.patient_name }}</div>
-                  <div class="text-xs text-surface-500 font-mono">{{ item.patient_code }}</div>
+                <td role="cell" data-label="Patient" [class]="tableStyles.td">
+                  <ui-patient-cell [name]="item.patient_name" [patientCode]="item.patient_code" />
                 </td>
                 <td
                   role="cell"
                   data-label="Bottle barcode"
-                  class="py-3 px-4 text-sm text-surface-700"
+                  [class]="tableStyles.td + ' text-xs text-surface-800'"
                 >
                   @for (code of item.bottle_barcodes ?? []; track code) {
-                    <div class="font-mono text-xs font-semibold text-surface-900">{{ code }}</div>
+                    <div class="font-mono font-semibold text-surface-900">{{ code }}</div>
                   } @empty {
-                    <span class="text-xs text-surface-400">No bottle linked</span>
+                    <span class="text-xs text-surface-600">No bottle linked</span>
                   }
                 </td>
-                <td role="cell" data-label="Tests" class="py-3 px-4 text-sm text-surface-700">
-                  <div class="flex flex-wrap gap-1">
-                    <span
-                      *ngFor="let test of item.test_names"
-                      class="inline-block px-2 py-0.5 bg-surface-100 text-surface-800 text-xs rounded"
+                <td role="cell" data-label="Tests" [class]="tableStyles.td">
+                  <ui-test-names [names]="item.test_names" [max]="2" />
+                  @if ((item.not_included_test_names?.length ?? 0) > 0) {
+                    <div
+                      class="mt-1.5 rounded border border-amber-200 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-900"
                     >
-                      {{ test }}
-                    </span>
-                  </div>
+                      Not included in this report: {{ item.not_included_test_names!.join(', ') }}
+                    </div>
+                  }
                 </td>
-                <td role="cell" data-label="Slot Date" class="py-3 px-4 text-sm text-surface-600">
+                <td
+                  role="cell"
+                  data-label="Slot Date"
+                  [class]="tableStyles.td + ' text-xs text-surface-700'"
+                >
                   {{ item.slot_date || '-' }}
                 </td>
-                <td role="cell" data-label="Status" class="py-3 px-4 text-sm">
-                  <ui-tag
-                    [value]="item.status.replaceAll('_', ' ') | titlecase"
-                    severity="info"
-                  ></ui-tag>
+                <td role="cell" data-label="Status" [class]="tableStyles.td">
+                  <ui-status-badge
+                    [status]="item.status"
+                    [label]="item.status.replaceAll('_', ' ') | titlecase"
+                  />
                 </td>
-                <td role="cell" data-label="Actions" class="py-3 px-4 text-sm text-right">
+                <td role="cell" data-label="Actions" [class]="tableStyles.tdRight">
                   <div class="admin-row-actions">
                     <ui-button
+                      *ngIf="canIntake()"
                       label="Add Report"
                       icon="pi pi-file-plus"
                       size="small"
                       (onClick)="openAddReport(item)"
                     ></ui-button>
+                    <span *ngIf="!canIntake()" class="text-xs text-surface-600">Read-only</span>
                   </div>
                 </td>
               </tr>
             }
             @if (intakeQueue().length === 0) {
               <tr role="row">
-                <td role="cell" colspan="7" class="text-center py-8 text-surface-500 text-sm">
+                <td role="cell" colspan="7" class="text-center py-8 text-surface-600 text-sm">
                   No orders pending report intake.
                 </td>
               </tr>
@@ -244,130 +217,116 @@
         </tbody>
       </table>
     </div>
-  </div>
+  </ui-card>
 
   <!-- Approval Queue Table -->
-  <div
-    *ngIf="activeTab() === 'approval'"
-    class="bg-surface-0 border border-surface-200 rounded-xl overflow-hidden shadow-xs"
-  >
-    <div class="overflow-x-auto">
-      <table role="table" class="admin-responsive-table w-full text-left">
-        <thead class="bg-surface-50 border-b border-surface-200">
+  <ui-card *ngIf="activeTab() === 'approval'">
+    <div [class]="tableStyles.wrap">
+      <table role="table" class="admin-responsive-table w-full border-collapse text-left">
+        <thead [class]="tableStyles.thead">
           <tr role="row">
-            <th
-              scope="col"
-              class="text-xs font-semibold uppercase tracking-wider text-surface-600 py-3 px-4"
-            >
-              Booking Ref
-            </th>
-            <th
-              scope="col"
-              class="text-xs font-semibold uppercase tracking-wider text-surface-600 py-3 px-4"
-            >
-              Patient
-            </th>
-            <th
-              scope="col"
-              class="text-xs font-semibold uppercase tracking-wider text-surface-600 py-3 px-4"
-            >
-              Bottle barcode
-            </th>
-            <th
-              scope="col"
-              class="text-xs font-semibold uppercase tracking-wider text-surface-600 py-3 px-4"
-            >
-              Tests
-            </th>
-            <th
-              scope="col"
-              class="text-xs font-semibold uppercase tracking-wider text-surface-600 py-3 px-4"
-            >
-              Reg No
-            </th>
-            <th
-              scope="col"
-              class="text-xs font-semibold uppercase tracking-wider text-surface-600 py-3 px-4"
-            >
-              Version
-            </th>
-            <th
-              scope="col"
-              class="text-xs font-semibold uppercase tracking-wider text-surface-600 py-3 px-4"
-            >
-              Uploaded At
-            </th>
-            <th
-              scope="col"
-              class="text-xs font-semibold uppercase tracking-wider text-surface-600 py-3 px-4 text-right"
-            >
-              Actions
-            </th>
+            <th scope="col" [class]="tableStyles.th">Booking Ref</th>
+            <th scope="col" [class]="tableStyles.th">Patient</th>
+            <th scope="col" [class]="tableStyles.th">Bottle barcode</th>
+            <th scope="col" [class]="tableStyles.th">Tests</th>
+            <th scope="col" [class]="tableStyles.th">Reg No</th>
+            <th scope="col" [class]="tableStyles.th">Version</th>
+            <th scope="col" [class]="tableStyles.th">Uploaded At</th>
+            <th scope="col" [class]="tableStyles.thRight">Actions</th>
           </tr>
         </thead>
-        <tbody role="rowgroup">
+        <tbody role="rowgroup" [class]="tableStyles.tbody">
           @if (loading()) {
             <tr role="row">
-              <td colspan="99" class="text-center py-8 text-surface-500 text-sm" role="status">
+              <td colspan="99" class="text-center py-8 text-surface-600 text-sm" role="status">
                 Loading…
               </td>
             </tr>
           } @else {
             @for (item of filterQueue(approvalQueue()); track $index) {
-              <tr
-                role="row"
-                class="hover:bg-surface-50 transition-colors border-b border-surface-100 last:border-0"
-              >
+              <tr role="row" [class]="tableStyles.tr">
                 <td
                   role="cell"
                   data-label="Booking Ref"
-                  class="py-3 px-4 font-mono text-sm font-semibold text-surface-900"
+                  [class]="tableStyles.td + ' font-mono text-xs font-semibold text-surface-900'"
                 >
-                  {{ item.booking_ref }}
+                  <div>{{ item.booking_ref }}</div>
+                  @if (item.assigned_lab?.kind === 'partner') {
+                    <span
+                      class="mt-1 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-sans font-medium bg-primary-50 text-primary-800 border border-primary-200"
+                    >
+                      {{ item.assigned_lab!.name }}
+                    </span>
+                  }
                 </td>
-                <td role="cell" data-label="Patient" class="py-3 px-4 text-sm">
-                  <div class="font-medium text-surface-900">{{ item.patient_name }}</div>
-                  <div class="text-xs text-surface-500 font-mono">{{ item.patient_code }}</div>
+                <td role="cell" data-label="Patient" [class]="tableStyles.td">
+                  <ui-patient-cell [name]="item.patient_name" [patientCode]="item.patient_code" />
                 </td>
                 <td
                   role="cell"
                   data-label="Bottle barcode"
-                  class="py-3 px-4 text-sm text-surface-700"
+                  [class]="tableStyles.td + ' text-xs text-surface-800'"
                 >
                   @for (code of item.bottle_barcodes ?? []; track code) {
-                    <div class="font-mono text-xs font-semibold text-surface-900">{{ code }}</div>
+                    <div class="font-mono font-semibold text-surface-900">{{ code }}</div>
                   } @empty {
-                    <span class="text-xs text-surface-400">No bottle linked</span>
+                    <span class="text-xs text-surface-600">No bottle linked</span>
                   }
                 </td>
-                <td role="cell" data-label="Tests" class="py-3 px-4 text-sm text-surface-700">
-                  <div class="flex flex-wrap gap-1">
-                    <span
-                      *ngFor="let test of item.test_names"
-                      class="inline-block px-2 py-0.5 bg-surface-100 text-surface-800 text-xs rounded"
+                <td role="cell" data-label="Tests" [class]="tableStyles.td">
+                  <ui-test-names [names]="item.test_names" [max]="2" />
+                  @if ((item.not_included_test_names?.length ?? 0) > 0) {
+                    <div
+                      class="mt-1.5 rounded border border-amber-200 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-900"
                     >
-                      {{ test }}
-                    </span>
-                  </div>
+                      Not included in this report: {{ item.not_included_test_names!.join(', ') }}
+                    </div>
+                  }
                 </td>
                 <td
                   role="cell"
                   data-label="Reg No"
-                  class="py-3 px-4 font-mono text-sm text-surface-800"
+                  [class]="tableStyles.td + ' font-mono text-xs text-surface-800'"
                 >
                   {{ item.reg_no || '-' }}
                 </td>
-                <td role="cell" data-label="Version" class="py-3 px-4 text-sm">
+                <td role="cell" data-label="Version" [class]="tableStyles.td">
                   <span
-                    class="inline-block px-2 py-0.5 bg-primary-50 text-primary-700 font-mono text-xs rounded font-bold"
+                    class="inline-block px-2 py-0.5 bg-primary-50 text-primary-800 border border-primary-200 font-mono text-xs rounded font-bold"
                   >
                     v{{ item.version }}
                   </span>
+                  @if (item.source === 'lab') {
+                    <span
+                      class="ml-1 inline-block px-1.5 py-0.5 bg-surface-100 text-surface-700 border border-surface-200 text-[10px] font-medium rounded"
+                    >
+                      Forum module
+                    </span>
+                  } @else if (item.has_letterhead) {
+                    <span
+                      class="ml-1 inline-block px-1.5 py-0.5 bg-surface-100 text-surface-700 border border-surface-200 text-[10px] font-medium rounded"
+                    >
+                      Partner PDF
+                    </span>
+                  }
+                  @if (item.has_letterhead && (item.letterhead_min_scale_pct ?? 100) < 75) {
+                    <div class="mt-1">
+                      <span
+                        class="inline-block px-1.5 py-0.5 bg-amber-50 text-amber-900 border border-amber-200 text-[10px] font-medium rounded"
+                      >
+                        Scaled {{ item.letterhead_min_scale_pct }}%
+                      </span>
+                    </div>
+                  }
                 </td>
-                <td role="cell" data-label="Uploaded At" class="py-3 px-4 text-xs text-surface-500">
+                <td
+                  role="cell"
+                  data-label="Uploaded At"
+                  [class]="tableStyles.td + ' text-xs text-surface-600'"
+                >
                   {{ item.uploaded_at | date: 'medium' }}
                 </td>
-                <td role="cell" data-label="Actions" class="py-3 px-4 text-sm text-right space-x-2">
+                <td role="cell" data-label="Actions" [class]="tableStyles.tdRight + ' space-x-2'">
                   <div class="admin-row-actions">
                     <ui-button
                       label="Preview"
@@ -387,12 +346,21 @@
                       (onClick)="openWithdraw(item)"
                     ></ui-button>
                   </div>
+                  @if (isUploader(item)) {
+                    <div class="mt-1 text-xs text-amber-900">
+                      You created this draft — another approver must release it.
+                    </div>
+                  } @else if (isSigner(item)) {
+                    <div class="mt-1 text-xs text-amber-900">
+                      You signed a test in this report — another approver must release it.
+                    </div>
+                  }
                 </td>
               </tr>
             }
             @if (filterQueue(approvalQueue()).length === 0) {
               <tr role="row">
-                <td role="cell" colspan="8" class="text-center py-8 text-surface-500 text-sm">
+                <td role="cell" colspan="8" class="text-center py-8 text-surface-600 text-sm">
                   No draft reports awaiting approval.
                 </td>
               </tr>
@@ -401,65 +369,27 @@
         </tbody>
       </table>
     </div>
-  </div>
+  </ui-card>
 
   <!-- Released & Withdrawn Queue Table -->
-  <div
-    *ngIf="activeTab() === 'released' || activeTab() === 'withdrawn'"
-    class="bg-surface-0 border border-surface-200 rounded-xl overflow-hidden shadow-xs"
-  >
-    <div class="overflow-x-auto">
-      <table role="table" class="admin-responsive-table w-full text-left">
-        <thead class="bg-surface-50 border-b border-surface-200">
+  <ui-card *ngIf="activeTab() === 'released' || activeTab() === 'withdrawn'">
+    <div [class]="tableStyles.wrap">
+      <table role="table" class="admin-responsive-table w-full border-collapse text-left">
+        <thead [class]="tableStyles.thead">
           <tr role="row">
-            <th
-              scope="col"
-              class="text-xs font-semibold uppercase tracking-wider text-surface-600 py-3 px-4"
-            >
-              Booking Ref
-            </th>
-            <th
-              scope="col"
-              class="text-xs font-semibold uppercase tracking-wider text-surface-600 py-3 px-4"
-            >
-              Patient
-            </th>
-            <th
-              scope="col"
-              class="text-xs font-semibold uppercase tracking-wider text-surface-600 py-3 px-4"
-            >
-              Tests
-            </th>
-            <th
-              scope="col"
-              class="text-xs font-semibold uppercase tracking-wider text-surface-600 py-3 px-4"
-            >
-              Reg No
-            </th>
-            <th
-              scope="col"
-              class="text-xs font-semibold uppercase tracking-wider text-surface-600 py-3 px-4"
-            >
-              Version
-            </th>
-            <th
-              scope="col"
-              class="text-xs font-semibold uppercase tracking-wider text-surface-600 py-3 px-4"
-            >
-              Uploaded At
-            </th>
-            <th
-              scope="col"
-              class="text-xs font-semibold uppercase tracking-wider text-surface-600 py-3 px-4 text-right"
-            >
-              Actions
-            </th>
+            <th scope="col" [class]="tableStyles.th">Booking Ref</th>
+            <th scope="col" [class]="tableStyles.th">Patient</th>
+            <th scope="col" [class]="tableStyles.th">Tests</th>
+            <th scope="col" [class]="tableStyles.th">Reg No</th>
+            <th scope="col" [class]="tableStyles.th">Version</th>
+            <th scope="col" [class]="tableStyles.th">Uploaded At</th>
+            <th scope="col" [class]="tableStyles.thRight">Actions</th>
           </tr>
         </thead>
-        <tbody role="rowgroup">
+        <tbody role="rowgroup" [class]="tableStyles.tbody">
           @if (loading()) {
             <tr role="row">
-              <td colspan="99" class="text-center py-8 text-surface-500 text-sm" role="status">
+              <td colspan="99" class="text-center py-8 text-surface-600 text-sm" role="status">
                 Loading…
               </td>
             </tr>
@@ -468,49 +398,78 @@
               item of filterQueue(activeTab() === 'released' ? releasedQueue() : withdrawnQueue());
               track $index
             ) {
-              <tr
-                role="row"
-                class="hover:bg-surface-50 transition-colors border-b border-surface-100 last:border-0"
-              >
+              <tr role="row" [class]="tableStyles.tr">
                 <td
                   role="cell"
                   data-label="Booking Ref"
-                  class="py-3 px-4 font-mono text-sm font-semibold text-surface-900"
+                  [class]="tableStyles.td + ' font-mono text-xs font-semibold text-surface-900'"
                 >
-                  {{ item.booking_ref }}
-                </td>
-                <td role="cell" data-label="Patient" class="py-3 px-4 text-sm">
-                  <div class="font-medium text-surface-900">{{ item.patient_name }}</div>
-                  <div class="text-xs text-surface-500 font-mono">{{ item.patient_code }}</div>
-                </td>
-                <td role="cell" data-label="Tests" class="py-3 px-4 text-sm text-surface-700">
-                  <div class="flex flex-wrap gap-1">
+                  <div>{{ item.booking_ref }}</div>
+                  @if (item.assigned_lab?.kind === 'partner') {
                     <span
-                      *ngFor="let test of item.test_names"
-                      class="inline-block px-2 py-0.5 bg-surface-100 text-surface-800 text-xs rounded"
+                      class="mt-1 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-sans font-medium bg-primary-50 text-primary-800 border border-primary-200"
                     >
-                      {{ test }}
+                      {{ item.assigned_lab!.name }}
                     </span>
-                  </div>
+                  }
+                </td>
+                <td role="cell" data-label="Patient" [class]="tableStyles.td">
+                  <ui-patient-cell [name]="item.patient_name" [patientCode]="item.patient_code" />
+                </td>
+                <td role="cell" data-label="Tests" [class]="tableStyles.td">
+                  <ui-test-names [names]="item.test_names" [max]="2" />
+                  @if ((item.not_included_test_names?.length ?? 0) > 0) {
+                    <div
+                      class="mt-1.5 rounded border border-amber-200 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-900"
+                    >
+                      Not included in this report: {{ item.not_included_test_names!.join(', ') }}
+                    </div>
+                  }
                 </td>
                 <td
                   role="cell"
                   data-label="Reg No"
-                  class="py-3 px-4 font-mono text-sm text-surface-800"
+                  [class]="tableStyles.td + ' font-mono text-xs text-surface-800'"
                 >
                   {{ item.reg_no || '-' }}
                 </td>
-                <td role="cell" data-label="Version" class="py-3 px-4 text-sm">
+                <td role="cell" data-label="Version" [class]="tableStyles.td">
                   <span
-                    class="inline-block px-2 py-0.5 bg-primary-50 text-primary-700 font-mono text-xs rounded font-bold"
+                    class="inline-block px-2 py-0.5 bg-primary-50 text-primary-800 border border-primary-200 font-mono text-xs rounded font-bold"
                   >
                     v{{ item.version }}
                   </span>
+                  @if (item.source === 'lab') {
+                    <span
+                      class="ml-1 inline-block px-1.5 py-0.5 bg-surface-100 text-surface-700 border border-surface-200 text-[10px] font-medium rounded"
+                    >
+                      Forum module
+                    </span>
+                  } @else if (item.has_letterhead) {
+                    <span
+                      class="ml-1 inline-block px-1.5 py-0.5 bg-surface-100 text-surface-700 border border-surface-200 text-[10px] font-medium rounded"
+                    >
+                      Partner PDF
+                    </span>
+                  }
+                  @if (item.has_letterhead && (item.letterhead_min_scale_pct ?? 100) < 75) {
+                    <div class="mt-1">
+                      <span
+                        class="inline-block px-1.5 py-0.5 bg-amber-50 text-amber-900 border border-amber-200 text-[10px] font-medium rounded"
+                      >
+                        Scaled {{ item.letterhead_min_scale_pct }}%
+                      </span>
+                    </div>
+                  }
                 </td>
-                <td role="cell" data-label="Uploaded At" class="py-3 px-4 text-xs text-surface-500">
+                <td
+                  role="cell"
+                  data-label="Uploaded At"
+                  [class]="tableStyles.td + ' text-xs text-surface-600'"
+                >
                   {{ item.uploaded_at | date: 'medium' }}
                 </td>
-                <td role="cell" data-label="Actions" class="py-3 px-4 text-sm text-right space-x-2">
+                <td role="cell" data-label="Actions" [class]="tableStyles.tdRight + ' space-x-2'">
                   <div class="admin-row-actions">
                     <ui-button
                       label="Preview"
@@ -539,7 +498,7 @@
                 .length === 0
             ) {
               <tr role="row">
-                <td role="cell" colspan="7" class="text-center py-8 text-surface-500 text-sm">
+                <td role="cell" colspan="7" class="text-center py-8 text-surface-600 text-sm">
                   {{
                     activeTab() === 'released'
                       ? 'No released reports found.'
@@ -552,7 +511,7 @@
         </tbody>
       </table>
     </div>
-  </div>
+  </ui-card>
 
   <!-- Intake Dialog -->
   <app-report-upload-dialog

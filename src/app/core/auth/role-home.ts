@@ -1,12 +1,27 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router, UrlTree } from '@angular/router';
-import { StaffStateService } from '../state/staff-state.service';
+import { type LabKind, StaffStateService } from '../state/staff-state.service';
 
 /**
- * Computes the default landing route path for a staff member's roles.
+ * Computes the default landing route path for a staff member's roles and lab kind.
  */
-export function defaultRouteForRoles(roles: readonly string[] | null | undefined): string {
-  if (!roles || roles.length === 0) {
+export function defaultRouteForRoles(
+  roles: readonly string[] | null | undefined,
+  labKind: LabKind | null | undefined,
+): string {
+  if (!roles || roles.length === 0 || (labKind !== 'own' && labKind !== 'partner')) {
+    return '/no-access';
+  }
+  if (labKind === 'partner') {
+    if (roles.includes('lab_admin')) {
+      return '/my-lab';
+    }
+    if (roles.includes('lab_staff')) {
+      return '/my-lab/samples';
+    }
+    if (roles.includes('pathologist')) {
+      return '/my-lab/verify';
+    }
     return '/no-access';
   }
   if (roles.includes('super_admin')) {
@@ -21,8 +36,14 @@ export function defaultRouteForRoles(roles: readonly string[] | null | undefined
   if (roles.includes('catalog_manager')) {
     return '/catalog';
   }
-  if (roles.includes('lab_staff') || roles.includes('report_approver')) {
+  if (roles.includes('lab_staff')) {
+    return '/lab';
+  }
+  if (roles.includes('report_approver')) {
     return '/reports';
+  }
+  if (roles.includes('pathologist')) {
+    return '/lab/verify';
   }
   if (roles.includes('finance')) {
     return '/finance/cash-close';
@@ -39,5 +60,5 @@ export function defaultRouteForRoles(roles: readonly string[] | null | undefined
 export const roleHomeRedirectGuard: CanActivateFn = (): UrlTree => {
   const staffState = inject(StaffStateService);
   const router = inject(Router);
-  return router.parseUrl(defaultRouteForRoles(staffState.roles()));
+  return router.parseUrl(defaultRouteForRoles(staffState.roles(), staffState.lab()?.kind));
 };

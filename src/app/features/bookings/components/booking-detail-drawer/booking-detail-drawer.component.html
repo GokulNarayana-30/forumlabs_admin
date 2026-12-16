@@ -163,6 +163,35 @@
             </div>
           </div>
 
+          <!-- Assigned Lab Section (Partner Labs Round 3 Part B) -->
+          @if (ord.status !== 'payment_pending') {
+            <div
+              class="rounded-2xl border border-surface-200 bg-surface-50 p-4 flex flex-wrap items-center justify-between gap-3"
+            >
+              <div>
+                <span class="text-xs font-bold uppercase tracking-wider text-surface-500 block">
+                  Processing Lab
+                </span>
+                <span
+                  data-testid="drawer-assigned-lab"
+                  class="text-sm font-semibold text-surface-900"
+                >
+                  {{ ord.assigned_lab?.name || 'Forum Labs' }}
+                </span>
+              </div>
+              @if (canManageLab(ord)) {
+                <button
+                  type="button"
+                  data-testid="drawer-assign-lab-btn"
+                  (click)="assignLabModalVisible.set(true)"
+                  class="rounded-full border border-primary-300 bg-primary-50 px-3 py-1.5 text-xs font-semibold text-primary-800 hover:bg-primary-100"
+                >
+                  Assign / Move Lab
+                </button>
+              }
+            </div>
+          }
+
           <!-- Attributed Doctor Section (DOC-01, DOC-02) -->
           @if (ord.status !== 'payment_pending') {
             <div class="space-y-3"><app-order-doctor-tag [orderId]="ord.order_id" /></div>
@@ -219,4 +248,11 @@
       </div>
     </div>
   </div>
+
+  <app-assign-lab-modal
+    [orderId]="orderId"
+    [visible]="assignLabModalVisible()"
+    (visibleChange)="assignLabModalVisible.set($event)"
+    (assigned)="onLabAssigned()"
+  />
 }

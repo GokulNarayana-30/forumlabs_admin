@@ -148,4 +148,10 @@ describe('ReportUploadDialogComponent', () => {
     expect(component.errorMessage()).toContain('not_a_pdf');
     expect(component.visible).toBe(true);
   });
+
+  it('F7: warns that uploaded PDF must contain ALL patient tests because it replaces open lab draft', () => {
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain("ALL of the patient's tests");
+    expect(text).toContain('withdraws and replaces any open lab draft');
+  });
 });

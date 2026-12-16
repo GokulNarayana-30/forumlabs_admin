@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { LabReceiptComponent } from './lab-receipt.component';
 import {
@@ -317,5 +318,78 @@ describe('LabReceiptComponent', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('BK-B');
     expect(fixture.nativeElement.textContent).not.toContain('BK-9999');
+  });
+
+  it('initializes activeTab and samples stage filter from route queryParams', async () => {
+    mockSamplesService.getSamples.mockClear();
+    mockSamplesService.getSamples.mockResolvedValue({
+      kind: 'samples',
+      date: '2026-10-28',
+      samples: [],
+      next_cursor: null,
+    } as SamplesResult);
+
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [LabReceiptComponent],
+      providers: [
+        { provide: SamplesService, useValue: mockSamplesService },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              queryParamMap: convertToParamMap({ tab: 'list', stage: 'handed_over' }),
+            },
+          },
+        },
+      ],
+    }).compileComponents();
+
+    const fresh = TestBed.createComponent(LabReceiptComponent);
+    fresh.detectChanges();
+    await fresh.whenStable();
+
+    expect(fresh.componentInstance.activeTab()).toBe('list');
+    expect(mockSamplesService.getSamples).toHaveBeenCalledWith(
+      expect.objectContaining({ stage: 'handed_over', limit: 100 }),
+    );
+  });
+
+  it('opens all days when stage=to_receive is passed from Lab home', async () => {
+    mockSamplesService.getSamples.mockClear();
+    mockSamplesService.getSamples.mockResolvedValue({
+      kind: 'samples',
+      date: null,
+      samples: [],
+      next_cursor: null,
+    } as SamplesResult);
+
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [LabReceiptComponent],
+      providers: [
+        { provide: SamplesService, useValue: mockSamplesService },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              queryParamMap: convertToParamMap({ tab: 'list', stage: 'to_receive' }),
+            },
+          },
+        },
+      ],
+    }).compileComponents();
+
+    const fresh = TestBed.createComponent(LabReceiptComponent);
+    fresh.detectChanges();
+    await fresh.whenStable();
+
+    expect(fresh.componentInstance.activeTab()).toBe('list');
+    expect(mockSamplesService.getSamples).toHaveBeenCalledWith({
+      stage: 'to_receive',
+      date: undefined,
+      all_days: 'true',
+      limit: 100,
+    });
   });
 });

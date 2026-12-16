@@ -1,3 +1,4 @@
+import { HttpHeaders, HttpResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { CatalogService } from './catalog.service';
 import { ApiClient } from '../../../core/api/api-client.service';
@@ -7,6 +8,7 @@ describe('CatalogService', () => {
   let service: CatalogService;
   let mockApiClient: {
     get: ReturnType<typeof vi.fn>;
+    getBlobResponse: ReturnType<typeof vi.fn>;
     patch: ReturnType<typeof vi.fn>;
     put: ReturnType<typeof vi.fn>;
     post: ReturnType<typeof vi.fn>;
@@ -33,6 +35,7 @@ describe('CatalogService', () => {
   beforeEach(() => {
     mockApiClient = {
       get: vi.fn(),
+      getBlobResponse: vi.fn(),
       patch: vi.fn(),
       put: vi.fn(),
       post: vi.fn(),
@@ -112,5 +115,75 @@ describe('CatalogService', () => {
       },
     );
     expect(res).toEqual(response);
+  });
+
+  it('downloadImportTemplate calls GET /staff/catalog/imports/template and reads filename from response header', async () => {
+    const blob = new Blob(['xlsx-bytes']);
+    mockApiClient.getBlobResponse.mockReturnValue(
+      of(
+        new HttpResponse({
+          body: blob,
+          headers: new HttpHeaders({
+            'Content-Disposition': 'attachment; filename="forum-catalog-2026-12-16.xlsx"',
+          }),
+        }),
+      ),
+    );
+
+    const res = await service.downloadImportTemplate(false);
+    expect(mockApiClient.getBlobResponse).toHaveBeenCalledWith(
+      '/staff/catalog/imports/template',
+      {},
+    );
+    expect(res.blob).toBe(blob);
+    expect(res.filename).toBe('forum-catalog-2026-12-16.xlsx');
+  });
+
+  it('downloadImportTemplate(true) passes blank=1 param', async () => {
+    const blob = new Blob(['blank-xlsx']);
+    mockApiClient.getBlobResponse.mockReturnValue(
+      of(
+        new HttpResponse({
+          body: blob,
+          headers: new HttpHeaders({
+            'Content-Disposition': 'attachment; filename="forum-catalog-2026-12-16.xlsx"',
+          }),
+        }),
+      ),
+    );
+
+    const res = await service.downloadImportTemplate(true);
+    expect(mockApiClient.getBlobResponse).toHaveBeenCalledWith('/staff/catalog/imports/template', {
+      params: { blank: '1' },
+    });
+    expect(res.blob).toBe(blob);
+    expect(res.filename).toBe('forum-catalog-2026-12-16.xlsx');
+  });
+
+  it('previewMissingCodes calls POST /staff/catalog/codes/preview', async () => {
+    const preview = { kind: 'catalog_codes_preview', base_version: 5, items: [] };
+    mockApiClient.post.mockReturnValue(of(preview));
+
+    const res = await service.previewMissingCodes();
+    expect(mockApiClient.post).toHaveBeenCalledWith('/staff/catalog/codes/preview', {});
+    expect(res).toEqual(preview);
+  });
+
+  it('applyMissingCodes calls POST /staff/catalog/codes/apply with idempotent: true', async () => {
+    const applied = {
+      kind: 'catalog_codes_applied',
+      catalog_version: 6,
+      applied_count: 2,
+      items: [],
+    };
+    mockApiClient.post.mockReturnValue(of(applied));
+
+    const res = await service.applyMissingCodes(5);
+    expect(mockApiClient.post).toHaveBeenCalledWith(
+      '/staff/catalog/codes/apply',
+      { base_version: 5 },
+      { idempotent: true },
+    );
+    expect(res).toEqual(applied);
   });
 });

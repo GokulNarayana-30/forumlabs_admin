@@ -1,7 +1,8 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterModule } from '@angular/router';
+import { ActivatedRoute, RouterModule } from '@angular/router';
 import { DispatchService, DispatchTodayResult, DispatchVisit } from './dispatch.service';
+import { AssignLabModalComponent } from '../bookings/components/assign-lab-modal/assign-lab-modal.component';
 import { AssignPhlebotomistModalComponent } from './assign-phlebotomist-modal.component';
 import { errorText } from '../../core/api/error-text';
 
@@ -15,22 +16,29 @@ import { isAssignableStatus } from './assignable-status';
 @Component({
   selector: 'app-dispatch-today',
   standalone: true,
-  imports: [CommonModule, RouterModule, AssignPhlebotomistModalComponent],
+  imports: [CommonModule, RouterModule, AssignPhlebotomistModalComponent, AssignLabModalComponent],
   templateUrl: './dispatch-today.component.html',
 })
 export class DispatchTodayComponent implements OnInit {
   private readonly dispatchService = inject(DispatchService);
+  private readonly route = inject(ActivatedRoute, { optional: true });
 
   readonly isLoading = signal<boolean>(false);
   readonly errorMessage = signal<string>('');
   readonly todayData = signal<DispatchTodayResult | null>(null);
 
-  readonly activeTab = signal<'unassigned' | 'late' | 'unreceived'>('unassigned');
+  readonly activeTab = signal<'unassigned' | 'late' | 'unreceived' | 'inactive_lab'>('unassigned');
 
   readonly assignModalVisible = signal<boolean>(false);
   readonly assigningVisit = signal<DispatchVisit | null>(null);
+  readonly assignLabModalVisible = signal<boolean>(false);
+  readonly assigningLabOrderId = signal<string | null>(null);
 
   ngOnInit(): void {
+    const requestedTab = this.route?.snapshot?.queryParamMap?.get('tab');
+    if (requestedTab === 'inactive_lab') {
+      this.activeTab.set('inactive_lab');
+    }
     void this.loadToday();
   }
 
@@ -55,6 +63,23 @@ export class DispatchTodayComponent implements OnInit {
   openAssignModal(visit: DispatchVisit): void {
     this.assigningVisit.set(visit);
     this.assignModalVisible.set(true);
+  }
+
+  canAssignLab(visit: DispatchVisit): boolean {
+    return ![
+      'cancelled',
+      'refunded',
+      'payment_pending',
+      'received_by_lab',
+      'processing',
+      'report_ready',
+      'recollection_required',
+    ].includes(visit.status);
+  }
+
+  openAssignLabModal(visit: DispatchVisit): void {
+    this.assigningLabOrderId.set(visit.order_id);
+    this.assignLabModalVisible.set(true);
   }
 
   async onAssigned(): Promise<void> {

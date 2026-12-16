@@ -9,6 +9,8 @@ export interface StaffMember {
   user_id: string;
   email: string;
   display_name: string;
+  signature_title: string | null;
+  registration_no: string | null;
   phone: string | null;
   status: 'active' | 'disabled';
   roles: StaffRole[];
@@ -53,7 +55,7 @@ export class MembersService {
   private readonly api = inject(ApiClient);
   private readonly pendingMutations = new Map<string, string>();
   private async mutate(
-    method: 'post' | 'delete',
+    method: 'post' | 'patch' | 'delete',
     path: string,
     body: unknown = {},
   ): Promise<StaffMemberUpdatedResult | StaffChangeNotAllowedResult> {
@@ -69,7 +71,16 @@ export class MembersService {
               body,
               options,
             )
-          : this.api.delete<StaffMemberUpdatedResult | StaffChangeNotAllowedResult>(path, options),
+          : method === 'patch'
+            ? this.api.patch<StaffMemberUpdatedResult | StaffChangeNotAllowedResult>(
+                path,
+                body,
+                options,
+              )
+            : this.api.delete<StaffMemberUpdatedResult | StaffChangeNotAllowedResult>(
+                path,
+                options,
+              ),
       );
       this.pendingMutations.delete(action);
       return result;
@@ -80,12 +91,14 @@ export class MembersService {
   }
 
   async listMembers(params?: {
+    lab_id?: string;
     role?: StaffRole;
     status?: 'active' | 'disabled';
     limit?: number;
     cursor?: string;
   }): Promise<StaffMembersListResult> {
     const queryParams: Record<string, string | number> = {};
+    if (params?.lab_id) queryParams['lab_id'] = params.lab_id;
     if (params?.role) queryParams['role'] = params.role;
     if (params?.status) queryParams['status'] = params.status;
     if (params?.limit !== undefined) queryParams['limit'] = params.limit;
@@ -109,6 +122,7 @@ export class MembersService {
     initial_password: string;
     display_name: string;
     phone?: string | null;
+    lab_id?: string;
     roles: StaffRole[];
   }): Promise<StaffMemberCreatedResult | StaffChangeNotAllowedResult> {
     return firstValueFrom(
@@ -128,6 +142,16 @@ export class MembersService {
     role: StaffRole,
   ): Promise<StaffMemberUpdatedResult | StaffChangeNotAllowedResult> {
     return this.mutate('delete', `/staff/members/${memberId}/roles/${role}`);
+  }
+
+  async updateCredentials(
+    memberId: string,
+    body: {
+      signature_title?: string | null;
+      registration_no?: string | null;
+    },
+  ): Promise<StaffMemberUpdatedResult | StaffChangeNotAllowedResult> {
+    return this.mutate('patch', `/staff/members/${memberId}/credentials`, body);
   }
 
   /**

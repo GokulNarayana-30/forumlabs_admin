@@ -32,6 +32,7 @@ export class CatalogEditDialogComponent implements OnChanges {
   @Output() readonly visibleChange = new EventEmitter<boolean>();
   @Output() readonly saved = new EventEmitter<void>();
 
+  readonly codeInput = signal<string>('');
   readonly mrpRupees = signal<number>(0);
   readonly offerPriceRupees = signal<number | null>(null);
   readonly eligibleGender = signal<'any' | 'male' | 'female'>('any');
@@ -52,6 +53,7 @@ export class CatalogEditDialogComponent implements OnChanges {
   initForm(): void {
     if (!this.item) return;
     this.errorMessage.set('');
+    this.codeInput.set(this.item.code ?? '');
     this.mrpRupees.set(this.item.mrp_paise / 100);
     this.offerPriceRupees.set(
       this.item.offer_price_paise !== null ? this.item.offer_price_paise / 100 : null,
@@ -87,6 +89,20 @@ export class CatalogEditDialogComponent implements OnChanges {
     const offer = this.offerPriceRupees();
     const minAge = this.minAgeYears();
     const maxAge = this.maxAgeYears();
+    const currentCode = (this.item.code ?? '').trim().toUpperCase();
+    const nextCode = this.codeInput().trim().toUpperCase();
+    const codeChanged = nextCode !== currentCode;
+
+    if (codeChanged) {
+      if (nextCode === '') {
+        this.errorMessage.set('Code cannot be empty once set.');
+        return;
+      }
+      if (!/^[A-Z0-9-]{1,40}$/.test(nextCode)) {
+        this.errorMessage.set('Code must be 1 to 40 letters, numbers or hyphens.');
+        return;
+      }
+    }
 
     if (mrp <= 0) {
       this.errorMessage.set('MRP must be greater than 0.');
@@ -107,6 +123,7 @@ export class CatalogEditDialogComponent implements OnChanges {
 
     try {
       await this.catalogService.updateItem(this.item.id, {
+        ...(codeChanged ? { code: nextCode } : {}),
         mrp_paise: Math.round(mrp * 100),
         offer_price_paise: offer !== null ? Math.round(offer * 100) : null,
         eligible_gender: this.eligibleGender(),
@@ -124,6 +141,7 @@ export class CatalogEditDialogComponent implements OnChanges {
 
       try {
         const fresh = await this.catalogService.getItem(this.item.id);
+        this.codeInput.set(fresh.code ?? '');
         this.mrpRupees.set(fresh.mrp_paise / 100);
         this.offerPriceRupees.set(
           fresh.offer_price_paise !== null ? fresh.offer_price_paise / 100 : null,

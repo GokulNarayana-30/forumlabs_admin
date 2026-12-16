@@ -3,6 +3,7 @@ import { CanActivateFn, Router, Routes } from '@angular/router';
 import { authGuard } from './core/auth/auth.guard';
 import { roleGuard } from './core/auth/role.guard';
 import { roleHomeRedirectGuard } from './core/auth/role-home';
+import { unsavedRangesGuard } from './features/lab/guards/unsaved-ranges.guard';
 import { OverviewComponent } from './features/overview/overview.component';
 import { StaffStateService } from './core/state/staff-state.service';
 
@@ -116,11 +117,175 @@ export const routes: Routes = [
           import('./features/finance/refunds-list.component').then((m) => m.RefundsListComponent),
       },
       {
+        path: 'finance/missing-prices',
+        canActivate: [roleGuard],
+        data: { roles: ['finance', 'super_admin'], labKind: 'own' },
+        loadComponent: () =>
+          import('./features/labs/pages/missing-prices.component').then(
+            (m) => m.MissingPricesComponent,
+          ),
+      },
+      {
+        path: 'finance/lab-summary',
+        canActivate: [roleGuard],
+        data: { roles: ['finance', 'super_admin'], labKind: 'own' },
+        loadComponent: () =>
+          import('./features/labs/pages/lab-monthly-summary.component').then(
+            (m) => m.LabMonthlySummaryComponent,
+          ),
+      },
+      {
+        path: 'finance/lab-statements',
+        canActivate: [roleGuard],
+        data: { roles: ['finance', 'super_admin'], labKind: 'own' },
+        loadComponent: () =>
+          import('./features/labs/pages/lab-statements.component').then(
+            (m) => m.LabStatementsComponent,
+          ),
+      },
+      {
         path: 'members',
         canActivate: [roleGuard],
         data: { roles: ['super_admin'] },
         loadComponent: () =>
           import('./features/members/members-list.component').then((m) => m.MembersListComponent),
+      },
+      {
+        path: 'labs',
+        canActivate: [roleGuard],
+        data: { roles: ['super_admin'], labKind: 'own' },
+        loadComponent: () =>
+          import('./features/labs/pages/labs-list.component').then((m) => m.LabsListComponent),
+      },
+      {
+        path: 'labs/:labId',
+        canActivate: [roleGuard],
+        data: { roles: ['super_admin'], labKind: 'own' },
+        loadComponent: () =>
+          import('./features/labs/pages/lab-detail.component').then((m) => m.LabDetailComponent),
+      },
+      {
+        path: 'labs/:labId/prices',
+        canActivate: [roleGuard],
+        data: { roles: ['super_admin'], labKind: 'own' },
+        loadComponent: () =>
+          import('./features/labs/pages/lab-prices.component').then((m) => m.LabPricesComponent),
+      },
+      {
+        path: 'my-lab',
+        canActivate: [roleGuard],
+        data: { roles: ['lab_admin'], labKind: 'partner' },
+        loadComponent: () =>
+          import('./features/labs/pages/my-lab.component').then((m) => m.MyLabComponent),
+      },
+      {
+        path: 'my-lab/staff',
+        canActivate: [roleGuard],
+        data: { roles: ['lab_admin'], labKind: 'partner' },
+        loadComponent: () =>
+          import('./features/labs/pages/my-lab-staff.component').then((m) => m.MyLabStaffComponent),
+      },
+      {
+        path: 'my-lab/prices',
+        canActivate: [roleGuard],
+        data: { roles: ['lab_admin'], labKind: 'partner' },
+        loadComponent: () =>
+          import('./features/labs/pages/my-lab-prices.component').then(
+            (m) => m.MyLabPricesComponent,
+          ),
+      },
+      {
+        path: 'my-lab/samples',
+        canActivate: [roleGuard],
+        data: { roles: ['lab_staff'], labKind: 'partner' },
+        loadComponent: () =>
+          import('./features/labs/pages/partner-samples.component').then(
+            (m) => m.PartnerSamplesComponent,
+          ),
+      },
+      {
+        path: 'my-lab/results',
+        canActivate: [roleGuard],
+        data: { roles: ['lab_staff', 'pathologist'], labKind: 'partner' },
+        loadComponent: () =>
+          import('./features/lab/pages/lab-results-queue.component').then(
+            (m) => m.LabResultsQueueComponent,
+          ),
+      },
+      {
+        path: 'my-lab/results/:orderId/:patientRowId',
+        canActivate: [roleGuard],
+        canDeactivate: [unsavedRangesGuard],
+        data: { roles: ['lab_staff', 'pathologist'], labKind: 'partner' },
+        loadComponent: () =>
+          import('./features/lab/pages/lab-result-entry.component').then(
+            (m) => m.LabResultEntryComponent,
+          ),
+      },
+      {
+        path: 'my-lab/verify',
+        canActivate: [roleGuard],
+        data: { roles: ['pathologist', 'lab_staff'], labKind: 'partner' },
+        loadComponent: () =>
+          import('./features/lab/pages/lab-verify-queue.component').then(
+            (m) => m.LabVerifyQueueComponent,
+          ),
+      },
+      {
+        path: 'my-lab/verify/:orderId/:patientRowId',
+        canActivate: [roleGuard],
+        canDeactivate: [unsavedRangesGuard],
+        data: { roles: ['pathologist', 'lab_staff'], labKind: 'partner' },
+        loadComponent: () =>
+          import('./features/lab/pages/lab-verify-detail.component').then(
+            (m) => m.LabVerifyDetailComponent,
+          ),
+      },
+      {
+        path: 'my-lab/ranges',
+        canActivate: [roleGuard],
+        data: { roles: ['lab_admin', 'lab_staff', 'pathologist'], labKind: 'partner' },
+        loadComponent: () =>
+          import('./features/lab/pages/lab-test-setup-list.component').then(
+            (m) => m.LabTestSetupListComponent,
+          ),
+      },
+      {
+        path: 'my-lab/ranges/:catalogItemId',
+        canActivate: [roleGuard],
+        canDeactivate: [unsavedRangesGuard],
+        data: { roles: ['lab_admin', 'lab_staff', 'pathologist'], labKind: 'partner' },
+        loadComponent: () =>
+          import('./features/lab/pages/lab-range-editor.component').then(
+            (m) => m.LabRangeEditorComponent,
+          ),
+      },
+      {
+        path: 'my-lab/summary',
+        canActivate: [roleGuard],
+        data: { roles: ['lab_admin', 'lab_staff'], labKind: 'partner' },
+        loadComponent: () =>
+          import('./features/labs/pages/lab-monthly-summary.component').then(
+            (m) => m.LabMonthlySummaryComponent,
+          ),
+      },
+      {
+        path: 'my-lab/statements',
+        canActivate: [roleGuard],
+        data: { roles: ['lab_admin'], labKind: 'partner' },
+        loadComponent: () =>
+          import('./features/labs/pages/lab-statements.component').then(
+            (m) => m.LabStatementsComponent,
+          ),
+      },
+      {
+        path: 'partner-home',
+        canActivate: [roleGuard],
+        data: { roles: ['lab_staff', 'pathologist'], labKind: 'partner' },
+        loadComponent: () =>
+          import('./features/labs/pages/partner-home.component').then(
+            (m) => m.PartnerHomeComponent,
+          ),
       },
       {
         path: 'field',
@@ -133,6 +298,70 @@ export const routes: Routes = [
         canActivate: [roleGuard],
         data: { roles: ['catalog_manager', 'super_admin'] },
         loadChildren: () => import('./features/catalog/catalog.routes').then((m) => m.routes),
+      },
+      {
+        path: 'lab',
+        canActivate: [roleGuard],
+        data: { roles: ['lab_staff', 'pathologist'] },
+        loadComponent: () =>
+          import('./features/lab/pages/lab-home.component').then((m) => m.LabHomeComponent),
+      },
+      {
+        path: 'lab/results',
+        canActivate: [roleGuard],
+        data: { roles: ['lab_staff', 'pathologist'] },
+        loadComponent: () =>
+          import('./features/lab/pages/lab-results-queue.component').then(
+            (m) => m.LabResultsQueueComponent,
+          ),
+      },
+      {
+        path: 'lab/results/:orderId/:patientRowId',
+        canActivate: [roleGuard],
+        canDeactivate: [unsavedRangesGuard],
+        data: { roles: ['lab_staff', 'pathologist'] },
+        loadComponent: () =>
+          import('./features/lab/pages/lab-result-entry.component').then(
+            (m) => m.LabResultEntryComponent,
+          ),
+      },
+      {
+        path: 'lab/verify',
+        canActivate: [roleGuard],
+        data: { roles: ['pathologist', 'lab_staff'] },
+        loadComponent: () =>
+          import('./features/lab/pages/lab-verify-queue.component').then(
+            (m) => m.LabVerifyQueueComponent,
+          ),
+      },
+      {
+        path: 'lab/verify/:orderId/:patientRowId',
+        canActivate: [roleGuard],
+        canDeactivate: [unsavedRangesGuard],
+        data: { roles: ['pathologist', 'lab_staff'] },
+        loadComponent: () =>
+          import('./features/lab/pages/lab-verify-detail.component').then(
+            (m) => m.LabVerifyDetailComponent,
+          ),
+      },
+      {
+        path: 'lab/setup/ranges',
+        canActivate: [roleGuard],
+        data: { roles: ['pathologist', 'catalog_manager', 'lab_staff'] },
+        loadComponent: () =>
+          import('./features/lab/pages/lab-test-setup-list.component').then(
+            (m) => m.LabTestSetupListComponent,
+          ),
+      },
+      {
+        path: 'lab/setup/ranges/:catalogItemId',
+        canActivate: [roleGuard],
+        canDeactivate: [unsavedRangesGuard],
+        data: { roles: ['pathologist', 'catalog_manager', 'lab_staff'] },
+        loadComponent: () =>
+          import('./features/lab/pages/lab-range-editor.component').then(
+            (m) => m.LabRangeEditorComponent,
+          ),
       },
       {
         path: 'doctors',
@@ -151,7 +380,7 @@ export const routes: Routes = [
       {
         path: 'reports',
         canActivate: [roleGuard],
-        data: { roles: ['lab_staff', 'report_approver', 'super_admin'] },
+        data: { roles: ['lab_staff', 'report_approver', 'pathologist', 'super_admin'] },
         loadChildren: () => import('./features/reports/reports.routes').then((m) => m.routes),
       },
       {

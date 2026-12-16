@@ -122,6 +122,9 @@ export class SupportChatSocketService implements OnDestroy {
   readonly authDeniedCode = signal<string | null>(null);
 
   readonly canManageLiveChat = computed(() => {
+    if (this.staffState.isPartnerLab?.()) {
+      return false;
+    }
     const roles = this.staffState.roles();
     return roles.includes('support') || roles.includes('super_admin');
   });
@@ -150,7 +153,7 @@ export class SupportChatSocketService implements OnDestroy {
   private visibilityHandler: (() => void) | null = null;
 
   ensureStarted(): void {
-    if (this.destroyed || this.started || this.permanentStop) {
+    if (this.destroyed || this.started || this.permanentStop || this.staffState.isPartnerLab?.()) {
       return;
     }
     const roles = this.staffState.roles();

@@ -57,8 +57,15 @@ export class LoginComponent {
         return;
       }
 
+      const labKind = this.staffState.lab()?.kind;
+      if (labKind !== 'own' && labKind !== 'partner') {
+        this.errorMessage.set('Your account has no assigned lab. Please contact an administrator.');
+        await this.authService.signOut();
+        return;
+      }
+
       const roles = this.staffState.roles();
-      await this.router.navigateByUrl(defaultRouteForRoles(roles));
+      await this.router.navigateByUrl(defaultRouteForRoles(roles, labKind));
     } catch (err: unknown) {
       this.errorMessage.set(errorText(err, 'Sign-in failed, please try again.'));
     } finally {

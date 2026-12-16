@@ -16,24 +16,29 @@ import {
   cancelReasonLabel,
 } from '../../services/bookings.service';
 import { errorText } from '../../../../core/api/error-text';
+import { StaffStateService } from '../../../../core/state/staff-state.service';
 import { OrderDoctorTagComponent } from '../../../doctors/order-doctor-tag.component';
+import { AssignLabModalComponent } from '../assign-lab-modal/assign-lab-modal.component';
 
 @Component({
   selector: 'app-booking-detail-drawer',
   standalone: true,
-  imports: [CommonModule, OrderDoctorTagComponent],
+  imports: [CommonModule, OrderDoctorTagComponent, AssignLabModalComponent],
   templateUrl: './booking-detail-drawer.component.html',
 })
 export class BookingDetailDrawerComponent implements OnInit, OnChanges {
   private readonly bookingsService = inject(BookingsService);
+  private readonly staffState = inject(StaffStateService, { optional: true });
 
   @Input() orderId: string | null = null;
   @Input() visible = false;
   @Output() readonly visibleChange = new EventEmitter<boolean>();
+  @Output() readonly labAssigned = new EventEmitter<void>();
 
   readonly order = signal<StaffOrderView | null>(null);
   readonly isLoading = signal<boolean>(false);
   readonly errorMessage = signal<string>('');
+  readonly assignLabModalVisible = signal<boolean>(false);
   readonly cancelReasonText = cancelReasonLabel;
 
   orderCancelReason(ord: StaffOrderView): string | null {
@@ -120,5 +125,23 @@ export class BookingDetailDrawerComponent implements OnInit, OnChanges {
       default:
         return 'bg-surface-100 text-surface-700 border-surface-200';
     }
+  }
+
+  canManageLab(order: StaffOrderView): boolean {
+    if (this.staffState && !this.staffState.hasRole('booking_dispatch')) return false;
+    return ![
+      'cancelled',
+      'refunded',
+      'payment_pending',
+      'received_by_lab',
+      'processing',
+      'report_ready',
+      'recollection_required',
+    ].includes(order.status);
+  }
+
+  async onLabAssigned(): Promise<void> {
+    await this.loadDetail();
+    this.labAssigned.emit();
   }
 }

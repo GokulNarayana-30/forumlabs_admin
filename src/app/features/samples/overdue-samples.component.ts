@@ -3,15 +3,17 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { SamplesService, Tube } from './samples.service';
 import { errorText } from '../../core/api/error-text';
+import { UI_TABLE_STYLES, UiCardComponent, UiStatusBadgeComponent } from '../../shared/ui';
 
 @Component({
   selector: 'app-overdue-samples',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, UiCardComponent, UiStatusBadgeComponent],
   templateUrl: './overdue-samples.component.html',
 })
 export class OverdueSamplesComponent implements OnInit {
   private readonly samplesService = inject(SamplesService);
+  readonly tableStyles = UI_TABLE_STYLES;
 
   @Output() readonly selectTubeForReceipt = new EventEmitter<string>();
 

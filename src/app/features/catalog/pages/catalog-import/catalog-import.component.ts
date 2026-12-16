@@ -1,8 +1,9 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule, Router } from '@angular/router';
 import {
+  CatalogCodesPreviewDto,
   CatalogImportPreviewDto,
   CatalogService,
   ImportChangeDto,
@@ -57,9 +58,14 @@ const SHEET_LABELS: Readonly<Record<ImportSheetDto, string>> = {
   imports: [CommonModule, FormsModule, RouterModule],
   templateUrl: './catalog-import.component.html',
 })
-export class CatalogImportComponent {
+export class CatalogImportComponent implements OnInit {
   private readonly catalogService = inject(CatalogService);
   private readonly router = inject(Router);
+
+  readonly uncodedCount = signal<number>(0);
+  readonly codePreview = signal<CatalogCodesPreviewDto | null>(null);
+  readonly loadingCodePreview = signal<boolean>(false);
+  readonly applyingCodes = signal<boolean>(false);
 
   readonly selectedFile = signal<File | null>(null);
   readonly preview = signal<CatalogImportPreviewDto | null>(null);
@@ -70,6 +76,8 @@ export class CatalogImportComponent {
 
   readonly isUploading = signal<boolean>(false);
   readonly isApplying = signal<boolean>(false);
+  readonly downloadingCatalog = signal<boolean>(false);
+  readonly downloadingBlank = signal<boolean>(false);
   /** Apply waits for a second, explicit click (WR-22). */
   readonly confirmingApply = signal<boolean>(false);
   readonly errorMessage = signal<string>('');
@@ -85,6 +93,55 @@ export class CatalogImportComponent {
     const c = this.preview()?.counts;
     return c ? c.new + c.changed + c.unchanged + c.error : 0;
   });
+
+  ngOnInit(): void {
+    void this.loadUncodedCount();
+  }
+
+  async loadUncodedCount(): Promise<void> {
+    if (typeof this.catalogService.getItems !== 'function') return;
+    try {
+      const items = await this.catalogService.getItems();
+      this.uncodedCount.set(items.filter((item) => !item.code).length);
+    } catch {
+      // Leave download/upload usable if item count lookup fails.
+    }
+  }
+
+  async onGiveCodesPreview(): Promise<void> {
+    this.errorMessage.set('');
+    this.successMessage.set('');
+    this.loadingCodePreview.set(true);
+    try {
+      const res = await this.catalogService.previewMissingCodes();
+      this.codePreview.set(res);
+      this.uncodedCount.set(res.items.length);
+    } catch (err: unknown) {
+      this.errorMessage.set(errorText(err, 'Failed to preview missing codes'));
+    } finally {
+      this.loadingCodePreview.set(false);
+    }
+  }
+
+  async onApplyCodes(): Promise<void> {
+    const prev = this.codePreview();
+    if (!prev) return;
+    this.applyingCodes.set(true);
+    this.errorMessage.set('');
+    this.successMessage.set('');
+    try {
+      const res = await this.catalogService.applyMissingCodes(prev.base_version);
+      this.codePreview.set(null);
+      this.preview.set(null);
+      this.uncodedCount.set(0);
+      await this.loadUncodedCount();
+      this.successMessage.set(`Assigned codes to ${res.applied_count} tests and packages.`);
+    } catch (err: unknown) {
+      this.errorMessage.set(errorText(err, 'Failed to assign codes'));
+    } finally {
+      this.applyingCodes.set(false);
+    }
+  }
 
   sheetLabel(sheet: ImportSheetDto): string {
     return SHEET_LABELS[sheet] ?? sheet;
@@ -107,6 +164,35 @@ export class CatalogImportComponent {
     const show = (v: unknown): string =>
       v === null || v === undefined ? '(empty)' : typeof v === 'string' ? v : JSON.stringify(v);
     return `${change.field}: ${show(change.from)} -> ${show(change.to)}`;
+  }
+
+  async onDownloadCatalog(): Promise<void> {
+    await this.downloadTemplate(false);
+  }
+
+  async onDownloadBlankTemplate(): Promise<void> {
+    await this.downloadTemplate(true);
+  }
+
+  private async downloadTemplate(blank: boolean): Promise<void> {
+    const busy = blank ? this.downloadingBlank : this.downloadingCatalog;
+    busy.set(true);
+    this.errorMessage.set('');
+    try {
+      const { blob, filename } = await this.catalogService.downloadImportTemplate(blank);
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = filename;
+      anchor.click();
+      URL.revokeObjectURL(url);
+    } catch (err: unknown) {
+      this.errorMessage.set(
+        errorText(err, blank ? 'Failed to download blank template' : 'Failed to download catalog'),
+      );
+    } finally {
+      busy.set(false);
+    }
   }
 
   async onFileInputChange(event: Event): Promise<void> {

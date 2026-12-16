@@ -18,6 +18,7 @@ import { formatPaise } from '../../../../shared/utils/money';
 import { StaffStateService } from '../../../../core/state/staff-state.service';
 import { isAssignableStatus } from '../../../dispatch/assignable-status';
 import { AddPersonModalComponent } from '../../../field/add-person-modal.component';
+import { AssignLabModalComponent } from '../../components/assign-lab-modal/assign-lab-modal.component';
 import { AssignPhleboDialogComponent } from '../../components/assign-phlebo-dialog/assign-phlebo-dialog.component';
 import { BookingDetailDrawerComponent } from '../../components/booking-detail-drawer/booking-detail-drawer.component';
 import { errorText } from '../../../../core/api/error-text';
@@ -33,6 +34,7 @@ export interface StatusFilterOption {
   imports: [
     CommonModule,
     FormsModule,
+    AssignLabModalComponent,
     AssignPhleboDialogComponent,
     BookingDetailDrawerComponent,
     AddPersonModalComponent,
@@ -57,6 +59,8 @@ export class BookingListComponent implements OnInit {
 
   readonly assignDialogVisible = signal<boolean>(false);
   readonly assigningOrder = signal<StaffOrderListItemDto | null>(null);
+  readonly labModalVisible = signal<boolean>(false);
+  readonly labAssignOrderId = signal<string | null>(null);
 
   /** The order whose receive-at-lab is waiting for a confirmation click (WR-22). */
   readonly confirmingReceiveOrderId = signal<string | null>(null);
@@ -285,6 +289,29 @@ export class BookingListComponent implements OnInit {
 
   async onPersonAdded(): Promise<void> {
     this.successMessage.set('A new booking was added to this visit.');
+    await this.loadOrders();
+  }
+
+  canAssignLab(order: StaffOrderListItemDto): boolean {
+    if (!this.staffState.hasRole('booking_dispatch')) return false;
+    return ![
+      'cancelled',
+      'refunded',
+      'payment_pending',
+      'received_by_lab',
+      'processing',
+      'report_ready',
+      'recollection_required',
+    ].includes(order.status);
+  }
+
+  openAssignLab(order: StaffOrderListItemDto): void {
+    this.labAssignOrderId.set(order.order_id);
+    this.labModalVisible.set(true);
+  }
+
+  async onLabAssigned(): Promise<void> {
+    this.successMessage.set('Lab assignment updated.');
     await this.loadOrders();
   }
 

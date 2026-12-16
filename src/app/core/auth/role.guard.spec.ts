@@ -96,7 +96,7 @@ describe('authGuard & roleGuard', () => {
       bookings: ['booking_dispatch', 'super_admin'],
       field: ['phlebotomist', 'super_admin'],
       catalog: ['catalog_manager', 'super_admin'],
-      reports: ['lab_staff', 'report_approver', 'super_admin'],
+      reports: ['lab_staff', 'pathologist', 'report_approver', 'super_admin'],
       patients: ['support', 'booking_dispatch', 'super_admin'],
     };
 

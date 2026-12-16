@@ -20,6 +20,7 @@ describe('MembersService', () => {
   let mockApiClient: {
     get: any;
     post: any;
+    patch: any;
     delete: any;
   };
 
@@ -28,6 +29,8 @@ describe('MembersService', () => {
     user_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
     email: 'priya@forumlabs.in',
     display_name: 'Priya Raman',
+    signature_title: null,
+    registration_no: null,
     phone: '+919876543210',
     status: 'active',
     roles: ['super_admin', 'finance'],
@@ -39,6 +42,7 @@ describe('MembersService', () => {
     mockApiClient = {
       get: vi.fn(),
       post: vi.fn(),
+      patch: vi.fn(),
       delete: vi.fn(),
     };
 
@@ -142,6 +146,30 @@ describe('MembersService', () => {
     expect(result).toEqual(updateRes);
   });
 
+  it('updateCredentials sends PATCH /staff/members/:member_id/credentials with Idempotency-Key', async () => {
+    const updateRes: StaffMemberUpdatedResult = {
+      kind: 'staff_member_updated',
+      member: {
+        ...sampleMember,
+        signature_title: 'MD Pathology',
+        registration_no: 'KMC 12345',
+      },
+    };
+    mockApiClient.patch.mockReturnValue(of(updateRes));
+
+    const result = await service.updateCredentials('11111111-1111-4111-8111-111111111111', {
+      signature_title: 'MD Pathology',
+      registration_no: 'KMC 12345',
+    });
+
+    expect(mockApiClient.patch).toHaveBeenCalledWith(
+      '/staff/members/11111111-1111-4111-8111-111111111111/credentials',
+      { signature_title: 'MD Pathology', registration_no: 'KMC 12345' },
+      { headers: { 'Idempotency-Key': expect.stringMatching(/^[0-9a-f-]{36}$/) } },
+    );
+    expect(result).toEqual(updateRes);
+  });
+
   it('resetPassword sends POST /staff/members/:member_id/password without idempotent cache', async () => {
     const resetRes: StaffPasswordResetResult = {
       kind: 'staff_password_reset',
@@ -219,7 +247,7 @@ describe('MembersService', () => {
 });
 
 describe('Member mutation UUIDs through real ApiClient', () => {
-  it.each(['grant', 'revoke', 'deactivate', 'reactivate'])(
+  it.each(['grant', 'revoke', 'deactivate', 'reactivate', 'credentials'])(
     'retains %s identity after a lost response',
     async (action) => {
       TestBed.configureTestingModule({
@@ -234,7 +262,9 @@ describe('Member mutation UUIDs through real ApiClient', () => {
             ? service.revokeRole('m', 'support')
             : action === 'deactivate'
               ? service.deactivateMember('m')
-              : service.reactivateMember('m');
+              : action === 'credentials'
+                ? service.updateCredentials('m', { signature_title: 'MD Pathology' })
+                : service.reactivateMember('m');
       const path =
         environment.apiUrl +
         '/staff/members/m/' +

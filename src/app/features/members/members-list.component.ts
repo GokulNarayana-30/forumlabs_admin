@@ -8,6 +8,7 @@ import { CreateMemberModalComponent } from './create-member-modal.component';
 import { ManageRolesModalComponent } from './manage-roles-modal.component';
 import { ResetPasswordModalComponent } from './reset-password-modal.component';
 import { DeactivateMemberModalComponent } from './deactivate-member-modal.component';
+import { MemberCredentialsModalComponent } from './member-credentials-modal.component';
 
 export interface RoleOption {
   label: string;
@@ -19,6 +20,7 @@ export const ALL_STAFF_ROLES: RoleOption[] = [
   { label: 'Booking & Dispatch', value: 'booking_dispatch' },
   { label: 'Phlebotomist', value: 'phlebotomist' },
   { label: 'Lab Staff', value: 'lab_staff' },
+  { label: 'Pathologist', value: 'pathologist' },
   { label: 'Report Approver', value: 'report_approver' },
   { label: 'Support Agent', value: 'support' },
   { label: 'Finance Staff', value: 'finance' },
@@ -36,6 +38,7 @@ export const ALL_STAFF_ROLES: RoleOption[] = [
     ManageRolesModalComponent,
     ResetPasswordModalComponent,
     DeactivateMemberModalComponent,
+    MemberCredentialsModalComponent,
   ],
   templateUrl: './members-list.component.html',
 })
@@ -62,6 +65,7 @@ export class MembersListComponent implements OnInit, OnDestroy {
   readonly isRolesModalVisible = signal<boolean>(false);
   readonly isPasswordModalVisible = signal<boolean>(false);
   readonly isDeactivateModalVisible = signal<boolean>(false);
+  readonly isCredentialsModalVisible = signal<boolean>(false);
   readonly activeMember = signal<StaffMember | null>(null);
 
   async ngOnInit(): Promise<void> {
@@ -76,6 +80,7 @@ export class MembersListComponent implements OnInit, OnDestroy {
     this.isRolesModalVisible.set(false);
     this.isPasswordModalVisible.set(false);
     this.isDeactivateModalVisible.set(false);
+    this.isCredentialsModalVisible.set(false);
     this.nextCursor.set(null);
     this.isLoading.set(true);
     this.errorMessage.set('');
@@ -154,6 +159,11 @@ export class MembersListComponent implements OnInit, OnDestroy {
   openDeactivateModal(member: StaffMember): void {
     this.activeMember.set(member);
     this.isDeactivateModalVisible.set(true);
+  }
+
+  openCredentialsModal(member: StaffMember): void {
+    this.activeMember.set(member);
+    this.isCredentialsModalVisible.set(true);
   }
 
   async reactivateMember(member: StaffMember): Promise<void> {

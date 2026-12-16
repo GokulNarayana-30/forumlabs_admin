@@ -16,15 +16,45 @@ export interface StaffReportQueueItem {
   report_id?: string;
   version?: number;
   reg_no?: string;
+  source?: string;
+  signed_by_user_ids?: string[];
+  not_included_test_names?: string[];
   uploaded_by_user_id?: string | null;
   uploaded_at?: string;
   created_at?: string;
+  has_letterhead?: boolean;
+  letterhead_min_scale_pct?: number | null;
+  assigned_lab?: {
+    id: string;
+    code: string;
+    name: string;
+    kind: 'own' | 'partner';
+  };
+}
+
+export interface LabLinkProblem {
+  order_id: string;
+  booking_ref: string;
+  patient_code: string;
+  failure: string;
+  unknown_tests: string[];
+  failures: number;
+  last_tried_at: string;
+}
+
+export interface LabLinkStatus {
+  kind: 'lab_link';
+  enabled: boolean;
+  problems: LabLinkProblem[];
 }
 
 export interface ReportDocumentLink {
   source: string;
   expires_at: string;
   version: number;
+  original_source?: string;
+  letterhead_min_scale_pct?: number | null;
+  requires_match_confirmation?: boolean;
 }
 
 export type CanonicalWithdrawReasonCode =
@@ -79,6 +109,10 @@ export class ReportsService {
     );
   }
 
+  async getLabLink(): Promise<LabLinkStatus> {
+    return firstValueFrom(this.api.get<LabLinkStatus>('/staff/lab-link'));
+  }
+
   async getOrder(orderId: string): Promise<any> {
     return firstValueFrom(this.api.get<any>(`/staff/orders/${orderId}`));
   }
@@ -125,11 +159,13 @@ export class ReportsService {
   async releaseReport(
     reportId: string,
     version: number,
+    options?: { match_confirmed?: boolean },
   ): Promise<StaffReportReleased | StaffReportRefused> {
+    const body = options?.match_confirmed === true ? { match_confirmed: true } : {};
     return firstValueFrom(
       this.api.post<StaffReportReleased | StaffReportRefused>(
         `/staff/reports/${reportId}/versions/${version}/release`,
-        {},
+        body,
         { idempotent: true },
       ),
     );

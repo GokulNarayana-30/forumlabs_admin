@@ -6,6 +6,13 @@ import { UiButtonComponent } from './ui-button.component';
 import { UiDialogComponent } from './ui-dialog.component';
 import { UiTagComponent } from './ui-tag.component';
 import { UiToastComponent } from './ui-toast.component';
+import { UiCardComponent, UiCardHeaderComponent } from './ui-card.component';
+import { UI_TABLE_STYLES, UiEmptyRowComponent } from './ui-table';
+import { UiPatientCellComponent } from './ui-patient-cell.component';
+import { UiTestNamesComponent } from './ui-test-names.component';
+import { UiStatusBadgeComponent } from './ui-status-badge.component';
+import { UiStatCardComponent } from './ui-stat-card.component';
+import { provideRouter } from '@angular/router';
 
 @Component({
   standalone: true,
@@ -186,5 +193,117 @@ describe('toast', () => {
     (el.querySelector('button[aria-label="Dismiss message"]') as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(el.querySelector('[role="status"]')).toBeNull();
+  });
+});
+
+@Component({
+  standalone: true,
+  imports: [
+    UiCardComponent,
+    UiCardHeaderComponent,
+    UiEmptyRowComponent,
+    UiPatientCellComponent,
+    UiTestNamesComponent,
+    UiStatusBadgeComponent,
+    UiStatCardComponent,
+  ],
+  template: `
+    <ui-stat-card
+      label="Critical results"
+      [value]="3"
+      hint="View flagged patients"
+      icon="pi pi-exclamation-triangle"
+      tone="red"
+      [link]="['/lab/verify']"
+      [queryParams]="{ critical: 'true' }"
+    ></ui-stat-card>
+
+    <ui-card>
+      <ui-card-header title="Worklist" subtitle="Latest patients" [count]="12">
+        <button type="button" class="hdr-btn">Refresh</button>
+      </ui-card-header>
+      <div [class]="tableStyles.wrap">
+        <table [class]="tableStyles.table">
+          <tbody>
+            <tr [class]="tableStyles.tr">
+              <td [class]="tableStyles.td">
+                <ui-patient-cell
+                  name="Asha Nair"
+                  [ageDays]="12410"
+                  gender="female"
+                  patientCode="PAT-101"
+                ></ui-patient-cell>
+              </td>
+              <td [class]="tableStyles.td">
+                <ui-test-names
+                  [names]="['CBC', 'Lipid Profile', 'HbA1c', 'TSH']"
+                  [max]="2"
+                ></ui-test-names>
+              </td>
+              <td [class]="tableStyles.td">
+                <ui-status-badge status="critical_high"></ui-status-badge>
+                <ui-status-badge status="not_assessed"></ui-status-badge>
+                <ui-status-badge status="unverified"></ui-status-badge>
+              </td>
+            </tr>
+            <tr ui-empty-row [colSpan]="3" message="Nothing queued" hint="All caught up"></tr>
+          </tbody>
+        </table>
+      </div>
+    </ui-card>
+  `,
+})
+class OpenLimsUiHostComponent {
+  readonly tableStyles = UI_TABLE_STYLES;
+}
+
+describe('shared lab UI primitives', () => {
+  it('renders stat card link, card header, patient cell, overflow test names, status badges, and empty row', async () => {
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [OpenLimsUiHostComponent],
+      providers: [provideRouter([])],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(OpenLimsUiHostComponent);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    const statLink = el.querySelector('ui-stat-card a') as HTMLAnchorElement;
+    expect(statLink).toBeTruthy();
+    expect(statLink.textContent).toContain('Critical results');
+    expect(statLink.textContent).toContain('3');
+    expect(statLink.getAttribute('href')).toContain('/lab/verify?critical=true');
+
+    expect(el.querySelector('ui-card-header')?.textContent).toContain('Worklist');
+    expect(el.querySelector('ui-card-header')?.textContent).toContain('12');
+    expect(el.querySelector('.hdr-btn')?.textContent).toContain('Refresh');
+
+    const patientText = el.querySelector('ui-patient-cell')?.textContent ?? '';
+    expect(patientText).toContain('Asha Nair');
+    expect(patientText).toContain('PAT-101');
+    expect(patientText).toContain('34 Y');
+    expect(patientText).toContain('F');
+
+    const testNames = el.querySelector('ui-test-names')!;
+    expect(testNames.textContent).toContain('CBC');
+    expect(testNames.textContent).toContain('Lipid Profile');
+    expect(testNames.querySelector('[data-testid="test-names-more"]')?.textContent).toContain(
+      '+2 more',
+    );
+    expect(
+      testNames.querySelector('[data-testid="test-names-more"]')?.getAttribute('title'),
+    ).toContain('HbA1c, TSH');
+
+    const badges = Array.from(el.querySelectorAll('ui-status-badge > span'));
+    expect(badges[0]?.textContent).toContain('Critical High');
+    expect(badges[0]?.className).toContain('bg-red-700');
+    expect(badges[1]?.textContent).toContain('Not assessed');
+    expect(badges[1]?.className).toContain('border-surface-300');
+    expect(badges[2]?.textContent).toContain('Not checked by pathologist');
+
+    const emptyRow = el.querySelector('tr[ui-empty-row]');
+    expect(emptyRow?.textContent).toContain('Nothing queued');
+    expect(emptyRow?.textContent).toContain('All caught up');
   });
 });

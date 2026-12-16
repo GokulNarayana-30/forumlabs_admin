@@ -1,6 +1,7 @@
 import { Component, ElementRef, OnInit, OnDestroy, ViewChild, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { SamplesService, Tube } from './samples.service';
 import { SampleRejectModalComponent } from './sample-reject-modal.component';
 import { OverdueSamplesComponent } from './overdue-samples.component';
@@ -26,6 +27,7 @@ export class LabReceiptComponent implements OnInit, OnDestroy {
   }
 
   private readonly samplesService = inject(SamplesService);
+  private readonly route = inject(ActivatedRoute, { optional: true });
 
   @ViewChild('barcodeInput') barcodeInputRef!: ElementRef<HTMLInputElement>;
 
@@ -48,7 +50,10 @@ export class LabReceiptComponent implements OnInit, OnDestroy {
   readonly isRejectModalVisible = signal<boolean>(false);
 
   ngOnInit(): void {
-    // Focus will be managed after view init
+    const rawTab = this.route?.snapshot.queryParamMap.get('tab');
+    if (rawTab === 'list' || rawTab === 'scan' || rawTab === 'overdue') {
+      this.setTab(rawTab);
+    }
   }
 
   setTab(tab: 'list' | 'scan' | 'overdue'): void {
