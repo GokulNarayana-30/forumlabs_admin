@@ -80,6 +80,49 @@ describe('BookingListComponent', () => {
     expect(el.textContent).toContain('560038');
   });
 
+  it('shows payment in plain words and the phlebotomist and lab together under Assigned', async () => {
+    mockBookingsService.getOrders.mockResolvedValue([
+      {
+        ...mockOrders[0],
+        status: 'phlebotomist_assigned',
+        payment_status: 'due_at_collection',
+        assigned_phlebotomist: { id: 'ph-1', name: 'Ravi bhaskar' },
+        assigned_lab: {
+          id: 'lab-1',
+          code: 'forum_labs',
+          name: 'Forum Labs',
+          kind: 'own',
+          active: true,
+        },
+      },
+    ]);
+    component.loadOrders();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const headers = Array.from(el.querySelectorAll('thead th')).map((th) => th.textContent?.trim());
+    // 9 columns: the fixed widths in the stylesheet are set for exactly 9 (a 10th squeezed Actions).
+    expect(headers).toEqual([
+      'Booking Ref',
+      'Patient(s)',
+      'Tests',
+      'Slot Time',
+      'Area / Pincode',
+      'Amount / Payment',
+      'Status',
+      'Assigned',
+      'Actions',
+    ]);
+    expect(el.querySelector('[data-testid="booking-payment-status"]')?.textContent?.trim()).toBe(
+      'Pay at collection',
+    );
+    expect(el.textContent).not.toContain('due_at_collection');
+    expect(el.textContent).toContain('Ravi bhaskar');
+    expect(el.querySelector('[data-testid="booking-assigned-lab"]')?.textContent).toContain(
+      'Forum Labs',
+    );
+  });
+
   it('navigates dates with next and previous day buttons', async () => {
     const initialDate = component.selectedDate();
     await component.nextDay();

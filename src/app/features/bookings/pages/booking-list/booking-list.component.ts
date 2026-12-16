@@ -13,6 +13,7 @@ import {
   eventRefusalText,
   isRecorded,
   orderStatusLabel,
+  paymentStatusLabel,
 } from '../../services/bookings.service';
 import { formatPaise } from '../../../../shared/utils/money';
 import { StaffStateService } from '../../../../core/state/staff-state.service';
@@ -291,6 +292,8 @@ export class BookingListComponent implements OnInit {
     this.successMessage.set('A new booking was added to this visit.');
     await this.loadOrders();
   }
+
+  readonly paymentLabel = paymentStatusLabel;
 
   canAssignLab(order: StaffOrderListItemDto): boolean {
     if (!this.staffState.hasRole('booking_dispatch')) return false;

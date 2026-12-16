@@ -14,6 +14,8 @@ import {
   BookingsService,
   StaffOrderView,
   cancelReasonLabel,
+  codeLabel,
+  orderEventLabel,
 } from '../../services/bookings.service';
 import { errorText } from '../../../../core/api/error-text';
 import { StaffStateService } from '../../../../core/state/staff-state.service';
@@ -40,6 +42,8 @@ export class BookingDetailDrawerComponent implements OnInit, OnChanges {
   readonly errorMessage = signal<string>('');
   readonly assignLabModalVisible = signal<boolean>(false);
   readonly cancelReasonText = cancelReasonLabel;
+  readonly eventLabel = orderEventLabel;
+  readonly codeText = codeLabel;
 
   orderCancelReason(ord: StaffOrderView): string | null {
     if (ord.cancel_reason_code) return ord.cancel_reason_code;

@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { errorText } from '../../../core/api/error-text';
+import { formatRoleLabel } from '../../../core/auth/role-labels';
 import type { StaffMember } from '../../members/members.service';
 import { LabsService } from '../services/labs.service';
 
@@ -99,7 +100,7 @@ import { LabsService } from '../services/labs.service';
                             <span
                               class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] bg-primary-50 text-primary-700 border border-primary-200"
                             >
-                              {{ r }}
+                              {{ roleLabel(r) }}
                             </span>
                           }
                         } @else {
@@ -464,6 +465,10 @@ export class MyLabStaffComponent implements OnInit, OnDestroy {
     this.generation++;
     this.formPassword.set('');
     this.resetPassword.set('');
+  }
+
+  roleLabel(role: string): string {
+    return formatRoleLabel(role);
   }
 
   isProtected(member: StaffMember): boolean {

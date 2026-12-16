@@ -143,7 +143,7 @@ describe('BookingDetailDrawerComponent', () => {
 
     // Header & status
     expect(el.textContent).toContain('BK-1001');
-    expect(el.textContent).toContain('assigned');
+    expect(el.textContent).toContain('Assigned');
 
     // Slot & complete address (B-10)
     // The slot window in IST (07:00Z-08:00Z), never the raw slot_key; no hard-coded city (WR-22).
@@ -166,9 +166,13 @@ describe('BookingDetailDrawerComponent', () => {
     expect(el.textContent).toContain('Thyroid Profile');
 
     // Two-event chronological timeline
-    expect(el.textContent).toContain('order_confirmed');
+    // Timeline and header use plain words, never the raw codes.
+    expect(el.textContent).toContain('Order confirmed');
+    expect(el.textContent).toContain('Assigned');
+    expect(el.textContent).not.toContain('order_confirmed');
+    expect(el.textContent).not.toContain('phlebotomist_assigned');
     expect(el.textContent).toContain('system');
-    expect(el.textContent).toContain('phlebotomist_assigned');
+    expect(el.textContent).toContain('Assigned');
     expect(el.textContent).toContain('usr-dispatch-1');
   });
 

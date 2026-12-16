@@ -21,7 +21,7 @@
                   getStatusClass(order()!.status)
                 "
               >
-                {{ order()!.status }}
+                {{ eventLabel(order()!.status) }}
               </span>
             }
           </div>
@@ -210,13 +210,14 @@
                   ></div>
                   <div>
                     <span class="text-xs font-bold text-surface-900 block">
-                      {{ evt.kind }}
+                      {{ eventLabel(evt.kind) }}
                     </span>
                     <div class="text-xs text-surface-500 flex flex-wrap items-center gap-2 mt-0.5">
                       <span>{{ evt.occurred_at | date: 'dd MMM, hh:mm a' : '+0530' }}</span>
                       &bull;
                       <span
-                        >Actor: <strong class="text-surface-700">{{ evt.actor_type }}</strong> ({{
+                        >Actor:
+                        <strong class="text-surface-700">{{ codeText(evt.actor_type) }}</strong> ({{
                           evt.actor_id || 'system'
                         }})</span
                       >
@@ -225,7 +226,7 @@
                       <div
                         class="mt-1 text-xs text-amber-700 bg-amber-50 px-2 py-0.5 rounded inline-block"
                       >
-                        Reason: {{ evt.reason_code }}
+                        Reason: {{ cancelReasonText(evt.reason_code) }}
                       </div>
                     }
                   </div>

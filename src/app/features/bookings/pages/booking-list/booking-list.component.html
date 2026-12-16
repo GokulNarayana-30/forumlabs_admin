@@ -180,8 +180,7 @@
             <th scope="col" class="px-5 py-3.5">Area / Pincode</th>
             <th scope="col" class="px-5 py-3.5">Amount / Payment</th>
             <th scope="col" class="px-5 py-3.5">Status</th>
-            <th scope="col" class="px-5 py-3.5">Assigned Phlebo</th>
-            <th scope="col" class="px-5 py-3.5">Assigned Lab</th>
+            <th scope="col" class="px-5 py-3.5">Assigned</th>
             <th scope="col" class="px-5 py-3.5 text-right">Actions</th>
           </tr>
         </thead>
@@ -219,8 +218,8 @@
                 <span class="block font-semibold text-surface-900">
                   ₹{{ formatAmount(order.total_paise || 0) }}
                 </span>
-                <span class="block text-xs text-surface-500 capitalize">
-                  {{ order.payment_status }}
+                <span class="block text-xs text-surface-500" data-testid="booking-payment-status">
+                  {{ paymentLabel(order.payment_status) }}
                 </span>
               </td>
               <td role="cell">
@@ -243,14 +242,14 @@
                 }
               </td>
               <td class="text-surface-600" role="cell">
-                <span class="booking-cell-label" aria-hidden="true">Assigned phlebotomist</span>
-                {{ order.assigned_phlebotomist?.name || 'Unassigned' }}
-              </td>
-              <td class="text-surface-700" role="cell">
-                <span class="booking-cell-label" aria-hidden="true">Assigned lab</span>
+                <span class="booking-cell-label" aria-hidden="true">Assigned</span>
+                <span class="block" title="Phlebotomist">{{
+                  order.assigned_phlebotomist?.name || 'No phlebotomist'
+                }}</span>
                 <span
                   data-testid="booking-assigned-lab"
-                  class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border"
+                  title="Lab"
+                  class="mt-1.5 inline-flex max-w-full items-center px-2 py-0.5 rounded-lg text-xs font-medium border"
                   [class]="
                     order.assigned_lab?.active === false
                       ? 'bg-red-50 text-red-700 border-red-200'

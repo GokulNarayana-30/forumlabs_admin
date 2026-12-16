@@ -67,7 +67,37 @@ export const ORDER_STATUS_LABELS = {
 export type OrderStatus = keyof typeof ORDER_STATUS_LABELS;
 
 export function orderStatusLabel(status: string): string {
-  return (ORDER_STATUS_LABELS as Record<string, string>)[status] ?? status;
+  return (ORDER_STATUS_LABELS as Record<string, string>)[status] ?? codeLabel(status);
+}
+
+/** Turns a code word such as "sample_received" into "Sample received" for display. */
+export function codeLabel(code: string | null | undefined): string {
+  const words = (code ?? '').trim().replace(/[_-]+/g, ' ');
+  return words ? words.charAt(0).toUpperCase() + words.slice(1).toLowerCase() : '';
+}
+
+/** Plain words for an order's payment state. */
+export function paymentStatusLabel(status: string | null | undefined): string {
+  switch (status) {
+    case 'paid':
+      return 'Paid';
+    case 'due_at_collection':
+      return 'Pay at collection';
+    case 'payment_pending':
+    case 'pending':
+      return 'Online payment pending';
+    case 'refunded':
+      return 'Refunded';
+    case 'partially_refunded':
+      return 'Partly refunded';
+    default:
+      return codeLabel(status);
+  }
+}
+
+/** Timeline event names: order states use the status words, anything else is spelled out. */
+export function orderEventLabel(kind: string): string {
+  return (ORDER_STATUS_LABELS as Record<string, string>)[kind] ?? codeLabel(kind);
 }
 
 export interface StaffOrderPatientDto {

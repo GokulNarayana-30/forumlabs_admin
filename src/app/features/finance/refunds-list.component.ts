@@ -8,6 +8,7 @@ import {
   RefundRecovery,
   isUncertainError,
 } from './refunds.service';
+import { paymentStatusLabel } from '../bookings/services/bookings.service';
 import { paiseToRupees } from './cash-close.service';
 import { RecordRefundModalComponent } from './record-refund-modal.component';
 import { errorText } from '../../core/api/error-text';
@@ -20,6 +21,7 @@ import { StaffStateService } from '../../core/state/staff-state.service';
   templateUrl: './refunds-list.component.html',
 })
 export class RefundsListComponent implements OnInit {
+  readonly paymentText = paymentStatusLabel;
   private readonly refundsService = inject(RefundsService);
   private readonly staff = inject(StaffStateService);
   readonly isFinance = computed(() => this.staff.roles().includes('finance'));

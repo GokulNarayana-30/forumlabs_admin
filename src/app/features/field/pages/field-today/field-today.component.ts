@@ -7,6 +7,7 @@ import {
   FieldVisitAddress,
   FieldVisitTest,
 } from '../../services/field.service';
+import { orderStatusLabel } from '../../../bookings/services/bookings.service';
 import { CollectPaymentModalComponent } from '../../components/collect-payment-modal/collect-payment-modal.component';
 import { NotCollectedModalComponent } from '../../components/not-collected-modal/not-collected-modal.component';
 import { AddPersonModalComponent } from '../../add-person-modal.component';
@@ -35,6 +36,7 @@ const DEFAULT_ETA = 15;
   templateUrl: './field-today.component.html',
 })
 export class FieldTodayComponent implements OnInit {
+  readonly statusText = orderStatusLabel;
   private readonly fieldService = inject(FieldService);
 
   /** IST today, fixed when the screen opens. */
