@@ -5,6 +5,7 @@ import { RouterModule } from '@angular/router';
 import { errorText } from '../../../core/api/error-text';
 import type { LabKind } from '../../../core/state/staff-state.service';
 import { LabsService, type CreateLabBody, type LabRecord } from '../services/labs.service';
+import { parseLabLocation } from './lab-detail.component';
 
 @Component({
   selector: 'app-labs-list',
@@ -312,6 +313,44 @@ import { LabsService, type CreateLabBody, type LabRecord } from '../services/lab
 
               <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
+                  <label for="labPincode" class="block font-medium text-surface-700">Pincode</label>
+                  <input
+                    id="labPincode"
+                    data-testid="create-lab-pincode"
+                    type="text"
+                    inputmode="numeric"
+                    maxlength="6"
+                    placeholder="500064"
+                    [ngModel]="formPincode()"
+                    (ngModelChange)="formPincode.set($event)"
+                    [disabled]="submitting()"
+                    class="mt-1 block w-full rounded-lg border border-surface-300 bg-surface-0 p-2 text-surface-900 focus:border-primary-500 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label for="labLocation" class="block font-medium text-surface-700"
+                    >Map location (latitude, longitude)</label
+                  >
+                  <input
+                    id="labLocation"
+                    data-testid="create-lab-location"
+                    type="text"
+                    maxlength="60"
+                    placeholder="17.4483, 78.3915"
+                    [ngModel]="formLocation()"
+                    (ngModelChange)="formLocation.set($event)"
+                    [disabled]="submitting()"
+                    class="mt-1 block w-full rounded-lg border border-surface-300 bg-surface-0 p-2 text-surface-900 focus:border-primary-500 focus:outline-none"
+                  />
+                </div>
+              </div>
+              <p class="-mt-2 text-xs text-surface-500">
+                Optional. In Google Maps, right-click the lab and click the numbers to copy them.
+                Used for the nearest-lab suggestion and the phlebotomist app's Navigate button.
+              </p>
+
+              <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
                   <label for="labContactPhone" class="block font-medium text-surface-700"
                     >Contact Phone</label
                   >
@@ -450,6 +489,8 @@ export class LabsListComponent implements OnInit, OnDestroy {
   readonly formCode = signal('');
   readonly formCity = signal('');
   readonly formAddress = signal('');
+  readonly formPincode = signal('');
+  readonly formLocation = signal('');
   readonly formContactName = signal('');
   readonly formContactPhone = signal('');
   readonly formContactEmail = signal('');
@@ -497,6 +538,8 @@ export class LabsListComponent implements OnInit, OnDestroy {
     this.formCode.set('');
     this.formCity.set('');
     this.formAddress.set('');
+    this.formPincode.set('');
+    this.formLocation.set('');
     this.formContactName.set('');
     this.formContactPhone.set('');
     this.formContactEmail.set('');
@@ -523,6 +566,16 @@ export class LabsListComponent implements OnInit, OnDestroy {
       this.modalError.set('Name, code, and city are required.');
       return;
     }
+    const pincode = this.formPincode().trim();
+    if (pincode !== '' && !/^[1-9][0-9]{5}$/.test(pincode)) {
+      this.modalError.set('Pincode must be 6 digits and cannot start with 0.');
+      return;
+    }
+    const location = parseLabLocation(this.formLocation());
+    if (location === 'invalid') {
+      this.modalError.set('Map location must look like "17.4483, 78.3915" (latitude, longitude).');
+      return;
+    }
 
     const body: CreateLabBody = {
       code,
@@ -532,6 +585,8 @@ export class LabsListComponent implements OnInit, OnDestroy {
       ...(this.formContactName().trim() ? { contact_name: this.formContactName().trim() } : {}),
       ...(this.formContactPhone().trim() ? { contact_phone: this.formContactPhone().trim() } : {}),
       ...(this.formContactEmail().trim() ? { contact_email: this.formContactEmail().trim() } : {}),
+      ...(pincode ? { pincode } : {}),
+      ...(location ? { location } : {}),
     };
 
     if (this.includeInitialAdmin()) {

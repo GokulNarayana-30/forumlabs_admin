@@ -48,6 +48,8 @@ export interface CreateLabBody {
   contact_name?: string | null;
   contact_phone?: string | null;
   contact_email?: string | null;
+  pincode?: string | null;
+  location?: { latitude: number; longitude: number } | null;
   initial_admin?: {
     email: string;
     initial_password: string;
