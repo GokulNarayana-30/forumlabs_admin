@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
-import { LabDetailComponent, parseLabLocation } from './lab-detail.component';
+import { LabDetailComponent } from './lab-detail.component';
+import { labMapLink, mapPointFromLinkField } from '../services/lab-map-link';
 import { LabsService, type LabRecord } from '../services/labs.service';
 import { MembersService } from '../../members/members.service';
 
@@ -13,6 +14,7 @@ describe('LabDetailComponent', () => {
     deactivateLab: ReturnType<typeof vi.fn>;
     reactivateLab: ReturnType<typeof vi.fn>;
     previewReportHeader: ReturnType<typeof vi.fn>;
+    resolveMapLink: ReturnType<typeof vi.fn>;
   };
   let mockMembersService: {
     listMembers: ReturnType<typeof vi.fn>;
@@ -48,6 +50,7 @@ describe('LabDetailComponent', () => {
       })),
       deactivateLab: vi.fn(),
       reactivateLab: vi.fn(),
+      resolveMapLink: vi.fn(),
       previewReportHeader: vi.fn().mockResolvedValue({
         blob: new Blob(['%PDF-1.4\n%%EOF\n'], { type: 'application/pdf' }),
         minScalePct: 68,
@@ -137,16 +140,17 @@ describe('LabDetailComponent', () => {
     );
   });
 
-  it('parses a pasted map location and refuses bad text', () => {
-    expect(parseLabLocation('')).toBeNull();
-    expect(parseLabLocation(' 17.4483, 78.3915 ')).toEqual({
+  it('turns the link field into a map point, reusing the saved pin when unchanged', async () => {
+    const resolve = vi.fn().mockResolvedValue({ latitude: 17.4483, longitude: 78.3915 });
+    const saved = { latitude: 12.9, longitude: 77.5 };
+    expect(await mapPointFromLinkField('  ', saved, resolve)).toBeNull();
+    expect(await mapPointFromLinkField(labMapLink(saved), saved, resolve)).toEqual(saved);
+    expect(resolve).not.toHaveBeenCalled();
+    expect(await mapPointFromLinkField(' https://maps.app.goo.gl/AbC ', saved, resolve)).toEqual({
       latitude: 17.4483,
       longitude: 78.3915,
     });
-    expect(parseLabLocation('17.4483 78.3915')).toEqual({ latitude: 17.4483, longitude: 78.3915 });
-    expect(parseLabLocation('17.4483')).toBe('invalid');
-    expect(parseLabLocation('95, 78')).toBe('invalid');
-    expect(parseLabLocation('abc, 78')).toBe('invalid');
+    expect(resolve).toHaveBeenCalledWith('https://maps.app.goo.gl/AbC');
   });
 
   it('saves the lab pincode and map location with the profile, and checks them first', async () => {
@@ -156,13 +160,18 @@ describe('LabDetailComponent', () => {
     expect(component.errorMessage()).toContain('Pincode must be 6 digits');
 
     component.editPincode.set('500064');
-    component.editLocation.set('17.4483');
+    mockLabsService.resolveMapLink.mockRejectedValueOnce(new Error('no pin'));
+    component.editLocation.set('https://www.google.com/maps/place/Somewhere');
     await component.saveProfile();
     expect(mockLabsService.updateLab).not.toHaveBeenCalled();
-    expect(component.errorMessage()).toContain('Map location must look like');
+    expect(component.errorMessage()).toBe('Could not update lab');
 
-    component.editLocation.set('17.4483, 78.3915');
+    mockLabsService.resolveMapLink.mockResolvedValueOnce({ latitude: 17.4483, longitude: 78.3915 });
+    component.editLocation.set('https://maps.app.goo.gl/AbCdEf');
     await component.saveProfile();
+    expect(mockLabsService.resolveMapLink).toHaveBeenLastCalledWith(
+      'https://maps.app.goo.gl/AbCdEf',
+    );
     expect(mockLabsService.updateLab).toHaveBeenCalledWith(
       partnerLab.id,
       expect.objectContaining({

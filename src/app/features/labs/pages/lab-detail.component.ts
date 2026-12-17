@@ -8,24 +8,7 @@ import type { StaffRole } from '../../../core/state/staff-state.service';
 import { ALL_STAFF_ROLES, type RoleOption } from '../../members/members-list.component';
 import { MembersService, type StaffMember } from '../../members/members.service';
 import { LabsService, type LabRecord } from '../services/labs.service';
-
-/**
- * Parses a pasted map location such as "17.4483, 78.3915" (as Google Maps copies it).
- * Empty text clears the location (null); anything else that is not two valid numbers is 'invalid'.
- */
-export function parseLabLocation(
-  raw: string,
-): { latitude: number; longitude: number } | null | 'invalid' {
-  const text = raw.trim();
-  if (text === '') return null;
-  const parts = text.split(/[,\s]+/).filter((p) => p !== '');
-  if (parts.length !== 2) return 'invalid';
-  const latitude = Number(parts[0]);
-  const longitude = Number(parts[1]);
-  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return 'invalid';
-  if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) return 'invalid';
-  return { latitude, longitude };
-}
+import { labMapLink, mapPointFromLinkField } from '../services/lab-map-link';
 
 const PARTNER_ROLE_OPTIONS: RoleOption[] = [
   { label: 'Lab Admin', value: 'lab_admin' },
@@ -199,21 +182,33 @@ const PARTNER_ROLE_OPTIONS: RoleOption[] = [
             </div>
             <div>
               <label for="editLocation" class="block font-medium text-surface-700"
-                >Map location (latitude, longitude)</label
+                >Google Maps link</label
               >
               <input
                 id="editLocation"
                 data-testid="lab-location-input"
                 type="text"
-                maxlength="60"
-                placeholder="17.4483, 78.3915"
+                inputmode="url"
+                maxlength="2000"
+                placeholder="https://maps.app.goo.gl/..."
                 [ngModel]="editLocation()"
                 (ngModelChange)="editLocation.set($event)"
                 class="mt-1 block w-full rounded-lg border border-surface-300 bg-surface-0 p-2 text-surface-900"
               />
               <p class="mt-1 text-xs text-surface-500">
-                Optional. In Google Maps, right-click the lab and click the numbers to copy them.
-                Used to suggest the nearest lab for an order.
+                Optional. In Google Maps, press and hold on the lab's building to drop a pin, tap
+                Share, and paste the link here. Used for the nearest-lab suggestion and the
+                phlebotomist app's Navigate button.
+                @if (savedMapLink(); as link) {
+                  <a
+                    [href]="link"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-testid="lab-location-open"
+                    class="font-medium text-primary-700 underline"
+                    >Check the saved pin</a
+                  >
+                }
               </p>
             </div>
             <div>
@@ -758,6 +753,12 @@ export class LabDetailComponent implements OnInit, OnDestroy {
   readonly editCity = signal('');
   readonly editPincode = signal('');
   readonly editLocation = signal('');
+  readonly savedMapLink = computed(() => {
+    const lab = this.lab();
+    return lab?.latitude != null && lab?.longitude != null
+      ? labMapLink({ latitude: lab.latitude, longitude: lab.longitude })
+      : null;
+  });
   readonly editAddress = signal('');
   readonly editContactName = signal('');
   readonly editContactPhone = signal('');
@@ -853,7 +854,9 @@ export class LabDetailComponent implements OnInit, OnDestroy {
     this.editCity.set(lab.city ?? '');
     this.editPincode.set(lab.pincode ?? '');
     this.editLocation.set(
-      lab.latitude != null && lab.longitude != null ? `${lab.latitude}, ${lab.longitude}` : '',
+      lab.latitude != null && lab.longitude != null
+        ? labMapLink({ latitude: lab.latitude, longitude: lab.longitude })
+        : '',
     );
     this.editAddress.set(lab.address);
     this.editContactName.set(lab.contact_name ?? '');
@@ -872,16 +875,16 @@ export class LabDetailComponent implements OnInit, OnDestroy {
       this.errorMessage.set('Pincode must be 6 digits and cannot start with 0.');
       return;
     }
-    const location = parseLabLocation(this.editLocation());
-    if (location === 'invalid') {
-      this.errorMessage.set(
-        'Map location must look like "17.4483, 78.3915" (latitude, longitude).',
-      );
-      return;
-    }
     this.savingProfile.set(true);
     this.errorMessage.set('');
     try {
+      const saved =
+        current.latitude != null && current.longitude != null
+          ? { latitude: current.latitude, longitude: current.longitude }
+          : null;
+      const location = await mapPointFromLinkField(this.editLocation(), saved, (link) =>
+        this.labsService.resolveMapLink(link),
+      );
       const res = await this.labsService.updateLab(current.id, {
         pincode: pincode || null,
         location,

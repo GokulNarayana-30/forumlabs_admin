@@ -5,7 +5,7 @@ import { RouterModule } from '@angular/router';
 import { errorText } from '../../../core/api/error-text';
 import type { LabKind } from '../../../core/state/staff-state.service';
 import { LabsService, type CreateLabBody, type LabRecord } from '../services/labs.service';
-import { parseLabLocation } from './lab-detail.component';
+import { mapPointFromLinkField } from '../services/lab-map-link';
 
 @Component({
   selector: 'app-labs-list',
@@ -329,14 +329,15 @@ import { parseLabLocation } from './lab-detail.component';
                 </div>
                 <div>
                   <label for="labLocation" class="block font-medium text-surface-700"
-                    >Map location (latitude, longitude)</label
+                    >Google Maps link</label
                   >
                   <input
                     id="labLocation"
                     data-testid="create-lab-location"
                     type="text"
-                    maxlength="60"
-                    placeholder="17.4483, 78.3915"
+                    inputmode="url"
+                    maxlength="2000"
+                    placeholder="https://maps.app.goo.gl/..."
                     [ngModel]="formLocation()"
                     (ngModelChange)="formLocation.set($event)"
                     [disabled]="submitting()"
@@ -345,8 +346,9 @@ import { parseLabLocation } from './lab-detail.component';
                 </div>
               </div>
               <p class="-mt-2 text-xs text-surface-500">
-                Optional. In Google Maps, right-click the lab and click the numbers to copy them.
-                Used for the nearest-lab suggestion and the phlebotomist app's Navigate button.
+                Optional. In Google Maps, press and hold on the lab's building to drop a pin, tap
+                Share, and paste the link here. Used for the nearest-lab suggestion and the
+                phlebotomist app's Navigate button.
               </p>
 
               <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -571,11 +573,6 @@ export class LabsListComponent implements OnInit, OnDestroy {
       this.modalError.set('Pincode must be 6 digits and cannot start with 0.');
       return;
     }
-    const location = parseLabLocation(this.formLocation());
-    if (location === 'invalid') {
-      this.modalError.set('Map location must look like "17.4483, 78.3915" (latitude, longitude).');
-      return;
-    }
 
     const body: CreateLabBody = {
       code,
@@ -586,7 +583,6 @@ export class LabsListComponent implements OnInit, OnDestroy {
       ...(this.formContactPhone().trim() ? { contact_phone: this.formContactPhone().trim() } : {}),
       ...(this.formContactEmail().trim() ? { contact_email: this.formContactEmail().trim() } : {}),
       ...(pincode ? { pincode } : {}),
-      ...(location ? { location } : {}),
     };
 
     if (this.includeInitialAdmin()) {
@@ -609,6 +605,10 @@ export class LabsListComponent implements OnInit, OnDestroy {
     this.submitting.set(true);
     this.modalError.set('');
     try {
+      const location = await mapPointFromLinkField(this.formLocation(), null, (link) =>
+        this.labsService.resolveMapLink(link),
+      );
+      if (location) body.location = location;
       const res = await this.labsService.createLab(body, key);
       this.successMessage.set(`Lab "${res.lab.name}" created.`);
       this.closeCreateModal();

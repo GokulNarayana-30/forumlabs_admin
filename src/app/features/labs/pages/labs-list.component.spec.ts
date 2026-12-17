@@ -9,12 +9,14 @@ describe('LabsListComponent Add lab form', () => {
   let mockLabsService: {
     listLabs: ReturnType<typeof vi.fn>;
     createLab: ReturnType<typeof vi.fn>;
+    resolveMapLink: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(async () => {
     mockLabsService = {
       listLabs: vi.fn().mockResolvedValue({ labs: [] }),
       createLab: vi.fn().mockResolvedValue({ kind: 'lab', lab: { name: 'Metro Diagnostics' } }),
+      resolveMapLink: vi.fn().mockResolvedValue({ latitude: 17.4483, longitude: 78.3915 }),
     };
     await TestBed.configureTestingModule({
       imports: [LabsListComponent],
@@ -42,11 +44,12 @@ describe('LabsListComponent Add lab form', () => {
     expect(el.querySelector('[data-testid="create-lab-location"]')).not.toBeNull();
   });
 
-  it('sends the pincode and map location with the new lab', async () => {
+  it('reads the Google Maps link and sends its pin with the new lab', async () => {
     fillRequired();
     component.formPincode.set(' 500064 ');
-    component.formLocation.set('17.4483, 78.3915');
+    component.formLocation.set('https://maps.app.goo.gl/AbCdEf');
     await component.submitCreate();
+    expect(mockLabsService.resolveMapLink).toHaveBeenCalledWith('https://maps.app.goo.gl/AbCdEf');
     expect(mockLabsService.createLab).toHaveBeenCalledTimes(1);
     const body = mockLabsService.createLab.mock.calls[0][0];
     expect(body.pincode).toBe('500064');
@@ -56,6 +59,7 @@ describe('LabsListComponent Add lab form', () => {
   it('leaves pincode and location out when they are empty', async () => {
     fillRequired();
     await component.submitCreate();
+    expect(mockLabsService.resolveMapLink).not.toHaveBeenCalled();
     const body = mockLabsService.createLab.mock.calls[0][0];
     expect('pincode' in body).toBe(false);
     expect('location' in body).toBe(false);
@@ -69,12 +73,13 @@ describe('LabsListComponent Add lab form', () => {
     expect(component.modalError()).toBe('Pincode must be 6 digits and cannot start with 0.');
   });
 
-  it('refuses a map location that is not two numbers', async () => {
+  it('does not create the lab when the link cannot be read', async () => {
     fillRequired();
-    component.formLocation.set('Banjara Hills');
+    mockLabsService.resolveMapLink.mockRejectedValueOnce(new Error('no pin'));
+    component.formLocation.set('https://www.google.com/maps/place/Somewhere');
     await component.submitCreate();
     expect(mockLabsService.createLab).not.toHaveBeenCalled();
-    expect(component.modalError()).toContain('Map location must look like');
+    expect(component.modalError()).toBe('Could not create partner lab');
   });
 
   it('clears the pincode and location when the form is opened again', () => {

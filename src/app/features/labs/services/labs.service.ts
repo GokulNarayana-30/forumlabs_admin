@@ -372,6 +372,16 @@ export class LabsService {
     );
   }
 
+  /** Reads a lab's map point from a pasted Google Maps link (or "lat, lng"); saves nothing. */
+  async resolveMapLink(link: string): Promise<{ latitude: number; longitude: number }> {
+    return firstValueFrom(
+      this.api.post<{ kind: 'map_point'; latitude: number; longitude: number }>(
+        '/staff/labs/map-link',
+        { link },
+      ),
+    );
+  }
+
   async updateLab(labId: string, body: UpdateLabBody): Promise<LabResult> {
     const sig = `PATCH:/staff/labs/${labId}:${JSON.stringify(body)}`;
     return this.postIdempotent(sig, (key) =>
