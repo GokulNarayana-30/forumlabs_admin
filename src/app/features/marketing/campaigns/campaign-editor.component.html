@@ -420,7 +420,8 @@
               policy()?.approval_threshold | number
             }}</span>
             recipients require Super Admin approval prior to dispatch. Marketing pushes are only
-            sent between 10:00 and 20:00 IST (a super admin may narrow that window).
+            sent between {{ sendWindow().start }} and {{ sendWindow().end }} IST (a super admin may
+            narrow that window).
           </div>
         } @else if (policyError()) {
           <div
@@ -634,6 +635,22 @@
           }
         </div>
 
+        @if (outsideHours(); as outside) {
+          <div
+            data-testid="outside-hours"
+            role="status"
+            class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800"
+          >
+            @if (outside.sends) {
+              {{ outside.rule }}. This one will be sent <strong>{{ outside.sends }}</strong
+              >. To see it on your own phone now, use Send Test Notification above.
+            } @else {
+              {{ outside.rule }}, and this campaign is set to skip other times, so it would not
+              reach anyone. Choose a time inside those hours.
+            }
+          </div>
+        }
+
         @if (errorMessage()) {
           <div
             data-testid="schedule-error"
@@ -657,7 +674,7 @@
           </div>
           <div data-testid="schedule-button">
             <ui-button
-              [label]="form.sendOption === 'now' ? 'Send Now' : 'Schedule Campaign'"
+              [label]="sendButtonLabel()"
               icon="pi pi-check"
               severity="primary"
               [disabled]="

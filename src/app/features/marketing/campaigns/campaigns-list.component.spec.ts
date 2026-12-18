@@ -124,6 +124,10 @@ describe('CampaignsListComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('SENT');
   });
 
+  it('shows the send time in IST, whatever timezone the browser is in', () => {
+    expect(fixture.nativeElement.textContent).toContain('01 May 2026, 03:30 PM IST');
+  });
+
   it('shows approve button ONLY when staff has super_admin role and campaign is pending_approval', () => {
     // Current role is marketing: Approve button should NOT be visible or enabled
     let approveBtn = fixture.nativeElement.querySelector('[data-testid="approve-btn"]');

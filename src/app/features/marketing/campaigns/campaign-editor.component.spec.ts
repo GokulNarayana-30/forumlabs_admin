@@ -63,6 +63,14 @@ describe('CampaignEditorComponent', () => {
     ...extra,
   });
 
+  /** What the screen says depends on the time of day, so every test starts at noon IST. */
+  const setIst = (wall: string) => vi.setSystemTime(new Date(`${wall}:00+05:30`));
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    setIst('2026-12-18T12:00');
+  });
+  afterEach(() => vi.useRealTimers());
+
   const el = () => fixture.nativeElement as HTMLElement;
   const q = (id: string) => el().querySelector(`[data-testid="${id}"]`);
   /** The tests set plain form fields directly (the app does it through events, which mark the view). */
@@ -655,6 +663,100 @@ describe('CampaignEditorComponent', () => {
       fixture.detectChanges();
       expect(scheduleBtn()?.disabled).toBe(false);
       expect(el().textContent).not.toContain('Complete test send above to unlock scheduling.');
+    });
+  });
+
+  describe('outside the hours offers may go out (10:00 to 20:00 IST)', () => {
+    const button = () => q('schedule-button')?.querySelector('button')?.textContent?.trim();
+    const warning = () => q('outside-hours')?.textContent?.replace(/\s+/g, ' ').trim();
+    const notice = () =>
+      vi.mocked(router.navigate).mock.lastCall?.[1]?.state?.['notice'] as string | undefined;
+
+    async function ready(wall: string, withPolicy: CampaignPolicyDto = policy): Promise<void> {
+      setIst(wall);
+      await create({ policy: withPolicy });
+      fill();
+      testSendNow();
+      refresh();
+    }
+
+    it('at 20:12 it warns before the press, names the real time on the button and in the notice', async () => {
+      await ready('2026-12-18T20:12');
+      expect(warning()).toContain('Offers go out only between 10:00 AM and 8:00 PM IST');
+      expect(warning()).toContain('will be sent tomorrow at 10:00 AM.');
+      expect(button()).toBe('Schedule for 10:00 AM');
+
+      component.scheduleOrSend();
+      expect(svc.scheduleCampaign).toHaveBeenCalledWith('cmp-1', {});
+      expect(notice()).toContain('this will be sent tomorrow at 10:00 AM');
+      expect(notice()).not.toContain('within about a minute');
+    });
+
+    it('early in the morning it says today, not tomorrow', async () => {
+      await ready('2026-12-18T07:30');
+      expect(warning()).toContain('will be sent today at 10:00 AM');
+    });
+
+    it('during the day there is no warning and Send Now sends now', async () => {
+      await ready('2026-12-18T12:00');
+      expect(q('outside-hours')).toBeNull();
+      expect(button()).toBe('Send Now');
+    });
+
+    it('a form left open past 20:00 starts warning by itself', async () => {
+      vi.useRealTimers();
+      vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+      await ready('2026-12-18T19:58');
+      expect(q('outside-hours')).toBeNull();
+      setIst('2026-12-18T20:01');
+      vi.advanceTimersByTime(15_000);
+      fixture.detectChanges();
+      expect(warning()).toContain('tomorrow at 10:00 AM');
+    });
+
+    it('a later time outside the hours is named too; one inside them is not', async () => {
+      await ready('2026-12-18T12:00');
+      component.form.sendOption = 'later';
+      component.form.sendAtDate = '2026-12-24';
+      component.form.sendAtTime = '21:30';
+      refresh();
+      expect(warning()).toContain('will be sent on 25 Dec 2026 at 10:00 AM');
+      component.scheduleOrSend();
+      expect(notice()).toContain('on 25 Dec 2026 at 10:00 AM');
+
+      component.form.sendAtTime = '19:00';
+      refresh();
+      expect(q('outside-hours')).toBeNull();
+      component.scheduleOrSend();
+      expect(notice()).toContain('at the chosen time');
+    });
+
+    it('follows hours a super admin has narrowed', async () => {
+      await ready('2026-12-18T18:30', {
+        ...policy,
+        quiet_hours_start: '11:00',
+        quiet_hours_end: '18:00',
+      });
+      expect(el().textContent).toContain('between 11:00 and 18:00 IST');
+      expect(warning()).toContain('between 11:00 AM and 6:00 PM IST');
+      expect(button()).toBe('Schedule for 11:00 AM');
+    });
+
+    it('a campaign set to skip other times says it would reach nobody, and promises no time', async () => {
+      await ready('2026-12-18T20:12');
+      component.form.onQuietHours = 'skip';
+      refresh();
+      expect(warning()).toContain('would not reach anyone');
+      expect(warning()).not.toContain('tomorrow');
+      component.scheduleOrSend();
+      expect(notice()).toContain('will not reach anyone');
+    });
+
+    it('an audience that needs approval keeps its own notice', async () => {
+      await ready('2026-12-18T20:12');
+      svc.scheduleCampaign.mockReturnValue(of({ status: 'pending_approval' }));
+      component.scheduleOrSend();
+      expect(notice()).toContain('Super Admin must approve');
     });
   });
 

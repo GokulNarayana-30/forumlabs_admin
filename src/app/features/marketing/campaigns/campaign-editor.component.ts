@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -8,6 +8,14 @@ import { imageUrlProblem } from '../image-url';
 import { istInputToInstant } from '../ist-datetime';
 import { marketingErrorMessage } from '../marketing-errors';
 import { parsePincodes } from '../pincodes';
+import {
+  DEFAULT_SEND_WINDOW,
+  SendWindow,
+  clockLabel,
+  heldUntil,
+  nextDispatch,
+  sendTimeLabel,
+} from './send-window';
 import {
   CampaignsService,
   CampaignItem,
@@ -51,6 +59,7 @@ export class CampaignEditorComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly staffState = inject(StaffStateService);
+  private readonly destroyRef = inject(DestroyRef);
 
   /** Super admins may send without a test send; the API enforces the same rule. */
   canSkipTest(): boolean {
@@ -70,6 +79,16 @@ export class CampaignEditorComponent implements OnInit {
   readonly policy = signal<CampaignPolicyDto | null>(null);
   readonly policyError = signal<string | null>(null);
   readonly testDevices = signal<TestDeviceItem[]>([]);
+  /** The clock the send-hours warning is read against; it ticks, so a form left open stays right. */
+  private readonly now = signal<number>(Date.now());
+  /** The IST hours offers may go out in. An API that does not report them uses the standard hours. */
+  readonly sendWindow = computed<SendWindow>(() => {
+    const policy = this.policy();
+    return {
+      start: policy?.quiet_hours_start ?? DEFAULT_SEND_WINDOW.start,
+      end: policy?.quiet_hours_end ?? DEFAULT_SEND_WINDOW.end,
+    };
+  });
   readonly selectedDeviceIds = signal<string[]>([]);
   readonly estimate = signal<AudienceEstimateDto | null>(null);
   /** The server's own preview of the SAVED revision: character counts and truncation warnings. */
@@ -167,6 +186,8 @@ export class CampaignEditorComponent implements OnInit {
   ngOnInit(): void {
     this.loadPolicy();
     this.loadTestDevices();
+    const clock = setInterval(() => this.now.set(Date.now()), 15_000);
+    this.destroyRef.onDestroy(() => clearInterval(clock));
 
     const id = this.route.snapshot.paramMap.get('id');
     if (id && id !== 'new') {
@@ -557,6 +578,32 @@ export class CampaignEditorComponent implements OnInit {
     return null;
   }
 
+  /**
+   * What happens to a send chosen for a time when offers may not go out, or null when it goes out as
+   * chosen. The server never sends outside the window: it holds the campaign until the next opening, or
+   * skips everyone when the campaign is set to skip.
+   */
+  outsideHours(now = this.now()): { sends: string | null; rule: string; opens: string } | null {
+    const window = this.sendWindow();
+    const later = this.form.sendOption === 'later';
+    if (later && this.scheduleProblem()) return null;
+    const chosen = istInputToInstant(`${this.form.sendAtDate}T${this.form.sendAtTime}`);
+    const due = later && chosen ? Date.parse(chosen) : nextDispatch(now);
+    const held = heldUntil(due, window);
+    if (held === null) return null;
+    return {
+      sends: this.form.onQuietHours === 'skip' ? null : sendTimeLabel(held, now),
+      rule: `Offers go out only between ${clockLabel(window.start)} and ${clockLabel(window.end)} IST`,
+      opens: clockLabel(window.start),
+    };
+  }
+
+  sendButtonLabel(): string {
+    if (this.form.sendOption === 'later') return 'Schedule Campaign';
+    const outside = this.outsideHours();
+    return outside?.sends ? `Schedule for ${outside.opens}` : 'Send Now';
+  }
+
   scheduleOrSend(): void {
     if (!(this.testSendSuccess() || this.canSkipTest()) || this.policy()?.push_connected === false)
       return;
@@ -590,12 +637,17 @@ export class CampaignEditorComponent implements OnInit {
         this.scheduling.set(false);
         // Send Now only queues the campaign; the server picks it up on its next minute tick. Say so on
         // the list instead of dropping the user there with no sign that anything happened.
+        const outside = this.outsideHours(Date.now());
         const notice =
           campaign.status === 'pending_approval'
             ? 'Saved. This audience is above the self-send limit, so a Super Admin must approve it before it is sent.'
-            : sendAt
-              ? 'Scheduled. It will be sent at the chosen time.'
-              : 'Queued. Sending starts within about a minute. This list refreshes by itself; the status changes to Sending, then Sent.';
+            : outside
+              ? outside.sends
+                ? `Scheduled. ${outside.rule}, so this will be sent ${outside.sends}. You can cancel it here until then.`
+                : `Queued, but it will not reach anyone. ${outside.rule}, and this campaign is set to skip other times.`
+              : sendAt
+                ? 'Scheduled. It will be sent at the chosen time.'
+                : 'Queued. Sending starts within about a minute. This list refreshes by itself; the status changes to Sending, then Sent.';
         this.router.navigate(['/marketing/campaigns'], { state: { notice } });
       },
       error: (err) => {

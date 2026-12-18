@@ -103,7 +103,7 @@
                 </td>
                 <td class="px-6 py-4 text-xs text-surface-600">
                   @if (campaign.sendAt) {
-                    <span>{{ campaign.sendAt | date: 'dd MMM yyyy, hh:mm a' }}</span>
+                    <span>{{ campaign.sendAt | date: 'dd MMM yyyy, hh:mm a' : '+0530' }} IST</span>
                   } @else {
                     <span class="text-surface-400">—</span>
                   }

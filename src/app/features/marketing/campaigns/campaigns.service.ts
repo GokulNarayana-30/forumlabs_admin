@@ -147,6 +147,9 @@ export interface CampaignPolicyDto {
   approval_threshold: number;
   allowed_image_hosts: string[];
   push_connected?: boolean;
+  /** The IST hours offers may go out in, as `HH:mm`. Absent from an older API. */
+  quiet_hours_start?: string;
+  quiet_hours_end?: string;
 }
 
 export interface TestDeviceItem {
