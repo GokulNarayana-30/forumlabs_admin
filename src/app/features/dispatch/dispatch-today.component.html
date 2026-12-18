@@ -4,7 +4,8 @@
     <div>
       <h1 class="text-2xl font-bold text-surface-900 tracking-tight">Today's Dispatch</h1>
       <p class="text-xs text-surface-500 mt-1">
-        Operational overview for {{ todayData()?.date || 'Today' }} (Asia/Kolkata)
+        Operational overview for {{ todayData()?.date || 'Today' }} (Asia/Kolkata), with anything
+        earlier days left open
       </p>
     </div>
     <div class="flex flex-wrap items-center gap-2">
@@ -31,6 +32,15 @@
     </div>
   }
 
+  @if (successMessage()) {
+    <div
+      class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-700"
+      role="status"
+    >
+      {{ successMessage() }}
+    </div>
+  }
+
   @if ((todayData()?.inactive_lab_orders?.length ?? 0) > 0) {
     <div
       data-testid="inactive-lab-dispatch-banner"
@@ -54,7 +64,7 @@
   }
 
   <!-- Operational Metrics Cards -->
-  <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+  <div class="grid grid-cols-2 md:grid-cols-5 gap-4">
     <div
       (click)="activeTab.set('unassigned')"
       class="cursor-pointer p-4 rounded-2xl bg-white border border-surface-200 shadow-xs hover:border-primary-400 transition-all"
@@ -93,6 +103,20 @@
       <div class="mt-2 flex items-baseline gap-2">
         <span class="text-3xl font-bold text-red-700" data-testid="unreceived-metric-count">
           {{ todayData()?.counts?.unreceived ?? 0 }}
+        </span>
+      </div>
+    </div>
+
+    <div
+      (click)="activeTab.set('needs_new_date')"
+      class="cursor-pointer p-4 rounded-2xl bg-white border border-surface-200 shadow-xs hover:border-primary-400 transition-all"
+      [class.ring-2]="activeTab() === 'needs_new_date'"
+      [class.ring-primary-500]="activeTab() === 'needs_new_date'"
+    >
+      <span class="text-xs font-medium text-surface-500">Needs New Date</span>
+      <div class="mt-2 flex items-baseline gap-2">
+        <span class="text-3xl font-bold text-surface-900" data-testid="needs-new-date-metric-count">
+          {{ todayData()?.counts?.needs_new_date ?? 0 }}
         </span>
       </div>
     </div>
@@ -143,6 +167,17 @@
         </button>
         <button
           type="button"
+          (click)="activeTab.set('needs_new_date')"
+          data-testid="tab-needs-new-date"
+          class="text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap"
+          [class.bg-primary-50]="activeTab() === 'needs_new_date'"
+          [class.text-primary-700]="activeTab() === 'needs_new_date'"
+          [class.text-surface-600]="activeTab() !== 'needs_new_date'"
+        >
+          Needs New Date ({{ todayData()?.needs_new_date?.length ?? 0 }})
+        </button>
+        <button
+          type="button"
           (click)="activeTab.set('inactive_lab')"
           data-testid="tab-inactive-lab"
           class="text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap"
@@ -164,14 +199,18 @@
             ? (todayData()?.late ?? [])
             : activeTab() === 'unreceived'
               ? (todayData()?.unreceived ?? [])
-              : (todayData()?.inactive_lab_orders ?? []);
+              : activeTab() === 'needs_new_date'
+                ? (todayData()?.needs_new_date ?? [])
+                : (todayData()?.inactive_lab_orders ?? []);
 
       @if (currentList.length === 0) {
         <div class="p-8 text-center text-sm text-surface-500">
           @if (activeTab() === 'inactive_lab') {
             No not-received orders assigned to an inactive lab.
+          } @else if (activeTab() === 'needs_new_date') {
+            No bookings are waiting for a new collection date.
           } @else {
-            No {{ activeTab() }} visits for today.
+            No {{ activeTab() }} visits for today or earlier days.
           }
         </div>
       } @else {
@@ -199,7 +238,13 @@
                   data-label="Booking Ref"
                   class="py-3 px-4 font-bold text-surface-900"
                 >
-                  {{ visit.booking_ref }}
+                  <a
+                    routerLink="/bookings"
+                    [queryParams]="{ date: visitDay(visit), search: visit.booking_ref }"
+                    class="text-primary-700 hover:underline"
+                    data-testid="dispatch-booking-link"
+                    >{{ visit.booking_ref }}</a
+                  >
                 </td>
                 <td role="cell" data-label="Patient" class="py-3 px-4 text-surface-800">
                   {{ visit.patients[0]?.first_name || 'N/A' }}
@@ -208,8 +253,10 @@
                   {{ visit.address.area }}, {{ visit.address.pincode }}
                 </td>
                 <td role="cell" data-label="Slot Time" class="py-3 px-4 text-surface-600">
-                  @if (activeTab() === 'inactive_lab') {
-                    <span>{{ visit.slot_starts_at | date: 'mediumDate' : '+0530' }} · </span>
+                  @if (isOtherDay(visit)) {
+                    <span data-testid="dispatch-other-day"
+                      >{{ visit.slot_starts_at | date: 'mediumDate' : '+0530' }} ·
+                    </span>
                   }
                   {{ visit.slot_starts_at | date: 'shortTime' : '+0530' }} -
                   {{ visit.slot_ends_at | date: 'shortTime' : '+0530' }}
@@ -262,6 +309,31 @@
                         {{ visit.assignee ? 'Reassign' : 'Assign' }}
                       </button>
                     }
+                    @if (canGiveNewTime(visit)) {
+                      <button
+                        type="button"
+                        (click)="openChangeSlot(visit)"
+                        data-testid="dispatch-change-slot-btn"
+                        class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap"
+                        [class]="
+                          needsNewCollection(visit.status)
+                            ? 'text-white bg-primary-600 hover:bg-primary-700'
+                            : 'text-surface-800 bg-surface-50 hover:bg-surface-100 border border-surface-300'
+                        "
+                      >
+                        {{ needsNewCollection(visit.status) ? 'New collection' : 'Change time' }}
+                      </button>
+                    }
+                    @if (canMarkNotCollected(visit)) {
+                      <button
+                        type="button"
+                        (click)="openNotCollected(visit)"
+                        data-testid="dispatch-not-collected-btn"
+                        class="px-3 py-1.5 rounded-lg text-xs font-semibold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 transition-colors whitespace-nowrap"
+                      >
+                        Not collected
+                      </button>
+                    }
                     @if (canAssignLab(visit)) {
                       <button
                         type="button"
@@ -289,6 +361,20 @@
   [visit]="assigningVisit()"
   [targetDate]="todayData()?.date || ''"
   (assigned)="onAssigned()"
+/>
+
+<!-- New collection time -->
+<app-change-slot-modal
+  [booking]="changeSlotBooking()"
+  [(visible)]="changeSlotVisible"
+  (changed)="onSlotChanged($event)"
+/>
+
+<!-- Visit that never ended -->
+<app-not-collected-modal
+  [order]="notCollectedVisit()"
+  [(visible)]="notCollectedVisible"
+  (notCollected)="onNotCollected()"
 />
 
 <!-- Assign Lab Modal -->

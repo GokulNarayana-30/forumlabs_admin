@@ -3,6 +3,12 @@ import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { DispatchService, DispatchTodayResult, DispatchVisit } from './dispatch.service';
 import { AssignLabModalComponent } from '../bookings/components/assign-lab-modal/assign-lab-modal.component';
+import {
+  ChangeSlotBooking,
+  ChangeSlotModalComponent,
+} from '../bookings/components/change-slot-modal/change-slot-modal.component';
+import { canChangeSlot, needsNewCollection } from '../bookings/services/bookings.service';
+import { NotCollectedModalComponent } from '../field/components/not-collected-modal/not-collected-modal.component';
 import { AssignPhlebotomistModalComponent } from './assign-phlebotomist-modal.component';
 import { errorText } from '../../core/api/error-text';
 
@@ -16,7 +22,14 @@ import { isAssignableStatus } from './assignable-status';
 @Component({
   selector: 'app-dispatch-today',
   standalone: true,
-  imports: [CommonModule, RouterModule, AssignPhlebotomistModalComponent, AssignLabModalComponent],
+  imports: [
+    CommonModule,
+    RouterModule,
+    AssignPhlebotomistModalComponent,
+    AssignLabModalComponent,
+    ChangeSlotModalComponent,
+    NotCollectedModalComponent,
+  ],
   templateUrl: './dispatch-today.component.html',
 })
 export class DispatchTodayComponent implements OnInit {
@@ -27,17 +40,25 @@ export class DispatchTodayComponent implements OnInit {
   readonly errorMessage = signal<string>('');
   readonly todayData = signal<DispatchTodayResult | null>(null);
 
-  readonly activeTab = signal<'unassigned' | 'late' | 'unreceived' | 'inactive_lab'>('unassigned');
+  readonly activeTab = signal<
+    'unassigned' | 'late' | 'unreceived' | 'needs_new_date' | 'inactive_lab'
+  >('unassigned');
+  readonly successMessage = signal<string>('');
 
   readonly assignModalVisible = signal<boolean>(false);
   readonly assigningVisit = signal<DispatchVisit | null>(null);
   readonly assignLabModalVisible = signal<boolean>(false);
   readonly assigningLabOrderId = signal<string | null>(null);
+  readonly changeSlotVisible = signal<boolean>(false);
+  readonly changeSlotBooking = signal<ChangeSlotBooking | null>(null);
+  readonly notCollectedVisible = signal<boolean>(false);
+  readonly notCollectedVisit = signal<DispatchVisit | null>(null);
+  readonly needsNewCollection = needsNewCollection;
 
   ngOnInit(): void {
     const requestedTab = this.route?.snapshot?.queryParamMap?.get('tab');
-    if (requestedTab === 'inactive_lab') {
-      this.activeTab.set('inactive_lab');
+    if (requestedTab === 'inactive_lab' || requestedTab === 'needs_new_date') {
+      this.activeTab.set(requestedTab);
     }
     void this.loadToday();
   }
@@ -83,6 +104,51 @@ export class DispatchTodayComponent implements OnInit {
   }
 
   async onAssigned(): Promise<void> {
+    await this.loadToday();
+  }
+
+  /** The visit's own day in India, also when the work was left over from an earlier day. */
+  visitDay(visit: DispatchVisit): string {
+    return getIstTodayString(new Date(visit.slot_starts_at));
+  }
+
+  isOtherDay(visit: DispatchVisit): boolean {
+    return this.visitDay(visit) !== this.todayData()?.date;
+  }
+
+  canGiveNewTime(visit: DispatchVisit): boolean {
+    return canChangeSlot(visit.status);
+  }
+
+  openChangeSlot(visit: DispatchVisit): void {
+    this.changeSlotBooking.set({
+      order_id: visit.order_id,
+      booking_ref: visit.booking_ref,
+      status: visit.status,
+      pincode: visit.address.pincode,
+      slot_starts_at: visit.slot_starts_at,
+    });
+    this.changeSlotVisible.set(true);
+  }
+
+  async onSlotChanged(message: string): Promise<void> {
+    this.successMessage.set(message);
+    await this.loadToday();
+  }
+
+  /** Someone set out and the visit never ended: record that first, then a new collection can be booked. */
+  canMarkNotCollected(visit: DispatchVisit): boolean {
+    return visit.is_late && (visit.status === 'on_the_way' || visit.status === 'arrived');
+  }
+
+  openNotCollected(visit: DispatchVisit): void {
+    this.notCollectedVisit.set(visit);
+    this.notCollectedVisible.set(true);
+  }
+
+  async onNotCollected(): Promise<void> {
+    this.successMessage.set('Recorded as not collected. Book the new collection next.');
+    this.activeTab.set('needs_new_date');
     await this.loadToday();
   }
 }

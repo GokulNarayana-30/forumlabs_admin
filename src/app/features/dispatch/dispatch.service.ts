@@ -73,12 +73,15 @@ export interface DispatchTodayResult {
   unassigned: DispatchVisit[];
   late: DispatchVisit[];
   unreceived: DispatchVisit[];
+  /** Bookings of any day whose visit failed or whose sample was rejected. */
+  needs_new_date?: DispatchVisit[];
   inactive_lab_orders?: DispatchVisit[];
   phlebotomists: DispatchMemberLabel[];
   counts: {
     unassigned: number;
     late: number;
     unreceived: number;
+    needs_new_date?: number;
     inactive_lab?: number;
   };
 }

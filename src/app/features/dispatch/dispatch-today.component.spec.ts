@@ -182,6 +182,68 @@ describe('DispatchTodayComponent', () => {
     expect(component.canAssign({ ...base, status: 'received_by_lab' })).toBe(false);
   });
 
+  describe('work left by earlier days and bookings waiting for a new date (audit H5, H7)', () => {
+    const el = () => fixture.nativeElement as HTMLElement;
+    const query = <T extends HTMLElement>(id: string) =>
+      el().querySelector<T>(`[data-testid="${id}"]`);
+
+    beforeEach(async () => {
+      const base = mockTodayData.unassigned[0]!;
+      mockDispatchService.getTodayMetrics.mockResolvedValue({
+        ...mockTodayData,
+        late: [
+          {
+            ...mockTodayData.late[0]!,
+            status: 'on_the_way',
+            slot_starts_at: '2026-10-18T01:30:00Z',
+          },
+        ],
+        needs_new_date: [
+          {
+            ...base,
+            booking_ref: 'FL-2026-0900',
+            status: 'recollection_required',
+            slot_starts_at: '2026-10-17T02:30:00Z',
+          },
+        ],
+        counts: { ...mockTodayData.counts, needs_new_date: 1 },
+      });
+      await component.loadToday();
+      fixture.detectChanges();
+    });
+
+    it('lists them with their own day, a link to the booking, and New collection', () => {
+      expect(query('needs-new-date-metric-count')?.textContent?.trim()).toBe('1');
+      expect(query('dispatch-other-day')).toBeNull();
+      query<HTMLButtonElement>('tab-needs-new-date')!.click();
+      fixture.detectChanges();
+      expect(query('dispatch-other-day')?.textContent).toContain('Oct 17, 2026');
+      expect(query<HTMLAnchorElement>('dispatch-booking-link')?.getAttribute('href')).toBe(
+        '/bookings?date=2026-10-17&search=FL-2026-0900',
+      );
+      expect(query('assign-visit-btn')).toBeNull();
+      const change = query<HTMLButtonElement>('dispatch-change-slot-btn')!;
+      expect(change.textContent?.trim()).toBe('New collection');
+      change.click();
+      expect(component.changeSlotVisible()).toBe(true);
+      expect(component.changeSlotBooking()).toMatchObject({
+        booking_ref: 'FL-2026-0900',
+        pincode: '560034',
+      });
+    });
+
+    it('records a late visit that never ended as not collected, then shows where to book the new one', async () => {
+      component.activeTab.set('late');
+      fixture.detectChanges();
+      expect(query('dispatch-change-slot-btn')).toBeNull();
+      query<HTMLButtonElement>('dispatch-not-collected-btn')!.click();
+      expect(component.notCollectedVisible()).toBe(true);
+      expect(component.notCollectedVisit()?.booking_ref).toBe('FL-2026-1002');
+      await component.onNotCollected();
+      expect(component.activeTab()).toBe('needs_new_date');
+    });
+  });
+
   it('reloads operational metrics when modal emits assigned', async () => {
     mockDispatchService.getTodayMetrics.mockClear();
     await component.onAssigned();

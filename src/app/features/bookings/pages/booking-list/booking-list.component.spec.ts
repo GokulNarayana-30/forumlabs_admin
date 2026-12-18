@@ -310,6 +310,7 @@ describe('BookingListComponent', () => {
       'on_the_way',
       'arrived',
       'collection_failed',
+      'recollection_required',
     ]) {
       it(`offers Cancel booking while the booking is ${status}`, async () => {
         await show(status);
@@ -329,6 +330,28 @@ describe('BookingListComponent', () => {
         expect(buttonByText('Cancel booking')).toBeUndefined();
       });
     }
+
+    it('says how the money goes back, before and after cancelling a paid booking (audit H6)', async () => {
+      const paid = {
+        ...mockOrders[0],
+        status: 'recollection_required',
+        payment_status: 'paid',
+      } as any;
+      expect(component.cancelRefundNote({ ...paid, payment_status: 'due_at_collection' })).toBe('');
+      expect(component.cancelRefundNote({ ...paid, payu_transaction_id: 'flp1' })).toContain(
+        'refunded automatically',
+      );
+      mockBookingsService.getOrders.mockResolvedValue([paid]);
+      mockBookingsService.recordEvent = vi.fn().mockResolvedValue({ kind: 'event_recorded' });
+      await component.loadOrders();
+      component.startCancelConfirm('order-1');
+      fixture.detectChanges();
+      expect(
+        fixture.nativeElement.querySelector('[data-testid="cancel-refund-note"]')?.textContent,
+      ).toContain('record the refund under Finance');
+      await component.cancelBooking(paid);
+      expect(component.successMessage()).toContain('record the refund under Finance');
+    });
 
     it('is hidden for a role that may not cancel (for example a phlebotomist)', async () => {
       mockStaffState.hasRole.mockReturnValue(false);
@@ -381,6 +404,65 @@ describe('BookingListComponent', () => {
         kind: 'cancelled',
         reason_code: 'customer_requested',
       });
+    });
+  });
+
+  it('opens on the day and booking Dispatch links to, and ignores a date that is not one', () => {
+    const openWith = (params: Record<string, string>) => {
+      (component as any).route = { snapshot: { queryParamMap: new Map(Object.entries(params)) } };
+      component.ngOnInit();
+    };
+    openWith({ date: '2026-10-17', search: 'FL-2026-0900' });
+    expect(component.selectedDate()).toBe('2026-10-17');
+    expect(component.searchQuery()).toBe('FL-2026-0900');
+    expect(mockBookingsService.getOrders).toHaveBeenLastCalledWith(
+      expect.objectContaining({ date: '2026-10-17', search: 'FL-2026-0900' }),
+    );
+    openWith({ date: 'tomorrow' });
+    expect(component.selectedDate()).toBe('2026-10-17');
+  });
+
+  describe('new collection time (audit H5)', () => {
+    const button = () =>
+      fixture.nativeElement.querySelector(
+        '[data-testid="change-slot-btn"]',
+      ) as HTMLButtonElement | null;
+    async function show(status: string): Promise<void> {
+      mockBookingsService.getOrders.mockResolvedValue([{ ...mockOrders[0], status }]);
+      await component.loadOrders();
+      fixture.detectChanges();
+    }
+
+    it('offers Change time before the visit and New collection after a failed one or a rejected sample', async () => {
+      for (const [status, label] of [
+        ['confirmed', 'Change time'],
+        ['phlebotomist_assigned', 'Change time'],
+        ['collection_failed', 'New collection'],
+        ['recollection_required', 'New collection'],
+      ] as const) {
+        await show(status);
+        expect(button()?.textContent?.trim(), status).toBe(label);
+      }
+      for (const status of ['on_the_way', 'collected', 'processing', 'report_ready', 'cancelled']) {
+        await show(status);
+        expect(button(), status).toBeNull();
+      }
+    });
+
+    it('opens the dialog for that booking, and shows its message after the reload', async () => {
+      await show('confirmed');
+      mockBookingsService.getOpenSlots = vi.fn().mockResolvedValue([]);
+      button()!.click();
+      fixture.detectChanges();
+      expect(component.changeSlotBooking()).toMatchObject({
+        order_id: 'order-1',
+        status: 'confirmed',
+      });
+      expect(component.changeSlotVisible()).toBe(true);
+      mockBookingsService.getOrders.mockClear();
+      await component.onSlotChanged('Moved.');
+      expect(mockBookingsService.getOrders).toHaveBeenCalledTimes(1);
+      expect(component.successMessage()).toBe('Moved.');
     });
   });
 

@@ -263,6 +263,38 @@ export interface StaffOrderEventRecordResult {
   expected_paise?: number;
 }
 
+/** One open collection time, from the same list the customer sees (GET /slots). */
+export interface CollectionSlot {
+  id: string;
+  starts_at: string;
+  ends_at: string;
+  capacity_left: number;
+}
+
+export interface CollectionSlotDay {
+  day_key: string;
+  slots: CollectionSlot[];
+}
+
+export interface StaffSlotChangeResult {
+  kind: 'slot_changed' | 'slot_unavailable' | 'slot_change_not_allowed';
+  change?: 'rescheduled' | 'recollection_booked';
+  status?: string;
+  slot_starts_at?: string;
+  slot_ends_at?: string;
+  reason?: string;
+}
+
+/** The visit failed or the lab rejected the sample: the booking waits for a new collection date. */
+export function needsNewCollection(status: string): boolean {
+  return status === 'collection_failed' || status === 'recollection_required';
+}
+
+/** The statuses in which the server gives a booking a new time (staffSlotChangeKind in the API). */
+export function canChangeSlot(status: string): boolean {
+  return status === 'confirmed' || status === 'phlebotomist_assigned' || needsNewCollection(status);
+}
+
 /**
  * Business refusals come back as HTTP 200 with a `kind` (idempotency layer, NotRememberedResult),
  * so a resolved request is not a success: only these two kinds are (WR-13).
@@ -280,6 +312,9 @@ export function eventRefusalText(res: StaffOrderEventRecordResult | null | undef
       // The server says WHY. A booking whose sample tubes were generated is received tube by tube.
       if (res.reason === 'use_tube_scan') {
         return 'This booking has sample tubes: scan and receive them on the Samples screen.';
+      }
+      if (res.reason === 'report_released') {
+        return 'A report of this booking is already released, so it cannot be cancelled. Book a new collection, or refund part of it under Finance.';
       }
       return 'This booking changed, refresh the list and try again.';
     case 'reason_not_listed':
@@ -341,6 +376,20 @@ export class BookingsService {
       this.api.post<StaffOrderEventRecordResult>(`/staff/orders/${orderId}/events`, body, {
         idempotent: true,
       }),
+    );
+  }
+
+  async getOpenSlots(pincode: string): Promise<CollectionSlotDay[]> {
+    return firstValueFrom(this.api.get<CollectionSlotDay[]>('/slots', { params: { pincode } }));
+  }
+
+  async changeSlot(orderId: string, slotId: string): Promise<StaffSlotChangeResult> {
+    return firstValueFrom(
+      this.api.post<StaffSlotChangeResult>(
+        `/staff/orders/${orderId}/slot-change`,
+        { slot_id: slotId },
+        { idempotent: true },
+      ),
     );
   }
 

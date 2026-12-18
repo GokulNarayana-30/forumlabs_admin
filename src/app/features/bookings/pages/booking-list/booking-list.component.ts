@@ -1,12 +1,15 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import {
   BookingsService,
   CANCELLATION_REASON_OPTIONS,
   StaffOrderListItemDto,
+  canChangeSlot,
   cancelReasonLabel,
   getIstTodayString,
+  needsNewCollection,
   shiftDate,
   ORDER_STATUS_LABELS,
   OrderStatus,
@@ -21,6 +24,10 @@ import { isAssignableStatus } from '../../../dispatch/assignable-status';
 import { AddPersonModalComponent } from '../../../field/add-person-modal.component';
 import { AssignLabModalComponent } from '../../components/assign-lab-modal/assign-lab-modal.component';
 import { AssignPhleboDialogComponent } from '../../components/assign-phlebo-dialog/assign-phlebo-dialog.component';
+import {
+  ChangeSlotBooking,
+  ChangeSlotModalComponent,
+} from '../../components/change-slot-modal/change-slot-modal.component';
 import { BookingDetailDrawerComponent } from '../../components/booking-detail-drawer/booking-detail-drawer.component';
 import { errorText } from '../../../../core/api/error-text';
 
@@ -39,6 +46,7 @@ export interface StatusFilterOption {
     AssignPhleboDialogComponent,
     BookingDetailDrawerComponent,
     AddPersonModalComponent,
+    ChangeSlotModalComponent,
   ],
   templateUrl: './booking-list.component.html',
   styleUrl: './booking-list.component.scss',
@@ -46,6 +54,7 @@ export interface StatusFilterOption {
 export class BookingListComponent implements OnInit {
   private readonly bookingsService = inject(BookingsService);
   readonly staffState = inject(StaffStateService);
+  private readonly route = inject(ActivatedRoute, { optional: true });
 
   readonly selectedDate = signal<string>(getIstTodayString());
   readonly useDateRange = signal<boolean>(false);
@@ -91,6 +100,11 @@ export class BookingListComponent implements OnInit {
   readonly statusLabel = orderStatusLabel;
 
   ngOnInit(): void {
+    // Dispatch links here with the booking's own day and reference, to act on one of an earlier day.
+    const params = this.route?.snapshot?.queryParamMap;
+    const date = params?.get('date');
+    if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) this.selectedDate.set(date);
+    this.searchQuery.set((params?.get('search') ?? '').slice(0, 80));
     void this.loadOrders();
   }
 
@@ -293,6 +307,38 @@ export class BookingListComponent implements OnInit {
     await this.loadOrders();
   }
 
+  readonly changeSlotVisible = signal(false);
+  readonly changeSlotBooking = signal<ChangeSlotBooking | null>(null);
+  readonly needsNewCollection = needsNewCollection;
+
+  canGiveNewTime(order: StaffOrderListItemDto): boolean {
+    return canChangeSlot(order.status) && this.isDispatchOrSupport();
+  }
+
+  openChangeSlot(order: StaffOrderListItemDto): void {
+    this.changeSlotBooking.set({
+      order_id: order.order_id,
+      booking_ref: order.booking_ref,
+      status: order.status,
+      pincode: order.address.pincode,
+      slot_starts_at: order.slot.starts_at,
+    });
+    this.changeSlotVisible.set(true);
+  }
+
+  async onSlotChanged(message: string): Promise<void> {
+    this.successMessage.set(message);
+    await this.loadOrders();
+  }
+
+  private isDispatchOrSupport(): boolean {
+    return (
+      this.staffState.hasRole('booking_dispatch') ||
+      this.staffState.hasRole('support') ||
+      this.staffState.hasRole('super_admin')
+    );
+  }
+
   readonly paymentLabel = paymentStatusLabel;
 
   canAssignLab(order: StaffOrderListItemDto): boolean {
@@ -324,8 +370,8 @@ export class BookingListComponent implements OnInit {
   }
 
   /**
-   * Dispatch and support (and the super admin) can cancel a booking from confirmed up to the arrival, and after a
-   * failed collection: the server's rule (staff cancel). A booking whose sample is collected cannot be cancelled.
+   * Dispatch and support (and the super admin) can cancel a booking from confirmed up to the arrival, and while it
+   * waits for a new collection: the server's rule (staff cancel). One whose sample is at work cannot be cancelled.
    */
   canCancel(order: StaffOrderListItemDto): boolean {
     const cancellable = [
@@ -334,12 +380,17 @@ export class BookingListComponent implements OnInit {
       'on_the_way',
       'arrived',
       'collection_failed',
+      'recollection_required',
     ];
-    const allowedRole =
-      this.staffState.hasRole('booking_dispatch') ||
-      this.staffState.hasRole('support') ||
-      this.staffState.hasRole('super_admin');
-    return cancellable.includes(order.status) && allowedRole;
+    return cancellable.includes(order.status) && this.isDispatchOrSupport();
+  }
+
+  /** What happens to money already paid when this booking is cancelled; empty when nothing was paid. */
+  cancelRefundNote(order: StaffOrderListItemDto): string {
+    if (order.payment_status !== 'paid') return '';
+    return order.payu_transaction_id
+      ? 'The online payment is refunded automatically.'
+      : 'This booking was paid in cash or UPI: record the refund under Finance, Refunds.';
   }
 
   async cancelBooking(order: StaffOrderListItemDto): Promise<void> {
@@ -359,7 +410,11 @@ export class BookingListComponent implements OnInit {
       await this.loadOrders();
       // After the reload: loadOrders clears the error line.
       if (isRecorded(res)) {
-        this.successMessage.set(`Booking ${order.booking_ref} cancelled.`);
+        this.successMessage.set(
+          [`Booking ${order.booking_ref} cancelled.`, this.cancelRefundNote(order)]
+            .filter(Boolean)
+            .join(' '),
+        );
       } else {
         this.successMessage.set('');
         this.errorMessage.set(eventRefusalText(res));
