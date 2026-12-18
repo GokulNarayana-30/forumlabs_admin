@@ -18,6 +18,8 @@ export interface Refund {
   failure_code?: 'provider_refund_failed';
   can_retry?: boolean;
   can_manual_bank?: boolean;
+  /** PayU has neither paid nor refused it for more than a day. */
+  stalled?: boolean;
 }
 
 export type RefundMethod = 'cash' | 'upi' | 'payu';

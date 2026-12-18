@@ -26,9 +26,16 @@ const payuFindings: Readonly<Record<string, string>> = {
   orphan_provider_refund: 'Refund missing from the ledger',
   refund_amount_mismatch: 'Refund amount differs',
   settlement_net_mismatch: 'Settlement net differs',
+  settlement_chargeback: 'Chargeback taken by PayU',
+  settlement_adjustment: 'PayU adjusted the payout',
+  settlement_report_incomplete: 'Settlement report could not be read',
+  transaction_report_incomplete: 'Transaction report could not be read',
   report_incomplete: 'Report incomplete',
   ledger_limit: 'Ledger range exceeded the reconciliation limit',
 };
+
+/** Codes that only describe a day; every other code is a difference someone must look at. */
+const payuInformation: readonly string[] = ['unsettled', 'settlement_adjustment'];
 
 @Component({
   selector: 'app-reconciliation-page',
@@ -159,7 +166,7 @@ export class ReconciliationPageComponent implements OnInit {
       case 'stale':
         return 'Last complete snapshot · stale';
       case 'complete':
-        if (day.finding_codes.some((code) => code !== 'unsettled')) return 'Mismatch';
+        if (day.finding_codes.some((code) => !payuInformation.includes(code))) return 'Mismatch';
         if (day.finding_codes.includes('unsettled')) return 'Awaiting settlement';
         return 'Reconciled';
     }

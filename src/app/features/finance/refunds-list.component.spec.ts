@@ -104,6 +104,65 @@ describe('RefundsListComponent and RecordRefundModalComponent', () => {
     expect(component.successMessage()).toContain('pending');
   });
 
+  it('offers both ways out of a failed PayU refund, and says when PayU is paying it after all', async () => {
+    const failed: Refund = {
+      ...mockRefund1,
+      method: 'payu',
+      status: 'failed',
+      ledger_id: null,
+      failure_code: 'provider_refund_failed',
+      can_retry: true,
+      can_manual_bank: true,
+    };
+    mockRefundsService.listRefunds.mockResolvedValue({
+      kind: 'refunds',
+      refunds: [failed],
+      next_cursor: null,
+    });
+    mockRefundsService.recoverRefund = vi
+      .fn()
+      .mockResolvedValueOnce({ kind: 'refund_not_allowed', reason: 'payu_still_processing' })
+      .mockResolvedValueOnce({ kind: 'refund_not_allowed', reason: 'recovery_unavailable' });
+    await component.loadRecentRefunds();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const button = (text: string) =>
+      [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === text)!;
+
+    expect(button('Retry PayU')).toBeTruthy();
+    button('Record bank payout').click();
+    fixture.detectChanges();
+    expect(el.querySelector('[role=dialog]')?.textContent).toContain('PayU is asked once more');
+    button('Confirm bank payout').click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(mockRefundsService.recoverRefund).toHaveBeenCalledWith(failed.refund_id, 'manual-bank');
+    expect(el.querySelector('[role=status]')?.textContent).toContain('Do not pay it by bank');
+
+    button('Retry PayU').click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el.querySelector('[role=status]')?.textContent).toContain('could not confirm');
+  });
+
+  it('points to the PayU dashboard when a refund has waited for more than a day', async () => {
+    const waiting: Refund = {
+      ...mockRefund1,
+      method: 'payu',
+      status: 'submitted',
+      ledger_id: null,
+    };
+    const list = (refund: Refund) => ({ kind: 'refunds', refunds: [refund], next_cursor: null });
+    mockRefundsService.listRefunds.mockResolvedValueOnce(list(waiting));
+    await component.loadRecentRefunds();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).not.toContain('PayU dashboard');
+    mockRefundsService.listRefunds.mockResolvedValueOnce(list({ ...waiting, stalled: true }));
+    await component.loadRecentRefunds();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('PayU dashboard');
+  });
+
   it('renders order card with booking ref, formatted amounts, and recent refunds table', async () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.textContent).toContain('Customer Refunds & Adjustments');

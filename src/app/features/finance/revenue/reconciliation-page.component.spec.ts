@@ -368,6 +368,25 @@ describe('ReconciliationPageComponent', () => {
     );
   });
 
+  it('calls a PayU day a mismatch only when the money differs', async () => {
+    mockReconService.getReconciliation.mockResolvedValue(sampleResult);
+    await createComponent();
+    const status = (...finding_codes: string[]) =>
+      component.payuStatus({ status: 'complete', finding_codes } as never);
+    expect(status()).toBe('Reconciled');
+    expect(status('settlement_adjustment')).toBe('Reconciled');
+    expect(status('settlement_adjustment', 'unsettled')).toBe('Awaiting settlement');
+    expect(status('settlement_chargeback', 'settlement_adjustment')).toBe('Mismatch');
+    for (const code of [
+      'settlement_chargeback',
+      'settlement_adjustment',
+      'settlement_report_incomplete',
+      'transaction_report_incomplete',
+    ]) {
+      expect(component.payuFinding(code)).not.toContain('Unrecognized');
+    }
+  });
+
   it('Export button opens export dialog preset to reconciliation with page range', async () => {
     mockReconService.getReconciliation.mockResolvedValue(sampleResult);
     await createComponent();

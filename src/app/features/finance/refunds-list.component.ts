@@ -188,7 +188,9 @@ export class RefundsListComponent implements OnInit {
       this.unresolvedRecovery.delete(refund.refund_id);
       this.recoveryMessage.set(
         result.kind === 'refund_not_allowed'
-          ? 'Recovery unavailable. Check the refund status before trying again.'
+          ? result.reason === 'payu_still_processing'
+            ? 'PayU is processing this refund after all, so nothing was changed. Do not pay it by bank as well.'
+            : 'PayU could not confirm that this refund failed, so nothing was changed. Try again in a few minutes.'
           : 'Refund action accepted. Check the updated refund status below.',
       );
       await this.loadRecentRefunds();
