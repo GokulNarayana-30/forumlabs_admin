@@ -42,6 +42,17 @@ describe('LabSetupService', () => {
     expect(mockApi.get).toHaveBeenCalledWith('/staff/lab/tests/cat%2F1');
   });
 
+  it('approves a whole test with the revisions and signatures that were shown', async () => {
+    mockApi.post.mockReturnValue(of({ kind: 'lab_test_ranges_approved', parameters: [] }));
+    const body = {
+      parameters: [{ parameter_id: 'p-1', expected_revision: 2, base_signature: 'sig' }],
+    };
+    await firstValueFrom(service.approveTestRanges('cat/1', body));
+    expect(mockApi.post).toHaveBeenCalledWith('/staff/lab/tests/cat%2F1/ranges/approve', body, {
+      idempotent: true,
+    });
+  });
+
   it('sends idempotent=true on all 5 write endpoints without lab_id', async () => {
     mockApi.patch.mockReturnValue(of({ kind: 'lab_test_profile_updated' }));
     await firstValueFrom(service.updateTestProfile('cat-1', { department: 'Bio' }));

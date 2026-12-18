@@ -4,6 +4,7 @@ import { ApiClient } from '../../../core/api/api-client.service';
 import { StaffStateService } from '../../../core/state/staff-state.service';
 import type {
   ApproveRangesRequest,
+  ApproveTestRangesRequest,
   CreateParameterRequest,
   LabParameter,
   LabSetupStatus,
@@ -111,6 +112,18 @@ export class LabSetupService {
   ): Observable<{ kind: 'lab_ranges_approved'; parameter: LabParameter }> {
     return this.api.post<{ kind: 'lab_ranges_approved'; parameter: LabParameter }>(
       `/staff/lab/parameters/${encodeURIComponent(parameterId)}/ranges/approve`,
+      body,
+      { idempotent: true },
+    );
+  }
+
+  /** All or nothing: the server approves none of them if one changed since it was read. */
+  approveTestRanges(
+    catalogItemId: string,
+    body: ApproveTestRangesRequest,
+  ): Observable<{ kind: 'lab_test_ranges_approved'; parameters: LabParameter[] }> {
+    return this.api.post<{ kind: 'lab_test_ranges_approved'; parameters: LabParameter[] }>(
+      `/staff/lab/tests/${encodeURIComponent(catalogItemId)}/ranges/approve`,
       body,
       { idempotent: true },
     );

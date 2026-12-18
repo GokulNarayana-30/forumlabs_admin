@@ -66,6 +66,7 @@ describe('LabRangeEditorComponent (/lab/setup/ranges/:catalogItemId)', () => {
     getTestSetup: ReturnType<typeof vi.fn>;
     replaceParameterRanges: ReturnType<typeof vi.fn>;
     approveParameterRanges: ReturnType<typeof vi.fn>;
+    approveTestRanges: ReturnType<typeof vi.fn>;
     updateParameter: ReturnType<typeof vi.fn>;
     createParameter: ReturnType<typeof vi.fn>;
   };
@@ -82,6 +83,7 @@ describe('LabRangeEditorComponent (/lab/setup/ranges/:catalogItemId)', () => {
         .mockReturnValue(of({ kind: 'lab_test_setup', test: structuredClone(unverifiedDetail) })),
       replaceParameterRanges: vi.fn(),
       approveParameterRanges: vi.fn(),
+      approveTestRanges: vi.fn(),
       updateParameter: vi.fn(),
       createParameter: vi.fn(),
     };
@@ -238,6 +240,127 @@ describe('LabRangeEditorComponent (/lab/setup/ranges/:catalogItemId)', () => {
     cmp.openAddParameterDialog();
     expect(cmp.addDialogOpen()).toBe(true);
     confirmSpy.mockRestore();
+  });
+
+  describe('approve all ranges', () => {
+    const hb = unverifiedDetail.parameters[0]!;
+    const band = hb.ranges[0]!;
+    const detail: LabTestDetail = {
+      ...unverifiedDetail,
+      parameters: [
+        {
+          ...hb,
+          ranges: [
+            {
+              ...band,
+              gender: 'male',
+              min_age_days: 0,
+              max_age_days: 54788,
+              low_value: 13,
+              high_value: 17,
+              critical_low: 7,
+              text_range: 'Adult men 13 to 17',
+            },
+          ],
+        },
+        { ...hb, id: 'p-wbc', code: 'CBC.WBC', name: 'White cells', ranges_signature: 'wbc' },
+        { ...hb, id: 'p-note', code: 'CBC.NOTE', name: 'Comment', ranges: [] },
+        { ...hb, id: 'p-old', code: 'CBC.OLD', name: 'Old one', active: false },
+        { ...hb, id: 'p-done', code: 'CBC.DONE', name: 'Done one', ranges_status: 'approved' },
+      ],
+    };
+
+    async function open() {
+      mockSetup.getTestSetup.mockReturnValue(
+        of({ kind: 'lab_test_setup', test: structuredClone(detail) }),
+      );
+      const fixture = TestBed.createComponent(LabRangeEditorComponent);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+      const button = (text: string) =>
+        [...el.querySelectorAll('button')].find((b) => b.textContent?.includes(text));
+      const dialog = () => el.querySelector('[role=dialog]');
+      const click = async (text: string) => {
+        button(text)!.click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+      };
+      return { fixture, el, button, dialog, click };
+    }
+
+    it('shows every unchecked range first, and ticks only parameters that have one', async () => {
+      const { dialog, click, fixture } = await open();
+      await click('Approve all ranges (3)');
+      const text = dialog()!.textContent!.replace(/\s+/g, ' ');
+      expect(text).toContain(
+        'Male, All ages: 13 - 17 g/dL · critical low 7 · prints "Adult men 13 to 17"',
+      );
+      expect(text).toContain('No band for: female All ages');
+      expect(text).toContain('No normal range.');
+      expect(text).toContain('Source: NABL Guideline 2025');
+      expect(text).not.toContain('Old one');
+      expect(text).not.toContain('Done one');
+      expect([...fixture.componentInstance.approveAllTicked()]).toEqual(['p-hb', 'p-wbc']);
+      expect(mockSetup.approveTestRanges).not.toHaveBeenCalled();
+    });
+
+    it('approves exactly the ticked parameters, as they were shown', async () => {
+      const { dialog, click, el, button } = await open();
+      mockSetup.approveTestRanges.mockReturnValueOnce(
+        of({
+          kind: 'lab_test_ranges_approved',
+          parameters: detail.parameters
+            .slice(1, 3)
+            .map((p) => ({ ...p, ranges_status: 'approved' })),
+        }),
+      );
+      await click('Approve all ranges (3)');
+      const boxes = dialog()!.querySelectorAll<HTMLInputElement>('input[type=checkbox]');
+      boxes[0]!.click();
+      boxes[2]!.click();
+      await click('Approve 2 of 3');
+      expect(mockSetup.approveTestRanges).toHaveBeenCalledExactlyOnceWith('cbc', {
+        parameters: [
+          { parameter_id: 'p-wbc', expected_revision: 1, base_signature: 'wbc' },
+          { parameter_id: 'p-note', expected_revision: 1, base_signature: hb.ranges_signature },
+        ],
+      });
+      expect(dialog()).toBeNull();
+      expect(el.textContent).toContain('Approved 2 parameters. 1 still not checked.');
+      expect(button('Approve all ranges')).toBeUndefined();
+    });
+
+    it('says nothing was approved when a range changed in the meantime', async () => {
+      const { click, el, dialog } = await open();
+      mockSetup.approveTestRanges.mockReturnValueOnce(
+        throwError(() => new ApiClientError(409, 'stale_parameter_revision', 'Changed')),
+      );
+      await click('Approve all ranges (3)');
+      await click('Approve 2 of 3');
+      expect(dialog()).toBeNull();
+      expect(el.querySelector('[role=alert]')?.textContent).toContain('nothing was approved');
+
+      mockSetup.approveTestRanges.mockReturnValueOnce(
+        throwError(() => new ApiClientError(0, 'network_error', 'Connection lost.')),
+      );
+      await click('Approve all ranges (3)');
+      await click('Approve 2 of 3');
+      const lost = el.querySelector('[role=alert]')?.textContent;
+      expect(lost).toContain('Reload to see which are approved');
+      expect(lost).not.toContain('nothing was approved');
+    });
+
+    it('is hidden without the pathologist role, and waits for unsaved changes', async () => {
+      const { fixture, button } = await open();
+      fixture.componentInstance.source.set('Unsaved');
+      fixture.detectChanges();
+      expect(button('Approve all ranges')!.disabled).toBe(true);
+      mockStaffState.hasExplicitRole.mockReturnValue(false);
+      expect((await open()).button('Approve all ranges')).toBeUndefined();
+    });
   });
 
   it('N2: enforces read-only view for partner lab staff even with pathologist role', async () => {

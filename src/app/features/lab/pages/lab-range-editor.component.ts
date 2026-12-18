@@ -149,6 +149,35 @@ function toStoredRange(row: BandRow): { range: ReferenceRangeInput; typingProble
   };
 }
 
+/** One band as the pathologist must see it: who it is for, every limit that flags a result, and the printed text. */
+function describeBand(r: LabReferenceRange, unit: string | null): string {
+  const limits = defaultRangeText(r.low_value, r.high_value, unit);
+  const critical = [
+    r.critical_low == null ? null : `critical low ${r.critical_low}`,
+    r.critical_high == null ? null : `critical high ${r.critical_high}`,
+  ];
+  const printed = r.text_range && r.text_range !== limits ? `prints "${r.text_range}"` : null;
+  const who = r.gender === 'any' ? '' : `${SEX_LABEL[r.gender]}, `;
+  const details = [limits, ...critical, printed].filter(Boolean).join(' · ');
+  return `${who}${formatAgeBand(r.min_age_days, r.max_age_days)}: ${details}`;
+}
+
+/** The ages without a band, named per sex only when the two differ. */
+function describeGaps(param: LabParameter): string | null {
+  const ranges = param.ranges.map((r) => ({
+    gender: r.gender,
+    minAgeDays: r.min_age_days,
+    maxAgeDays: r.max_age_days,
+    lowValue: r.low_value,
+    highValue: r.high_value,
+    textRange: r.text_range,
+  }));
+  const male = formatGapsList(rangeCoverageGaps(ranges, 'male'));
+  const female = formatGapsList(rangeCoverageGaps(ranges, 'female'));
+  if (male === female) return male || null;
+  return [male && `male ${male}`, female && `female ${female}`].filter(Boolean).join('; ');
+}
+
 function formatGapsList(gaps: ReadonlyArray<[number, number]>): string {
   return gaps.map(([min, max]) => formatAgeBand(min, max)).join(', ');
 }
@@ -212,16 +241,28 @@ function flagLabel(flag: LabResultFlag | null): { text: string; severity: string
           }
         </div>
         @if (test(); as t) {
-          @if (canEditSetup()) {
-            <ui-button
-              label="Add parameter"
-              icon="pi pi-plus"
-              size="small"
-              [outlined]="true"
-              severity="secondary"
-              (onClick)="openAddParameterDialog()"
-            />
-          }
+          <div class="flex flex-wrap items-center gap-2">
+            @if (canEditSetup()) {
+              <ui-button
+                label="Add parameter"
+                icon="pi pi-plus"
+                size="small"
+                [outlined]="true"
+                severity="secondary"
+                (onClick)="openAddParameterDialog()"
+              />
+            }
+            @if (canApproveRanges() && uncheckedParameters().length > 1) {
+              <ui-button
+                [label]="'Approve all ranges (' + uncheckedParameters().length + ')'"
+                icon="pi pi-verified"
+                size="small"
+                severity="success"
+                [disabled]="dirty() || approving()"
+                (onClick)="openApproveAllDialog()"
+              />
+            }
+          </div>
         }
       </div>
 
@@ -820,6 +861,80 @@ function flagLabel(flag: LabResultFlag | null): { text: string; severity: string
         </div>
       }
 
+      <!-- Approve All Dialog -->
+      <ui-dialog
+        [header]="'Approve all ranges · ' + (test()?.name ?? '')"
+        [visible]="approveAllOpen()"
+        [style]="{ 'max-width': '48rem' }"
+        (visibleChange)="approveAllOpen.set($event)"
+      >
+        <p class="text-sm text-surface-700">
+          Check every range below. Only the ticked parameters are approved, exactly as shown here.
+        </p>
+        <ul class="mt-3 divide-y divide-surface-200 rounded-xl border border-surface-200">
+          @for (item of approveAllItems(); track item.param.id) {
+            <li>
+              <label class="flex cursor-pointer items-start gap-3 px-4 py-3">
+                <input
+                  type="checkbox"
+                  [ngModel]="approveAllTicked().has(item.param.id)"
+                  (ngModelChange)="tickApproveAll(item.param.id, $event)"
+                  class="mt-1 h-4 w-4 shrink-0 rounded border-surface-300"
+                />
+                <span class="min-w-0 flex-1 text-sm text-surface-900">
+                  <span class="font-semibold">{{ item.param.name }}</span>
+                  <span class="ml-2 text-xs text-surface-600">
+                    {{ item.param.unit || 'No unit' }}
+                    {{ item.param.formula ? ' · calculated: ' + item.param.formula : '' }}
+                    {{
+                      item.param.select_options ? ' · options: ' + item.param.select_options : ''
+                    }}
+                    {{ item.param.method ? ' · ' + item.param.method : '' }}
+                  </span>
+                  @for (band of item.bands; track $index) {
+                    <span class="mt-0.5 block tabular-nums">{{ band }}</span>
+                  } @empty {
+                    <span class="mt-0.5 block text-amber-900">
+                      No normal range. Results print without one and are never flagged. Tick only if
+                      none is needed.
+                    </span>
+                  }
+                  @if (item.gaps) {
+                    <span class="mt-0.5 block text-xs text-amber-900">
+                      No band for: {{ item.gaps }}
+                    </span>
+                  }
+                  <span class="mt-0.5 block text-xs text-surface-600">
+                    Source: {{ item.param.reference_source || 'Not recorded' }}
+                  </span>
+                </span>
+              </label>
+            </li>
+          }
+        </ul>
+        <div dialog-footer class="flex flex-wrap items-center justify-end gap-2">
+          <ui-button
+            label="Cancel"
+            [outlined]="true"
+            severity="secondary"
+            [disabled]="approving()"
+            (onClick)="approveAllOpen.set(false)"
+          />
+          <ui-button
+            [label]="
+              approving()
+                ? 'Approving…'
+                : 'Approve ' + approveAllTicked().size + ' of ' + approveAllItems().length
+            "
+            icon="pi pi-verified"
+            severity="success"
+            [loading]="approving()"
+            [disabled]="approving() || approveAllTicked().size === 0"
+            (onClick)="approveAllRanges()"
+          />
+        </div>
+      </ui-dialog>
+
       <!-- Edit Parameter Dialog -->
       <ui-dialog
         [header]="'Edit parameter · ' + (editParamTarget()?.code ?? '')"
@@ -1057,6 +1172,10 @@ export class LabRangeEditorComponent implements OnInit, HasUnsavedChanges {
   readonly approving = signal(false);
   readonly notice = signal<{ kind: 'ok' | 'error'; text: string; reload?: boolean } | null>(null);
 
+  // Approve all dialog
+  readonly approveAllOpen = signal(false);
+  readonly approveAllTicked = signal<ReadonlySet<string>>(new Set());
+
   // Result preview inputs
   readonly trySex = signal<LabPatientGender>('male');
   readonly tryAge = signal('35');
@@ -1098,6 +1217,18 @@ export class LabRangeEditorComponent implements OnInit, HasUnsavedChanges {
   );
 
   readonly parameters = computed(() => this.test()?.parameters ?? []);
+
+  readonly uncheckedParameters = computed(() =>
+    this.parameters().filter((p) => p.active && p.ranges_status !== 'approved'),
+  );
+
+  readonly approveAllItems = computed(() =>
+    this.uncheckedParameters().map((param) => ({
+      param,
+      bands: param.ranges.map((r) => describeBand(r, param.unit)),
+      gaps: param.ranges.length > 0 ? describeGaps(param) : null,
+    })),
+  );
 
   readonly selected = computed<LabParameter | null>(() => {
     const params = this.parameters();
@@ -1370,6 +1501,71 @@ export class LabRangeEditorComponent implements OnInit, HasUnsavedChanges {
     } catch (err) {
       this.handleConflictOrError(err, 'Could not approve ranges.');
     } finally {
+      this.approving.set(false);
+    }
+  }
+
+  openApproveAllDialog(): void {
+    if (!this.canApproveRanges() || this.dirty()) return;
+    this.notice.set(null);
+    this.approveAllTicked.set(
+      new Set(
+        this.uncheckedParameters()
+          .filter((p) => p.ranges.length > 0)
+          .map((p) => p.id),
+      ),
+    );
+    this.approveAllOpen.set(true);
+  }
+
+  tickApproveAll(parameterId: string, ticked: boolean): void {
+    this.approveAllTicked.update((current) => {
+      const next = new Set(current);
+      if (ticked) next.add(parameterId);
+      else next.delete(parameterId);
+      return next;
+    });
+  }
+
+  async approveAllRanges(): Promise<void> {
+    const t = this.test();
+    const ticked = this.uncheckedParameters().filter((p) => this.approveAllTicked().has(p.id));
+    if (!t || !this.canApproveRanges() || this.approving() || ticked.length === 0) return;
+    this.approving.set(true);
+    try {
+      const res = await firstValueFrom(
+        this.setup.approveTestRanges(t.catalog_item_id, {
+          parameters: ticked.map((p) => ({
+            parameter_id: p.id,
+            expected_revision: p.ranges_revision,
+            base_signature: p.ranges_signature,
+          })),
+        }),
+      );
+      for (const param of res.parameters) this.replaceParameterInTest(param);
+      this.syncEditorTo(this.selected());
+      const left = this.uncheckedParameters().length;
+      this.notice.set({
+        kind: 'ok',
+        text: `Approved ${res.parameters.length} parameters.${left ? ` ${left} still not checked.` : ''}`,
+      });
+    } catch (err) {
+      if (err instanceof ApiClientError && err.status === 409) {
+        this.notice.set({
+          kind: 'error',
+          text: 'Someone changed or approved one of these parameters, so nothing was approved. Reload and check them again.',
+          reload: true,
+        });
+      } else {
+        // The answer may have been lost after the server saved it, so do not claim either way.
+        this.notice.set({
+          kind: 'error',
+          text: `${errorText(err, 'Could not approve the ranges.')} Reload to see which are approved.`,
+          reload: true,
+        });
+      }
+    } finally {
+      this.approveAllOpen.set(false);
       this.approving.set(false);
     }
   }

@@ -123,3 +123,7 @@ export interface ApproveRangesRequest {
   expected_revision: number;
   base_signature?: string;
 }
+
+export interface ApproveTestRangesRequest {
+  parameters: { parameter_id: string; expected_revision: number; base_signature: string }[];
+}
