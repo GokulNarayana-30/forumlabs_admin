@@ -83,14 +83,14 @@ describe('CampaignsListComponent', () => {
   it('shows the notice passed from the editor and refreshes quietly while a campaign is still moving', () => {
     vi.useFakeTimers();
     try {
-      history.replaceState({ notice: 'Queued. Sending starts within about a minute.' }, '');
+      history.replaceState({ notice: 'Sending has started.' }, '');
       mockCampaignsService.listCampaigns.mockReturnValue(
         of({ campaigns: [{ ...mockCampaigns[0], status: 'scheduled' }] }),
       );
       const f = TestBed.createComponent(CampaignsListComponent);
       f.detectChanges();
       expect(f.nativeElement.querySelector('[data-testid="list-notice"]').textContent).toContain(
-        'Queued',
+        'Sending has started',
       );
 
       const before = mockCampaignsService.listCampaigns.mock.calls.length;

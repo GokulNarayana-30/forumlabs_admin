@@ -80,10 +80,12 @@ export interface UpdateCampaignDto {
   onQuietHours?: 'defer' | 'skip';
 }
 
-/** What POST /staff/campaigns/{id}/estimate returns: the eligible count only. */
+/** What POST /staff/campaigns/{id}/estimate returns: counts only, never who. */
 export interface AudienceEstimateDto {
   estimated_count: number;
   estimatedCount?: number;
+  /** People who match but would get no push, per reason code. */
+  skip_reasons?: Record<string, number>;
 }
 
 export interface CampaignPlatformPreview {
@@ -125,6 +127,10 @@ export interface CampaignCountsDto {
 export interface CampaignReportDto {
   campaign: CampaignItem;
   counts: CampaignCountsDto;
+  /** People who got no push, per reason code. */
+  skip_reasons?: Record<string, number>;
+  /** Customers who have the offer in the app's notification box, with or without a push. */
+  inbox_count?: number;
   test_sends: TestSendLogItem[];
 }
 

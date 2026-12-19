@@ -198,6 +198,30 @@ describe('CampaignEditorComponent', () => {
       expect(q('estimate-count')?.textContent).toContain('3,200');
       expect(q('estimate-within-threshold')).toBeTruthy();
       expect(q('estimate-needs-approval')).toBeNull();
+      expect(q('estimate-not-reached')).toBeNull(); // an older API sends no reasons
+    });
+
+    it('says before sending how many will not get it, why, and who still finds it in the box', async () => {
+      await create();
+      fill();
+      svc.estimateAudience.mockReturnValue(
+        of({
+          estimated_count: 3,
+          skip_reasons: { no_live_device: 2, no_consent: 16, weekly_cap_exceeded: 1 },
+        }),
+      );
+      component.estimateAudience();
+      fixture.detectChanges();
+      const words = q('estimate-not-reached')?.textContent?.replace(/\s+/g, ' ');
+      expect(words).toContain('16 have not agreed to offers');
+      expect(words).toContain('2 have no phone with notifications on');
+      expect(words).toContain('1 already had the most offers for one week');
+      expect(words).toContain('3 of them will still find it in the notification box');
+
+      // A changed form clears the old numbers with the estimate.
+      component.onFormChange();
+      fixture.detectChanges();
+      expect(q('estimate-not-reached')).toBeNull();
     });
 
     it('an estimate above the policy threshold says approval will be needed (and 5,000 itself does not)', async () => {
@@ -494,7 +518,7 @@ describe('CampaignEditorComponent', () => {
       component.form.sendOption = 'now';
       component.scheduleOrSend();
       expect(router.navigate).toHaveBeenCalledWith(['/marketing/campaigns'], {
-        state: { notice: expect.stringContaining('Sending starts within about a minute') },
+        state: { notice: expect.stringContaining('Sending has started') },
       });
 
       svc.scheduleCampaign.mockReturnValue(of({ status: 'pending_approval' }));
@@ -689,7 +713,7 @@ describe('CampaignEditorComponent', () => {
       component.scheduleOrSend();
       expect(svc.scheduleCampaign).toHaveBeenCalledWith('cmp-1', {});
       expect(notice()).toContain('this will be sent tomorrow at 10:00 AM');
-      expect(notice()).not.toContain('within about a minute');
+      expect(notice()).not.toContain('Sending has started');
     });
 
     it('early in the morning it says today, not tomorrow', async () => {

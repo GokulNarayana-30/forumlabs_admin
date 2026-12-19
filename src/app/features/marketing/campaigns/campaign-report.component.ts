@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, inject, signal } from '@angular/core';
+import { Component, OnInit, OnDestroy, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { interval, Subscription } from 'rxjs';
@@ -10,6 +10,7 @@ import {
   CampaignReportDto,
   CampaignRecipientsPageDto,
 } from './campaigns.service';
+import { skipReasonLabel, skipReasonLines } from './skip-reasons';
 
 @Component({
   selector: 'app-campaign-report',
@@ -30,6 +31,10 @@ export class CampaignReportComponent implements OnInit, OnDestroy {
   /** Why the report or the recipient page could not load; null when both loaded. */
   readonly errorMessage = signal<string | null>(null);
   readonly recipientsError = signal<string | null>(null);
+
+  /** Why people got no push, in words. Empty while nobody was skipped, or with an older API. */
+  readonly notReached = computed(() => skipReasonLines(this.report()?.skip_reasons));
+  readonly reasonLabel = skipReasonLabel;
 
   readonly isPolling = signal<boolean>(false);
   private pollSubscription: Subscription | null = null;

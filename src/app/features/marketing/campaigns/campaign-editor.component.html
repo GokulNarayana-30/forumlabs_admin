@@ -436,10 +436,26 @@
         @if (estimate()) {
           <div class="p-4 rounded-xl border bg-primary-50/50 border-primary-200">
             <div class="text-sm font-semibold text-primary-900">
-              Estimated Reach:
               <span data-testid="estimate-count">{{ estimate()!.estimated_count | number }}</span>
-              recipients
+              {{ estimate()!.estimated_count === 1 ? 'person' : 'people' }} will get this on their
+              phone
             </div>
+            @if (notReached().length > 0) {
+              <div data-testid="estimate-not-reached" class="text-xs text-surface-700 mt-2">
+                <p>Others match this audience but will not get it on their phone:</p>
+                <ul class="list-disc pl-5 mt-1 space-y-0.5">
+                  @for (line of notReached(); track line.code) {
+                    <li>{{ line.count | number }} {{ line.text }}</li>
+                  }
+                </ul>
+                @if (stillInBox() > 0) {
+                  <p class="mt-1">
+                    {{ stillInBox() | number }} of them will still find it in the notification box
+                    of the app.
+                  </p>
+                }
+              </div>
+            }
             @if (policy()) {
               @if (requiresApproval()) {
                 <div

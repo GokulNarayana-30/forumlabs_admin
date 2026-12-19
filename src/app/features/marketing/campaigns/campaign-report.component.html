@@ -81,6 +81,35 @@
       </div>
     </div>
 
+    <!-- 2. Who got it and why the others did not, in plain words -->
+    @if (notReached().length > 0 || report()!.inbox_count) {
+      <div
+        data-testid="delivery-summary"
+        class="bg-white p-6 rounded-xl border border-surface-200 shadow-sm text-sm text-surface-700 space-y-2"
+      >
+        <h2 class="text-base font-semibold text-surface-900">Who got this offer</h2>
+        <p>
+          <strong>{{ report()!.counts.sent | number }}</strong>
+          {{ report()!.counts.sent === 1 ? 'person' : 'people' }} got it on their phone.
+        </p>
+        @if (report()!.inbox_count) {
+          <p data-testid="inbox-count">
+            <strong>{{ report()!.inbox_count | number }}</strong>
+            {{ report()!.inbox_count === 1 ? 'person has' : 'people have' }} it in the notification
+            box of the app.
+          </p>
+        }
+        @if (notReached().length > 0) {
+          <p>These people did not get it on their phone:</p>
+          <ul class="list-disc pl-5 space-y-0.5">
+            @for (line of notReached(); track line.code) {
+              <li data-testid="skip-reason-line">{{ line.count | number }} {{ line.text }}</li>
+            }
+          </ul>
+        }
+      </div>
+    }
+
     <!-- 3. Test Sends Audit Log -->
     @if (report()?.test_sends && report()!.test_sends.length > 0) {
       <div class="bg-white p-6 rounded-xl border border-surface-200 shadow-sm space-y-4">
@@ -142,7 +171,7 @@
               <tr>
                 <th class="px-6 py-3.5">User ID</th>
                 <th class="px-6 py-3.5">Status</th>
-                <th class="px-6 py-3.5">Skip Reason</th>
+                <th class="px-6 py-3.5">Why Not</th>
                 <th class="px-6 py-3.5">Result</th>
                 <th class="px-6 py-3.5">Sent At</th>
               </tr>
@@ -160,14 +189,14 @@
                     ></ui-tag>
                   </td>
                   <td class="px-6 py-4 text-xs text-surface-600">
-                    {{ rec.skip_reason || '—' }}
+                    {{ reasonLabel(rec.skip_reason) }}
                   </td>
                   <td class="px-6 py-4 text-xs font-mono text-surface-600">
                     {{ rec.result || '—' }}
                   </td>
                   <td class="px-6 py-4 text-xs text-surface-500">
                     @if (rec.sent_at) {
-                      <span>{{ rec.sent_at | date: 'dd MMM, hh:mm:ss a' }}</span>
+                      <span>{{ rec.sent_at | date: 'dd MMM, hh:mm:ss a' : '+0530' }} IST</span>
                     } @else {
                       <span>—</span>
                     }

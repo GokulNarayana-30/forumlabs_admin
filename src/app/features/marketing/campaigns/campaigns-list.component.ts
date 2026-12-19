@@ -50,7 +50,7 @@ export class CampaignsListComponent implements OnInit {
     const fromEditor = (history.state as { notice?: unknown } | null)?.notice;
     if (typeof fromEditor === 'string') this.notice.set(fromEditor);
     this.loadCampaigns();
-    // A queued campaign moves scheduled -> sending -> sent on the server within a minute or two.
+    // A campaign being sent moves scheduled -> sending -> sent on the server.
     // Refresh quietly (no spinner) while any row is still moving, so the user sees it happen.
     const timer = setInterval(() => {
       if (this.campaigns().some((c) => c.status === 'scheduled' || c.status === 'sending'))

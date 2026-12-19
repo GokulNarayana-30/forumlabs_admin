@@ -13,9 +13,9 @@ import {
   SendWindow,
   clockLabel,
   heldUntil,
-  nextDispatch,
   sendTimeLabel,
 } from './send-window';
+import { skipReasonLines, stillInBoxCount } from './skip-reasons';
 import {
   CampaignsService,
   CampaignItem,
@@ -119,6 +119,10 @@ export class CampaignEditorComponent implements OnInit {
     const policy = this.policy();
     return est !== null && policy !== null && est.estimated_count > policy.approval_threshold;
   });
+
+  /** Who matches but gets no push, in words, so a small number explains itself before sending. */
+  readonly notReached = computed(() => skipReasonLines(this.estimate()?.skip_reasons));
+  readonly stillInBox = computed(() => stillInBoxCount(this.estimate()?.skip_reasons));
 
   /** The push configuration state from policy.push_connected. */
   readonly pushStateMessage = computed(() => {
@@ -588,7 +592,7 @@ export class CampaignEditorComponent implements OnInit {
     const later = this.form.sendOption === 'later';
     if (later && this.scheduleProblem()) return null;
     const chosen = istInputToInstant(`${this.form.sendAtDate}T${this.form.sendAtTime}`);
-    const due = later && chosen ? Date.parse(chosen) : nextDispatch(now);
+    const due = later && chosen ? Date.parse(chosen) : now;
     const held = heldUntil(due, window);
     if (held === null) return null;
     return {
@@ -635,8 +639,8 @@ export class CampaignEditorComponent implements OnInit {
     this.campaignsService.scheduleCampaign(campaignId, sendAt ? { sendAt } : {}).subscribe({
       next: (campaign) => {
         this.scheduling.set(false);
-        // Send Now only queues the campaign; the server picks it up on its next minute tick. Say so on
-        // the list instead of dropping the user there with no sign that anything happened.
+        // The server starts sending as soon as this is saved. Say so on the list instead of dropping the
+        // user there with no sign that anything happened.
         const outside = this.outsideHours(Date.now());
         const notice =
           campaign.status === 'pending_approval'
@@ -647,7 +651,7 @@ export class CampaignEditorComponent implements OnInit {
                 : `Queued, but it will not reach anyone. ${outside.rule}, and this campaign is set to skip other times.`
               : sendAt
                 ? 'Scheduled. It will be sent at the chosen time.'
-                : 'Queued. Sending starts within about a minute. This list refreshes by itself; the status changes to Sending, then Sent.';
+                : 'Sending has started. Phones that are on get it within seconds. This list refreshes by itself; the status changes to Sending, then Sent.';
         this.router.navigate(['/marketing/campaigns'], { state: { notice } });
       },
       error: (err) => {

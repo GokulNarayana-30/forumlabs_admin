@@ -1,10 +1,4 @@
-import {
-  DEFAULT_SEND_WINDOW,
-  clockLabel,
-  heldUntil,
-  nextDispatch,
-  sendTimeLabel,
-} from './send-window';
+import { DEFAULT_SEND_WINDOW, clockLabel, heldUntil, sendTimeLabel } from './send-window';
 
 const ist = (wall: string) => Date.parse(`${wall}:00+05:30`);
 
@@ -35,9 +29,9 @@ describe('send window (offers go out 10:00 to 20:00 IST)', () => {
     expect(held('2026-12-18T18:00', narrow)).toBe(ist('2026-12-19T11:30'));
   });
 
-  it('Send Now counts from the next whole minute, when the server picks it up', () => {
-    expect(nextDispatch(ist('2026-12-18T19:58') + 30_000)).toBe(ist('2026-12-18T19:59'));
-    expect(nextDispatch(ist('2026-12-18T19:59') + 1_000)).toBe(ist('2026-12-18T20:00'));
+  it('the last minute before closing is still open to its last second', () => {
+    expect(heldUntil(ist('2026-12-18T19:59') + 59_000, DEFAULT_SEND_WINDOW)).toBeNull();
+    expect(heldUntil(ist('2026-12-18T20:00'), DEFAULT_SEND_WINDOW)).toBe(ist('2026-12-19T10:00'));
   });
 
   it('says times the way staff do', () => {

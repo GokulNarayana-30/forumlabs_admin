@@ -1,7 +1,7 @@
 /**
  * When a push campaign really goes out. Offers are delivered only inside an IST window (10:00 to 20:00;
  * a super admin may narrow it). The server moves anything outside it to the next opening, so this screen
- * says so instead of promising "within a minute". The server decides; this mirrors
+ * says so instead of promising to send now. The server decides; this mirrors
  * `nextPermittedMarketingWindowStart` in apps/api only to tell the staff member beforehand.
  */
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
@@ -28,11 +28,6 @@ export function clockLabel(time: string): string {
   const hours = Math.floor(total / 60);
   const minutes = String(total % 60).padStart(2, '0');
   return `${hours % 12 || 12}:${minutes} ${hours < 12 ? 'AM' : 'PM'}`;
-}
-
-/** "Send Now" is picked up at the server's next whole minute, so that is the time the window applies to. */
-export function nextDispatch(now: number): number {
-  return (Math.floor(now / MINUTE_MS) + 1) * MINUTE_MS;
 }
 
 /** The instant a send due at `due` is held until, or null when the window is open then. */

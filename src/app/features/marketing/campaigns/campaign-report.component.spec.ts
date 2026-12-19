@@ -111,6 +111,34 @@ describe('CampaignReportComponent', () => {
     expect(q('stat-queued')?.textContent).toContain('0');
   });
 
+  it('says in plain words who got it and why the others did not, the most common reason first', async () => {
+    mockCampaignsService.getReport.mockReturnValue(
+      of({
+        ...mockReport,
+        counts: { queued: 0, sent: 3, failed: 0, skipped: 19 },
+        skip_reasons: { no_live_device: 3, no_consent: 16 },
+        inbox_count: 6,
+      }),
+    );
+    await create();
+    const words = q('delivery-summary')?.textContent?.replace(/\s+/g, ' ');
+    expect(words).toContain('3 people got it on their phone.');
+    expect(words).toContain('6 people have it in the notification box of the app.');
+    const lines = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid="skip-reason-line"]'),
+    ).map((line) => line.textContent?.trim());
+    expect(lines).toEqual([
+      '16 have not agreed to offers',
+      '3 have no phone with notifications on',
+    ]);
+  });
+
+  it('an older API without reasons still shows the report, with no empty summary', async () => {
+    await create();
+    expect(q('delivery-summary')).toBeNull();
+    expect(q('stat-sent')?.textContent).toContain('1,420');
+  });
+
   it('renders the test send log from the real fields, in IST', async () => {
     await create();
     const rows = (fixture.nativeElement as HTMLElement).querySelectorAll(
@@ -129,7 +157,9 @@ describe('CampaignReportComponent', () => {
     );
     expect(rows.length).toBe(2);
     expect(rows[0].textContent).toContain('usr-1001');
-    expect(rows[1].textContent).toContain('no_consent');
+    expect(rows[0].textContent).toContain('03:30:05 PM IST'); // 10:00:05Z
+    expect(rows[1].textContent).toContain('Has not agreed to offers');
+    expect(rows[1].textContent).not.toContain('no_consent');
     expect(text()).not.toContain('canary@example.com');
     expect(text()).not.toContain('+919876543210');
   });
