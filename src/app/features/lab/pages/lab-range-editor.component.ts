@@ -483,7 +483,7 @@ function flagLabel(flag: LabResultFlag | null): { text: string; severity: string
               <ui-card>
                 <ui-card-header
                   title="Reference bands"
-                  subtitle="A patient gets the narrowest matching band for their sex and age at collection; a text-only band (for example 'No paediatric interval set') is reported as not assessed."
+                  subtitle="A patient gets the narrowest matching band for their sex and age at collection; a text-only band (for example 'No paediatric interval set') is reported as not assessed. On the report, a | starts a new line: Normal < 150 | High >= 150."
                   [count]="rows().length"
                 />
 
