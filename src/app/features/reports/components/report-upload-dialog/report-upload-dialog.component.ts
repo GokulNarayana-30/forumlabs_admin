@@ -21,27 +21,26 @@ export class ReportUploadDialogComponent {
   @Input() orderId = '';
   @Input() patientId = '';
   @Input() patientName = '';
+  /** Stands in for the report number when the paper has none, as for partner labs. */
+  @Input() patientCode = '';
+  @Input() bookingRef = '';
+  /** Set when a released report left these tests out: only their report is wanted. */
+  @Input() missingTests: string[] = [];
   @Input() visible = false;
 
   @Output() visibleChange = new EventEmitter<boolean>();
   @Output() intakeSuccess = new EventEmitter<AddReportResult>();
 
-  readonly mode = signal<'upload' | 'link'>('upload');
   readonly regNo = signal<string>('');
-  readonly linkUrl = signal<string>('');
   readonly selectedFile = signal<File | null>(null);
   readonly fileError = signal<string>('');
   readonly errorMessage = signal<string>('');
   readonly submitting = signal<boolean>(false);
 
-  setMode(newMode: 'upload' | 'link'): void {
-    this.mode.set(newMode);
-    this.errorMessage.set('');
-  }
-
+  /** Empty is fine: the patient ID is sent instead. */
   isRegNoValid(): boolean {
     const val = this.regNo().trim();
-    return REG_NO_REGEX.test(val);
+    return val === '' || REG_NO_REGEX.test(val);
   }
 
   onFileInputChange(event: Event): void {
@@ -66,10 +65,7 @@ export class ReportUploadDialogComponent {
     if (!this.isRegNoValid() || this.submitting()) {
       return false;
     }
-    if (this.mode() === 'upload') {
-      return this.selectedFile() !== null && !this.fileError();
-    }
-    return this.linkUrl().trim().length > 0 && this.linkUrl().trim().length <= 2000;
+    return this.selectedFile() !== null && !this.fileError();
   }
 
   async submit(): Promise<void> {
@@ -81,22 +77,18 @@ export class ReportUploadDialogComponent {
     this.errorMessage.set('');
 
     try {
-      const reg = this.regNo().trim();
-      let res: AddReportResult;
-
-      if (this.mode() === 'upload') {
-        const file = this.selectedFile()!;
-        res = await this.reportsService.uploadReport(this.orderId, this.patientId, reg, file);
-      } else {
-        const link = this.linkUrl().trim();
-        res = await this.reportsService.linkReport(this.orderId, this.patientId, reg, link);
-      }
+      const res = await this.reportsService.uploadReport(
+        this.orderId,
+        this.patientId,
+        this.regNo().trim() || this.patientCode,
+        this.selectedFile()!,
+      );
 
       if (res.kind === 'report_added' || res.kind === 'report_unchanged') {
         this.intakeSuccess.emit(res);
         this.close();
       } else {
-        // Refusal kind: report_file_rejected, report_link_rejected, report_not_allowed, patient_not_on_order
+        // Refusal kind: report_file_rejected, report_not_allowed, patient_not_on_order
         const reason = res.reason ? ` (${res.reason})` : '';
         this.errorMessage.set(`Report rejected: ${res.kind}${reason}`);
       }
@@ -114,9 +106,7 @@ export class ReportUploadDialogComponent {
   }
 
   private reset(): void {
-    this.mode.set('upload');
     this.regNo.set('');
-    this.linkUrl.set('');
     this.selectedFile.set(null);
     this.fileError.set('');
     this.errorMessage.set('');

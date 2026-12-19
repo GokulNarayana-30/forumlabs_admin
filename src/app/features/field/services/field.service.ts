@@ -57,6 +57,8 @@ export interface FieldVisit {
   total_paise: number;
   slot_starts_at: string;
   slot_ends_at: string;
+  /** The customer's own mobile number, when they saved one. */
+  contact_phone?: string | null;
   address: FieldVisitAddress;
   patients: FieldVisitPatient[];
   tests: FieldVisitTest[];

@@ -139,7 +139,7 @@ describe('LabRangeEditorComponent (/lab/setup/ranges/:catalogItemId)', () => {
 
     const text = fixture.nativeElement.textContent as string;
     expect(text).not.toContain('Approve ranges');
-    expect(text).toContain('Requires an explicit Pathologist role');
+    expect(text).toContain('Only someone with the Pathologist role can approve');
   });
 
   it('calls approveParameterRanges with expected_revision + base_signature and surfaces 409 stale-revision banner', async () => {

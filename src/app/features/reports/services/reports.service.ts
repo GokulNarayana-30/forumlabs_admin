@@ -32,6 +32,14 @@ export interface StaffReportQueueItem {
   };
 }
 
+/** What the report number stands for: on our own lab's reports it is the signing doctor's registration. */
+export function reportNumberText(
+  item: Pick<StaffReportQueueItem, 'reg_no' | 'source'> | null | undefined,
+): string {
+  if (!item?.reg_no) return '-';
+  return item.source === 'lab' ? `Doctor reg. ${item.reg_no}` : item.reg_no;
+}
+
 export interface LabLinkProblem {
   order_id: string;
   booking_ref: string;
@@ -79,6 +87,33 @@ export interface StaffReportReleased {
   report_id: string;
   version: number;
   order_status: string;
+  /** Paid tests that no released report covers yet: the booking stays open for them. */
+  tests_without_report?: string[];
+}
+
+/** A booking that stays open because a released report leaves out a paid test. */
+export interface LeftOutItem {
+  order_id: string;
+  booking_ref: string;
+  status: string;
+  slot_date: string;
+  /** Everyone on the booking has a report, so it can be finished without these tests. */
+  can_finish: boolean;
+  patients: LeftOutPatient[];
+}
+
+export interface LeftOutPatient {
+  patient_id: string;
+  name: string;
+  patient_code: string;
+  tests: { key: string; name: string }[];
+}
+
+export type FinishWithoutTestsReason = 'refunded' | 'not_done' | 'result_given_another_way';
+
+export interface FinishWithoutTestsResult {
+  kind: 'booking_finished' | 'finish_refused';
+  reason?: 'nothing_open' | 'person_without_report' | 'tests_changed';
 }
 
 export interface StaffReportWithdrawn {
@@ -106,6 +141,24 @@ export class ReportsService {
       this.api.get<StaffReportQueueItem[]>('/staff/reports/queue', {
         params: { stage },
       }),
+    );
+  }
+
+  async getLeftOut(): Promise<LeftOutItem[]> {
+    return firstValueFrom(this.api.get<LeftOutItem[]>('/staff/reports/left-out'));
+  }
+
+  async finishWithoutTests(
+    item: LeftOutItem,
+    reason: FinishWithoutTestsReason,
+  ): Promise<FinishWithoutTestsResult> {
+    const keys = item.patients.flatMap((patient) => patient.tests.map((test) => test.key));
+    return firstValueFrom(
+      this.api.post<FinishWithoutTestsResult>(
+        `/staff/orders/${item.order_id}/finish-without-tests`,
+        { reason_code: reason, test_keys: [...new Set(keys)] },
+        { idempotent: true },
+      ),
     );
   }
 

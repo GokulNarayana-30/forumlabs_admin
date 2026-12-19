@@ -4,6 +4,7 @@ import { ReportsDashboardComponent } from './reports-dashboard.component';
 import { ReportsService, StaffReportQueueItem } from '../../services/reports.service';
 import { StaffStateService } from '../../../../core/state/staff-state.service';
 import { signal } from '@angular/core';
+import { ToastService } from '../../../../shared/ui';
 
 describe('ReportsDashboardComponent', () => {
   let fixture: ComponentFixture<ReportsDashboardComponent>;
@@ -55,6 +56,8 @@ describe('ReportsDashboardComponent', () => {
         return Promise.resolve([]);
       }),
       getLabLink: vi.fn().mockResolvedValue({ kind: 'lab_link', enabled: true, problems: [] }),
+      getLeftOut: vi.fn().mockResolvedValue([]),
+      finishWithoutTests: vi.fn(),
       getOrder: vi.fn(),
       uploadReport: vi.fn(),
       linkReport: vi.fn(),
@@ -70,6 +73,7 @@ describe('ReportsDashboardComponent', () => {
         email: 'approver@forumlabs.in',
         roles: ['report_approver'],
       }),
+      roles: signal<string[]>(['lab_staff', 'report_approver']),
       hasRole: vi.fn().mockReturnValue(true),
     };
 
@@ -147,6 +151,12 @@ describe('ReportsDashboardComponent', () => {
     expect(component.activeTab()).toBe('intake');
   });
 
+  it('opens on the approval tab for someone who only approves', () => {
+    mockStaffStateService.roles.set(['report_approver']);
+    const approver = TestBed.createComponent(ReportsDashboardComponent).componentInstance;
+    expect(approver.activeTab()).toBe('approval');
+  });
+
   it('refresh reloads both queues', async () => {
     mockReportsService.getQueues.mockClear();
     await component.loadQueues();
@@ -208,5 +218,79 @@ describe('ReportsDashboardComponent', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
       'Not included in this report: External Scan',
     );
+  });
+
+  describe('paid tests that a released report left out', () => {
+    const leftOut = {
+      order_id: 'ord-7',
+      booking_ref: 'BK-1007',
+      status: 'processing',
+      slot_date: '2026-12-18',
+      can_finish: true,
+      patients: [
+        {
+          patient_id: 'pat-7',
+          name: 'Asha Rao',
+          patient_code: 'P07',
+          tests: [{ key: 't-1', name: 'TSH' }],
+        },
+      ],
+    };
+    const el = () => fixture.nativeElement as HTMLElement;
+    const tab = () => el().querySelector<HTMLButtonElement>('[data-testid="tab-left-out"]');
+    const load = async () => {
+      await component.loadQueues();
+      fixture.detectChanges();
+    };
+
+    it('lists them in their own tab, with the number on it', async () => {
+      mockReportsService.getLeftOut.mockResolvedValue([leftOut]);
+      await load();
+      expect(tab()?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Paid, no report 1');
+      tab()!.click();
+      fixture.detectChanges();
+      expect(el().querySelector('[data-testid="left-out-row"]')?.textContent).toContain('TSH');
+
+      component.searchQuery.set('nobody');
+      fixture.detectChanges();
+      expect(el().textContent).toContain('No booking matches your search.');
+      component.searchQuery.set('tsh');
+      fixture.detectChanges();
+      expect(el().querySelectorAll('[data-testid="left-out-row"]').length).toBe(1);
+    });
+
+    it('hides the tab while the server does not have the list, and keeps the queues', async () => {
+      component.leftOut.set(null);
+      mockReportsService.getLeftOut.mockRejectedValue({ status: 404 });
+      await load();
+      expect(tab()).toBeNull();
+      expect(component.intakeQueue().length).toBe(1);
+    });
+
+    it('opens the upload window for the missing tests only, and for all tests again later', () => {
+      component.openAddMissingReport({ item: leftOut, patient: leftOut.patients[0]! });
+      expect(component.missingTests()).toEqual(['TSH']);
+      expect(component.selectedIntakeItem()?.order_id).toBe('ord-7');
+      expect(component.uploadDialogVisible()).toBe(true);
+      component.openAddReport(mockIntakeItems[0]!);
+      expect(component.missingTests()).toEqual([]);
+    });
+
+    it('warns right after a release that leaves a paid test out', () => {
+      const add = vi.spyOn(fixture.debugElement.injector.get(ToastService), 'add');
+      const released = {
+        kind: 'report_released' as const,
+        report_id: 'rep-2',
+        version: 1,
+        order_status: 'processing',
+      };
+      component.onReleaseSuccess({ ...released, tests_without_report: [] });
+      expect(add.mock.calls.some(([m]) => m.severity === 'warn')).toBe(false);
+      component.onReleaseSuccess({ ...released, tests_without_report: ['TSH'] });
+      expect(add.mock.calls.at(-1)?.[0]).toMatchObject({
+        severity: 'warn',
+        detail: expect.stringContaining('TSH'),
+      });
+    });
   });
 });

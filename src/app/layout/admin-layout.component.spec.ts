@@ -264,10 +264,10 @@ describe('AdminLayoutComponent', () => {
     const labels = component.navItems().map((i: { label: string }) => i.label);
     expect(labels).toEqual([
       'Overview',
-      'Bookings',
-      'Patient Search',
       'Dispatch',
+      'Bookings',
       'Slots',
+      'Patient Search',
       'Samples',
     ]);
   });
@@ -399,9 +399,10 @@ describe('AdminLayoutComponent', () => {
     expect(badge).toBeTruthy();
     expect(badge.textContent?.trim()).toBe('4');
     expect(component.navItems().map((i) => i.label)).toEqual([
+      'Bookings',
+      'Tickets',
       'Patient Search',
       'Account Deletions',
-      'Tickets',
     ]);
   });
 

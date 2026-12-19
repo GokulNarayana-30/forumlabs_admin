@@ -57,7 +57,7 @@
   <!-- Table -->
   <ui-card *ngIf="!isLoading() && tubes().length > 0">
     <div [class]="tableStyles.wrap">
-      <table [class]="tableStyles.table">
+      <table role="table" [class]="tableStyles.table + ' admin-phone-cards'">
         <thead [class]="tableStyles.thead">
           <tr>
             <th [class]="tableStyles.th">Tube Code</th>
@@ -70,30 +70,54 @@
             <th [class]="tableStyles.thRight">Action</th>
           </tr>
         </thead>
-        <tbody [class]="tableStyles.tbody">
-          <tr *ngFor="let tube of tubes()" [class]="tableStyles.tr">
-            <td [class]="tableStyles.td + ' font-mono text-xs font-medium text-surface-900'">
+        <tbody role="rowgroup" [class]="tableStyles.tbody">
+          <tr role="row" *ngFor="let tube of tubes()" [class]="tableStyles.tr">
+            <td
+              role="cell"
+              data-label="Tube Code"
+              [class]="tableStyles.td + ' font-mono text-xs font-medium text-surface-900'"
+            >
               {{ tube.bottle_barcode ?? tube.tube_code }}
             </td>
-            <td [class]="tableStyles.td + ' font-mono text-xs text-surface-800'">
+            <td
+              role="cell"
+              data-label="Booking Ref"
+              [class]="tableStyles.td + ' font-mono text-xs text-surface-800'"
+            >
               {{ tube.booking_ref }}
             </td>
-            <td [class]="tableStyles.td + ' text-xs text-surface-900'">
+            <td
+              role="cell"
+              data-label="Patient"
+              [class]="tableStyles.td + ' text-xs text-surface-900'"
+            >
               {{ tube.patient_label }}
             </td>
-            <td [class]="tableStyles.td + ' text-xs text-surface-800'">
+            <td
+              role="cell"
+              data-label="Test"
+              [class]="tableStyles.td + ' text-xs text-surface-800'"
+            >
               {{ tube.test_name }}
             </td>
-            <td [class]="tableStyles.td + ' text-xs text-surface-700'">
+            <td
+              role="cell"
+              data-label="Phlebotomist"
+              [class]="tableStyles.td + ' text-xs text-surface-700'"
+            >
               {{ tube.collector?.display_name || 'Unassigned' }}
             </td>
-            <td [class]="tableStyles.td + ' text-xs text-surface-700 tabular-nums'">
+            <td
+              role="cell"
+              data-label="Collected At"
+              [class]="tableStyles.td + ' text-xs text-surface-700 tabular-nums'"
+            >
               {{ formatDate(tube.collected_at) }}
             </td>
-            <td [class]="tableStyles.td">
+            <td role="cell" data-label="Status" [class]="tableStyles.td">
               <ui-status-badge [status]="tube.status" />
             </td>
-            <td [class]="tableStyles.tdRight">
+            <td role="cell" data-label="Action" [class]="tableStyles.tdRight">
               <button
                 type="button"
                 (click)="handleSelect(tube.tube_code)"

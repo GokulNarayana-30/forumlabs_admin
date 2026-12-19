@@ -2,12 +2,14 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BookingDetailDrawerComponent } from './booking-detail-drawer.component';
 import { BookingsService, StaffOrderView } from '../../services/bookings.service';
 import { DoctorsService } from '../../../doctors/doctors.service';
+import { StaffStateService } from '../../../../core/state/staff-state.service';
 
 describe('BookingDetailDrawerComponent', () => {
   let fixture: ComponentFixture<BookingDetailDrawerComponent>;
   let component: BookingDetailDrawerComponent;
   let mockBookingsService: any;
   let mockDoctorsService: any;
+  let roles: string[];
 
   const mockDetail: StaffOrderView = {
     order_id: 'order-1',
@@ -72,6 +74,7 @@ describe('BookingDetailDrawerComponent', () => {
   };
 
   beforeEach(async () => {
+    roles = ['booking_dispatch'];
     mockBookingsService = {
       getOrderDetail: vi.fn().mockResolvedValue(mockDetail),
     };
@@ -92,6 +95,10 @@ describe('BookingDetailDrawerComponent', () => {
       providers: [
         { provide: BookingsService, useValue: mockBookingsService },
         { provide: DoctorsService, useValue: mockDoctorsService },
+        {
+          provide: StaffStateService,
+          useValue: { hasRole: (...wanted: string[]) => wanted.some((r) => roles.includes(r)) },
+        },
       ],
     }).compileComponents();
 
@@ -171,9 +178,92 @@ describe('BookingDetailDrawerComponent', () => {
     expect(el.textContent).toContain('Assigned');
     expect(el.textContent).not.toContain('order_confirmed');
     expect(el.textContent).not.toContain('phlebotomist_assigned');
-    expect(el.textContent).toContain('system');
+    expect(el.textContent).toContain('By System');
     expect(el.textContent).toContain('Assigned');
-    expect(el.textContent).toContain('usr-dispatch-1');
+    // Never an id: an older server sends no names.
+    expect(el.textContent).toContain('By Staff');
+    expect(el.textContent).not.toContain('usr-dispatch-1');
+    expect(el.querySelector('[data-testid="booking-phone"]')).toBeNull();
+    expect(el.querySelector('[data-testid="booking-phlebotomist"]')).toBeNull();
+  });
+
+  it('shows who to call, who goes there, and where each sample and report is', async () => {
+    const text = (id: string) =>
+      (fixture.nativeElement as HTMLElement)
+        .querySelector(`[data-testid="${id}"]`)
+        ?.textContent?.replace(/\s+/g, ' ')
+        .trim();
+    const show = async (over: Partial<StaffOrderView>) => {
+      mockBookingsService.getOrderDetail.mockResolvedValue({ ...mockDetail, ...over });
+      await component.loadDetail();
+      fixture.detectChanges();
+    };
+
+    await show({
+      contact_phone: '+919800000001',
+      phlebotomist: { user_id: 'u1', name: 'Kumar', accepted_at: null },
+      events: [{ ...mockDetail.events[1]!, actor_name: 'Meena', phlebotomist_name: 'Kumar' }],
+    });
+    expect(text('booking-phone')).toContain('+919800000001');
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="booking-phone"] a').getAttribute('href'),
+    ).toBe('tel:+919800000001');
+    expect(text('booking-phlebotomist')).toBe('PhlebotomistKumarHas not accepted yet');
+    expect(fixture.nativeElement.textContent).toContain('By Meena');
+    expect(fixture.nativeElement.textContent).toContain('Phlebotomist: Kumar');
+    expect(text('patient-report')).toBeUndefined();
+
+    await show({ phlebotomist: null });
+    expect(text('booking-phlebotomist')).toBe('PhlebotomistNot assigned yet');
+
+    const sample = {
+      patient_id: 'p-uuid-1',
+      attempt: 1,
+      code: '8901234',
+      status: 'rejected' as const,
+      collected_at: '2026-10-19T08:00:00Z',
+      handed_over_at: null,
+      received_at: null,
+      rejected_at: '2026-10-19T10:00:00Z',
+      rejection_reason: 'haemolysed',
+    };
+    await show({
+      status: 'processing',
+      phlebotomist: { user_id: 'u1', name: 'Kumar', accepted_at: '2026-10-18T08:00:00Z' },
+      samples: [
+        sample,
+        {
+          ...sample,
+          attempt: 2,
+          code: '8905678',
+          status: 'received',
+          rejected_at: null,
+          rejection_reason: null,
+        },
+        { ...sample, patient_id: 'somebody-else', code: 'OTHER' },
+      ],
+      patients: [
+        {
+          ...mockDetail.patients[0]!,
+          reports: [{ channel: 'lab', versions: [{ version: 1, status: 'draft' }] }],
+        },
+      ],
+    });
+    // The visit is over, so the acceptance no longer matters.
+    expect(text('booking-phlebotomist')).toBe('PhlebotomistKumar');
+    expect(text('patient-samples')).toBe(
+      'Samples:8905678Received at the lab8901234Rejected by the lab19 Oct, 03:30 PMHaemolysed',
+    );
+    expect(text('patient-report')).toBe('Report: Waiting for approval');
+  });
+
+  it('does not ask for the doctor or offer a lab when support opens it', async () => {
+    roles = ['support'];
+    mockBookingsService.getOrderDetail.mockResolvedValue({ ...mockDetail });
+    await component.loadDetail();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-order-doctor-tag')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="drawer-assign-lab-btn"]')).toBeNull();
   });
 
   it('emits close event when dismiss button is clicked', async () => {

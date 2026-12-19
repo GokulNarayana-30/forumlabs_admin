@@ -102,8 +102,8 @@ describe('LabVerifyQueueComponent (/lab/verify)', () => {
     fixture.detectChanges();
 
     const text = fixture.nativeElement.textContent as string;
-    expect(text).toContain('Read-only view:');
-    expect(text).toContain('super_admin alone cannot sign');
+    expect(text).toContain('View only:');
+    expect(text).toContain('A Super admin needs that role too');
     expect(text).toContain('FL-1001');
     expect(text).toContain('Complete Blood Count');
     expect(text).toContain('Liver Function');

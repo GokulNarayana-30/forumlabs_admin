@@ -183,6 +183,34 @@ describe('FieldTodayComponent', () => {
     expect(el.textContent).not.toContain('Sunita Rao');
   });
 
+  it('shows the customer phone with a Call button, and says when there is none', async () => {
+    mockFieldService.getTodayVisits.mockResolvedValue({
+      kind: 'field_visits',
+      date: '2026-10-20',
+      total_count: 3,
+      visits: [
+        { ...mockVisits[0], contact_phone: '+919800000001' },
+        { ...mockVisits[1], contact_phone: null },
+        {
+          ...mockVisits[1],
+          order_id: 'order-3',
+          status: 'cancelled',
+          contact_phone: '+919800000003',
+        },
+      ],
+    });
+    await component.loadVisits();
+    fixture.detectChanges();
+    const rows = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid="customer-phone"]'),
+    );
+    expect(rows).toHaveLength(2);
+    expect(rows[0]!.textContent).toContain('+919800000001');
+    expect(rows[0]!.querySelector('a')!.getAttribute('href')).toBe('tel:+919800000001');
+    expect(rows[1]!.textContent).toContain('No phone number on this booking');
+    expect(rows[1]!.querySelector('a')).toBeNull();
+  });
+
   it('displays prominent Accept Visit button for unaccepted visits and accepts cleanly', async () => {
     await fixture.whenStable();
     fixture.detectChanges();

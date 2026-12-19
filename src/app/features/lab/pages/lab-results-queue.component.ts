@@ -110,7 +110,10 @@ import { LabResultsService } from '../services/lab-results.service';
           </div>
         } @else {
           <div [class]="tableStyles.wrap">
-            <table aria-label="Result entry worklist" [class]="tableStyles.table">
+            <table
+              aria-label="Result entry worklist"
+              [class]="tableStyles.table + ' admin-phone-cards'"
+            >
               <thead [class]="tableStyles.thead">
                 <tr>
                   <th scope="col" [class]="tableStyles.th">Booking &amp; tubes</th>
@@ -139,7 +142,7 @@ import { LabResultsService } from '../services/lab-results.service';
                           : tableStyles.tr
                       "
                     >
-                      <td [class]="tableStyles.td">
+                      <td data-label="Booking &amp; tubes" [class]="tableStyles.td">
                         <div class="font-mono text-xs font-semibold text-surface-900">
                           {{ item.booking_ref }}
                         </div>
@@ -157,7 +160,7 @@ import { LabResultsService } from '../services/lab-results.service';
                           </div>
                         }
                       </td>
-                      <td [class]="tableStyles.td">
+                      <td data-label="Patient" [class]="tableStyles.td">
                         <ui-patient-cell
                           [name]="item.patient_name"
                           [ageLabel]="formatAge(item.age_days)"
@@ -165,7 +168,7 @@ import { LabResultsService } from '../services/lab-results.service';
                           [patientCode]="item.patient_code"
                         />
                       </td>
-                      <td [class]="tableStyles.td">
+                      <td data-label="Tests" [class]="tableStyles.td">
                         <ui-test-names [names]="displayTestNames(item)" [max]="2" />
                         @if (item.not_set_up_count > 0) {
                           <div class="mt-1 text-xs text-surface-600">
@@ -178,7 +181,7 @@ import { LabResultsService } from '../services/lab-results.service';
                           </div>
                         }
                       </td>
-                      <td [class]="tableStyles.td">
+                      <td data-label="Flags &amp; notices" [class]="tableStyles.td">
                         <div class="flex flex-wrap gap-1.5">
                           @if (item.is_correcting_released_report) {
                             <ui-status-badge
@@ -193,13 +196,13 @@ import { LabResultsService } from '../services/lab-results.service';
                           }
                         </div>
                       </td>
-                      <td [class]="tableStyles.td">
+                      <td data-label="Status" [class]="tableStyles.td">
                         <ui-status-badge
                           [status]="item.worklist_status"
                           [label]="statusLabel(item.worklist_status)"
                         />
                       </td>
-                      <td [class]="tableStyles.tdRight">
+                      <td data-label="Action" [class]="tableStyles.tdRight">
                         <a
                           [routerLink]="[
                             labBasePath() + '/results',

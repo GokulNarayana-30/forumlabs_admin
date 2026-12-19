@@ -64,7 +64,10 @@
   }
 
   <!-- Operational Metrics Cards -->
-  <div class="grid grid-cols-2 md:grid-cols-5 gap-4">
+  <div
+    class="grid grid-cols-2 gap-4"
+    [class]="todayData()?.tomorrow ? 'md:grid-cols-3 xl:grid-cols-6' : 'md:grid-cols-5'"
+  >
     <div
       (click)="activeTab.set('unassigned')"
       class="cursor-pointer p-4 rounded-2xl bg-white border border-surface-200 shadow-xs hover:border-primary-400 transition-all"
@@ -121,6 +124,27 @@
       </div>
     </div>
 
+    @if (todayData()?.tomorrow) {
+      <div
+        (click)="activeTab.set('tomorrow')"
+        class="cursor-pointer p-4 rounded-2xl bg-white border border-surface-200 shadow-xs hover:border-primary-400 transition-all"
+        [class.ring-2]="activeTab() === 'tomorrow'"
+        [class.ring-primary-500]="activeTab() === 'tomorrow'"
+      >
+        <span class="text-xs font-medium text-surface-500">Tomorrow's Visits</span>
+        <div class="mt-2 flex flex-wrap items-baseline gap-x-2">
+          <span class="text-3xl font-bold text-surface-900" data-testid="tomorrow-metric-count">
+            {{ todayData()?.counts?.tomorrow ?? 0 }}
+          </span>
+          @if (todayData()?.counts?.tomorrow_unassigned; as open) {
+            <span class="text-xs font-semibold text-amber-800" data-testid="tomorrow-unassigned">
+              {{ open }} without a phlebotomist
+            </span>
+          }
+        </div>
+      </div>
+    }
+
     <div class="p-4 rounded-2xl bg-white border border-surface-200 shadow-xs">
       <span class="text-xs font-medium text-surface-500">Phlebotomists On Duty</span>
       <div class="mt-2 flex items-baseline gap-2">
@@ -176,6 +200,19 @@
         >
           Needs New Date ({{ todayData()?.needs_new_date?.length ?? 0 }})
         </button>
+        @if (todayData()?.tomorrow; as tomorrow) {
+          <button
+            type="button"
+            (click)="activeTab.set('tomorrow')"
+            data-testid="tab-tomorrow"
+            class="text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap"
+            [class.bg-primary-50]="activeTab() === 'tomorrow'"
+            [class.text-primary-700]="activeTab() === 'tomorrow'"
+            [class.text-surface-600]="activeTab() !== 'tomorrow'"
+          >
+            Tomorrow ({{ tomorrow.length }})
+          </button>
+        }
         <button
           type="button"
           (click)="activeTab.set('inactive_lab')"
@@ -201,7 +238,9 @@
               ? (todayData()?.unreceived ?? [])
               : activeTab() === 'needs_new_date'
                 ? (todayData()?.needs_new_date ?? [])
-                : (todayData()?.inactive_lab_orders ?? []);
+                : activeTab() === 'tomorrow'
+                  ? (todayData()?.tomorrow ?? [])
+                  : (todayData()?.inactive_lab_orders ?? []);
 
       @if (currentList.length === 0) {
         <div class="p-8 text-center text-sm text-surface-500">
@@ -209,6 +248,8 @@
             No not-received orders assigned to an inactive lab.
           } @else if (activeTab() === 'needs_new_date') {
             No bookings are waiting for a new collection date.
+          } @else if (activeTab() === 'tomorrow') {
+            No visits are booked for tomorrow.
           } @else {
             No {{ activeTab() }} visits for today or earlier days.
           }
@@ -277,6 +318,15 @@
                     <span class="font-medium text-surface-900">{{
                       visit.assignee.display_name
                     }}</span>
+                    @if (visit.status === 'phlebotomist_assigned') {
+                      <span
+                        class="block text-xs"
+                        data-testid="dispatch-accepted"
+                        [class.text-surface-500]="visit.accepted_at"
+                        [class.text-amber-800]="!visit.accepted_at"
+                        >{{ visit.accepted_at ? 'Accepted' : 'Not accepted yet' }}</span
+                      >
+                    }
                   } @else {
                     <span class="text-surface-400 italic">Unassigned</span>
                   }
@@ -359,7 +409,7 @@
 <app-assign-phlebotomist-modal
   [(visible)]="assignModalVisible"
   [visit]="assigningVisit()"
-  [targetDate]="todayData()?.date || ''"
+  [targetDate]="assignDay()"
   (assigned)="onAssigned()"
 />
 

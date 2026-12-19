@@ -211,6 +211,29 @@ describe('CashCloseDailyComponent', () => {
       vi.useRealTimers();
     }
   });
+
+  it('starts on yesterday and opens today with one tap', async () => {
+    const button = (label: string) =>
+      Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button'),
+      ).find((b) => b.textContent?.trim() === label)!;
+    expect(component.selectedDate()).toBe(getYesterdayIstYmd());
+    expect(button('Yesterday').getAttribute('aria-pressed')).toBe('true');
+
+    mockCashCloseService.getDailySummary.mockResolvedValue({
+      kind: 'cash_close_days',
+      days: [],
+      next_cursor: null,
+    });
+    button('Today').click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(mockCashCloseService.getDailySummary).toHaveBeenLastCalledWith({
+      date: getTodayIstYmd(),
+    });
+    expect(button('Today').getAttribute('aria-pressed')).toBe('true');
+  });
+
   it('keeps the newest selected date when summary responses arrive in reverse order', async () => {
     let first!: (value: CashCloseDaysResult) => void;
     let second!: (value: CashCloseDaysResult) => void;

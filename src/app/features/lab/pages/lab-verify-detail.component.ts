@@ -135,9 +135,8 @@ function flagDisplay(flag: LabResultFlag | null): { text: string; severity: stri
             role="status"
             class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
           >
-            <strong>Sign-off locked:</strong> Signing, draft PDF creation, and reopening require an
-            explicit <code class="font-mono">pathologist</code> role grant. Holding
-            <code>super_admin</code> alone is not sufficient.
+            <strong>View only:</strong> Only staff with the Pathologist role can sign, create draft
+            reports or reopen signed tests. A Super admin needs that role too.
           </div>
         } @else if (!ws.caller_sign_status.has_complete_credentials) {
           <div
@@ -347,7 +346,9 @@ function flagDisplay(flag: LabResultFlag | null): { text: string; severity: stri
                     }
                     @if (test.sample_tube; as tube) {
                       <span class="font-mono">
-                        Tube {{ tube.tube_code }} ({{ tube.status.replaceAll('_', ' ') }})
+                        Bottle {{ tube.bottle_barcode ?? tube.tube_code }} ({{
+                          tube.status.replaceAll('_', ' ')
+                        }})
                       </span>
                     } @else {
                       <span>No tube generated</span>
@@ -773,7 +774,7 @@ export class LabVerifyDetailComponent implements OnInit, HasUnsavedChanges {
       !this.staffState.hasExplicitRole('pathologist') ||
       (ws && !ws.caller_sign_status.is_explicit_pathologist)
     ) {
-      return 'Explicit pathologist role required (super_admin alone cannot act).';
+      return 'Only a pathologist can do this. A Super admin also needs the Pathologist role.';
     }
     if (ws && !ws.caller_sign_status.has_complete_credentials) {
       return this.isPartnerLab()

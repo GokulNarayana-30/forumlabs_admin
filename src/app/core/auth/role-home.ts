@@ -51,6 +51,9 @@ export function defaultRouteForRoles(
   if (roles.includes('support')) {
     return '/tickets';
   }
+  if (roles.includes('marketing')) {
+    return '/marketing/campaigns';
+  }
   return '/no-access';
 }
 

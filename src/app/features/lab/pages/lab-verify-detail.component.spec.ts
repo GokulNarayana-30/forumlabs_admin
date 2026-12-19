@@ -205,7 +205,7 @@ describe('LabVerifyDetailComponent (/lab/verify/:orderId/:patientRowId)', () => 
     fixture.detectChanges();
 
     expect(comp.canSignAll()).toBe(false);
-    expect(comp.signDisabledReason(ws.tests[0]!)).toContain('Explicit pathologist role required');
+    expect(comp.signDisabledReason(ws.tests[0]!)).toContain('also needs the Pathologist role');
     expect(fixture.nativeElement.textContent).toContain('36 Y');
     expect(fixture.nativeElement.textContent).not.toContain('IST days');
     expect(fixture.nativeElement.textContent).not.toContain('13372');

@@ -33,7 +33,7 @@ export class PatientSearchComponent {
     { label: 'Phone Number', value: 'phone', placeholder: 'e.g. 9876543210' },
     { label: 'Booking Ref', value: 'booking_ref', placeholder: 'e.g. BK-1001 or FL-2026-...' },
     { label: 'Ticket Ref', value: 'ticket_ref', placeholder: 'e.g. TKT-1001 or TK-2026-...' },
-    { label: 'LabSmart Reg No', value: 'reg_no', placeholder: 'e.g. REG-10492' },
+    { label: 'Report number', value: 'reg_no', placeholder: 'e.g. REG-10492' },
     { label: 'Patient Name', value: 'name', placeholder: 'Enter at least 3 letters' },
   ];
 

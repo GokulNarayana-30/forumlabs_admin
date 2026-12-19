@@ -93,7 +93,7 @@ describe('authGuard & roleGuard', () => {
 
   describe('Real Route Tree Security Boundaries', () => {
     const expectedRoutes: Record<string, StaffRole[]> = {
-      bookings: ['booking_dispatch', 'super_admin'],
+      bookings: ['booking_dispatch', 'support', 'super_admin'],
       field: ['phlebotomist', 'super_admin'],
       catalog: ['catalog_manager', 'super_admin'],
       reports: ['lab_staff', 'pathologist', 'report_approver', 'super_admin'],

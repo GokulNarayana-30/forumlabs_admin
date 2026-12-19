@@ -105,7 +105,7 @@ describe('PatientDetailViewComponent', () => {
     expect(compiled.textContent).toContain('Sunita Sharma');
     expect(compiled.textContent).toContain('mother');
     expect(compiled.textContent).toContain('BK-1001');
-    expect(compiled.textContent).toContain('completed');
+    expect(compiled.textContent).toContain('Completed');
   });
 
   it('role gates report document access: hidden for support staff', () => {

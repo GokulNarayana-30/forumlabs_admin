@@ -21,8 +21,8 @@
         <span class="font-semibold text-surface-900 ml-1">{{ item.patient_name }}</span>
       </div>
       <div>
-        <span class="text-surface-500">Reg No:</span>
-        <span class="font-mono text-surface-800 ml-1">{{ item.reg_no || '-' }}</span>
+        <span class="text-surface-500">Report number:</span>
+        <span class="font-mono text-surface-800 ml-1">{{ reportNumber(item) }}</span>
       </div>
       <div>
         <span class="text-surface-500">Version:</span>

@@ -6,13 +6,30 @@ import {
   OnDestroy,
   Output,
   SimpleChanges,
+  computed,
   inject,
   signal,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { DispatchService, DispatchVisit, DispatchPhlebotomistRosterItem } from './dispatch.service';
+import { eventRefusalText } from '../bookings/services/bookings.service';
 import { errorText } from '../../core/api/error-text';
+import { todayIstDayKey } from '../../shared/utils/ist-date';
+
+/** What this window needs to know about a visit; Dispatch and Bookings both open it. */
+export interface AssignableVisit {
+  order_id: string;
+  booking_ref: string;
+  slot_starts_at: string;
+  slot_ends_at: string;
+  address: { area: string; pincode: string };
+  patients: readonly { first_name: string }[];
+  assignee: { member_id: string; display_name: string } | null;
+}
+
+/** A visit in one of these states still takes the phlebotomist's time. */
+const BUSY_STATUSES: readonly string[] = ['phlebotomist_assigned', 'on_the_way', 'arrived'];
 
 @Component({
   selector: 'app-assign-phlebotomist-modal',
@@ -23,7 +40,7 @@ import { errorText } from '../../core/api/error-text';
 export class AssignPhlebotomistModalComponent implements OnChanges, OnDestroy {
   private readonly dispatchService = inject(DispatchService);
 
-  @Input() visit: DispatchVisit | null = null;
+  @Input() visit: AssignableVisit | null = null;
   @Input() targetDate = '';
   @Input() visible = false;
   @Output() readonly visibleChange = new EventEmitter<boolean>();
@@ -34,6 +51,10 @@ export class AssignPhlebotomistModalComponent implements OnChanges, OnDestroy {
   readonly isSubmitting = signal<boolean>(false);
   readonly isLoading = signal<boolean>(false);
   readonly errorMessage = signal<string>('');
+  /** Other open visits whose time overlaps this one. Null while unknown (loading, or it failed). */
+  readonly sameTimeVisits = signal<DispatchVisit[] | null>(null);
+  readonly sameTimeCheckFailed = signal<boolean>(false);
+  readonly clashes = computed(() => this.clashesOf(this.selectedPhleboMemberId()));
 
   private generation = 0;
   ngOnDestroy(): void {
@@ -47,10 +68,12 @@ export class AssignPhlebotomistModalComponent implements OnChanges, OnDestroy {
       this.isSubmitting.set(false);
       this.isLoading.set(false);
       this.selectedPhleboMemberId.set('');
+      this.sameTimeVisits.set(null);
+      this.sameTimeCheckFailed.set(false);
       if (this.visible) {
         this.errorMessage.set('');
         this.selectedPhleboMemberId.set(this.visit?.assignee?.member_id || '');
-        await this.loadRoster();
+        await Promise.all([this.loadRoster(), this.loadSameTimeVisits()]);
       }
     }
   }
@@ -68,6 +91,42 @@ export class AssignPhlebotomistModalComponent implements OnChanges, OnDestroy {
     } finally {
       if (generation === this.generation) this.isLoading.set(false);
     }
+  }
+
+  /** Two people can be booked at one time on purpose (same building), so this only warns. */
+  private async loadSameTimeVisits(): Promise<void> {
+    const generation = this.generation;
+    const visit = this.visit;
+    if (!visit) return;
+    const starts = Date.parse(visit.slot_starts_at);
+    const ends = Date.parse(visit.slot_ends_at);
+    try {
+      const date = todayIstDayKey(new Date(starts));
+      const found: DispatchVisit[] = [];
+      let cursor: string | undefined;
+      do {
+        const res = await this.dispatchService.getVisits({ date, limit: 100, cursor });
+        if (generation !== this.generation) return;
+        found.push(
+          ...res.visits.filter(
+            (v) =>
+              v.order_id !== visit.order_id &&
+              BUSY_STATUSES.includes(v.status) &&
+              Date.parse(v.slot_starts_at) < ends &&
+              Date.parse(v.slot_ends_at) > starts,
+          ),
+        );
+        cursor = res.next_cursor ?? undefined;
+      } while (cursor);
+      this.sameTimeVisits.set(found);
+    } catch {
+      if (generation === this.generation) this.sameTimeCheckFailed.set(true);
+    }
+  }
+
+  clashesOf(memberId: string): DispatchVisit[] {
+    if (!memberId) return [];
+    return (this.sameTimeVisits() ?? []).filter((v) => v.assignee?.member_id === memberId);
   }
 
   getSelectedPhlebotomist(): DispatchPhlebotomistRosterItem | undefined {
@@ -104,7 +163,7 @@ export class AssignPhlebotomistModalComponent implements OnChanges, OnDestroy {
       if (generation !== this.generation) return;
       if (res.kind !== 'event_recorded' && res.kind !== 'event_already_recorded') {
         // Refused assignment: keep dialog open, emit no success, reload authoritative assignment
-        this.errorMessage.set(res.reason || 'Assignment not allowed for this visit.');
+        this.errorMessage.set(eventRefusalText(res));
         await this.reloadAssignment(generation);
         return;
       }

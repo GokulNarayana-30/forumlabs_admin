@@ -47,6 +47,11 @@ export class CashCloseDailyComponent implements OnInit, OnDestroy {
 
   readonly todayIst = signal<string>(getTodayIstYmd());
   readonly selectedDate = signal<string>(getYesterdayIstYmd());
+  /** Read at the click, so a page left open past midnight still opens the right day. */
+  readonly quickDays = [
+    { label: 'Yesterday', date: getYesterdayIstYmd },
+    { label: 'Today', date: getTodayIstYmd },
+  ];
 
   readonly isLoading = signal<boolean>(false);
   readonly errorMessage = signal<string>('');

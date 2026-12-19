@@ -39,9 +39,10 @@ export class SamplesListComponent implements OnInit {
   readonly isLoading = signal<boolean>(false);
   readonly errorMessage = signal<string>('');
   readonly samples = signal<Sample[]>([]);
-  readonly stage = signal<SampleStage>('all');
-  readonly date = signal<string>(todayInIndia());
-  readonly allDays = signal<boolean>(false);
+  /** What still has to come in, from any day: a bottle left over from yesterday must not be hidden. */
+  readonly stage = signal<SampleStage>('to_receive');
+  readonly date = signal<string>('');
+  readonly allDays = signal<boolean>(true);
   readonly nextCursor = signal<string | null>(null);
 
   private generation = 0;
@@ -56,9 +57,9 @@ export class SamplesListComponent implements OnInit {
     if (rawDate) {
       this.date.set(rawDate);
       this.allDays.set(false);
-    } else if (rawAllDays === 'true' || this.stage() === 'to_receive') {
-      this.date.set('');
-      this.allDays.set(true);
+    } else if (rawAllDays !== 'true' && this.stage() !== 'to_receive') {
+      this.date.set(todayInIndia());
+      this.allDays.set(false);
     }
     await this.load();
   }

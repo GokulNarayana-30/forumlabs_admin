@@ -157,9 +157,6 @@ import {
                             </span>
                           }
                         </div>
-                        <div class="font-mono text-[11px] text-surface-500">
-                          {{ option.lab.code }}
-                        </div>
                         <div data-testid="lab-option-place" class="text-[11px] text-surface-600">
                           {{ formatLabPlace(option) }}
                           @if (formatDistance(option); as distance) {

@@ -218,7 +218,7 @@
                 {{ b.order_number }}
               </td>
               <td class="py-2.5 px-3">
-                <ui-tag [value]="b.status" severity="info"></ui-tag>
+                <ui-tag [value]="bookingStatus(b.status)" severity="info"></ui-tag>
               </td>
               <td class="py-2.5 px-3 text-surface-500">{{ b.created_at | date: 'mediumDate' }}</td>
             </tr>
@@ -248,7 +248,7 @@
             class="bg-surface-50 border-b border-surface-200 uppercase font-semibold text-surface-500"
           >
             <tr>
-              <th class="py-2.5 px-3">Report / Reg No</th>
+              <th class="py-2.5 px-3">Report number</th>
               <th class="py-2.5 px-3">Status</th>
               <th class="py-2.5 px-3 text-right">Document Access</th>
             </tr>
@@ -260,7 +260,7 @@
                 <span class="text-surface-500 font-normal">v{{ r.version }}</span>
               </td>
               <td class="py-2.5 px-3">
-                <ui-tag [value]="r.status" severity="success"></ui-tag>
+                <ui-tag [value]="reportStatus(r.status)" severity="success"></ui-tag>
               </td>
               <td class="py-2.5 px-3 text-right">
                 <div

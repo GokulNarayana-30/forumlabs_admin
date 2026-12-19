@@ -13,6 +13,9 @@ describe('Assignment modal authoritative state', () => {
   const visit = {
     order_id: 'o',
     booking_ref: 'BK',
+    status: 'confirmed',
+    slot_starts_at: '2026-10-20T04:30:00Z',
+    slot_ends_at: '2026-10-20T05:30:00Z',
     patients: [],
     address: { area: 'Area', pincode: '560001' },
     assignee: member('A'),
@@ -61,7 +64,9 @@ describe('Assignment modal authoritative state', () => {
       cursor: undefined,
     });
     expect(select.value).toBe('B');
-    expect(f.nativeElement.querySelector('[role="alert"]').textContent).toContain('wrong_status');
+    expect(f.nativeElement.querySelector('[role="alert"]').textContent).toContain(
+      'refresh the list and try again',
+    );
     expect(f.nativeElement.textContent).toContain('Current Assignee:');
   });
   it('ignores a roster response from an earlier modal date', async () => {
@@ -105,5 +110,93 @@ describe('Assignment modal authoritative state', () => {
     expect(f.nativeElement.textContent).toContain('BK');
     expect(f.nativeElement.querySelector('select').value).toBe('A');
     expect(f.nativeElement.querySelector('select').disabled).toBe(false);
+  });
+
+  describe('the same phlebotomist booked twice at one time', () => {
+    const other = (over: object) => ({
+      ...visit,
+      order_id: 'o2',
+      booking_ref: 'BK-OTHER',
+      status: 'phlebotomist_assigned',
+      assignee: member('B'),
+      ...over,
+    });
+    const open = async (visits: object[] | Error) => {
+      service.getPhlebotomistsRoster.mockResolvedValue({ phlebotomists: [row('A'), row('B')] });
+      if (visits instanceof Error) service.getVisits.mockRejectedValue(visits);
+      else service.getVisits.mockResolvedValue({ visits, next_cursor: null });
+      const f = TestBed.createComponent(AssignPhlebotomistModalComponent);
+      f.componentRef.setInput('visit', { ...visit, assignee: null });
+      f.componentRef.setInput('targetDate', '2026-10-20');
+      f.componentRef.setInput('visible', true);
+      await f.whenStable();
+      f.detectChanges();
+      const el = f.nativeElement as HTMLElement;
+      const choose = async (id: string) => {
+        const select = el.querySelector('select')!;
+        select.value = id;
+        select.dispatchEvent(new Event('change'));
+        await f.whenStable();
+        f.detectChanges();
+      };
+      const warning = () => el.querySelector('[data-testid="same-time-warning"]');
+      return { f, el, choose, warning };
+    };
+
+    it('warns, names the other booking, and still lets staff assign', async () => {
+      const { f, el, choose, warning } = await open([other({})]);
+      expect(el.querySelector('option[value="B"]')!.textContent).toContain('busy at this time');
+      expect(el.querySelector('option[value="A"]')!.textContent).not.toContain('busy');
+      await choose('A');
+      expect(warning()).toBeNull();
+      await choose('B');
+      expect(warning()!.textContent).toContain('BK-OTHER');
+
+      service.assignPhlebotomist.mockResolvedValue({ kind: 'event_recorded' });
+      const done = vi.fn();
+      f.componentInstance.assigned.subscribe(done);
+      await f.componentInstance.onSubmit();
+      expect(service.assignPhlebotomist).toHaveBeenCalledWith('o', 'B');
+      expect(done).toHaveBeenCalledOnce();
+    });
+
+    it('does not warn for the next slot, a finished visit, or this same booking', async () => {
+      const { choose, warning } = await open([
+        other({ slot_starts_at: '2026-10-20T05:30:00Z', slot_ends_at: '2026-10-20T06:30:00Z' }),
+        other({ order_id: 'o3', status: 'collected' }),
+        other({ order_id: 'o' }),
+      ]);
+      await choose('B');
+      expect(warning()).toBeNull();
+    });
+
+    it('says when the other visits could not be checked, and assigning still works', async () => {
+      const { f, el, choose } = await open(new Error('down'));
+      await choose('B');
+      expect(f.componentInstance.sameTimeCheckFailed()).toBe(true);
+      expect(el.textContent).toContain('Could not check');
+      const confirm = Array.from(el.querySelectorAll('button')).find((b) =>
+        b.textContent?.includes('Confirm Assignment'),
+      )!;
+      expect(confirm.disabled).toBe(false);
+    });
+  });
+
+  it('puts a refusal in plain words', async () => {
+    service.getPhlebotomistsRoster.mockResolvedValue({ phlebotomists: [row('A')] });
+    service.getVisits.mockResolvedValue({ visits: [visit], next_cursor: null });
+    service.assignPhlebotomist.mockResolvedValue({
+      kind: 'phlebotomist_not_found',
+    });
+    const f = TestBed.createComponent(AssignPhlebotomistModalComponent);
+    f.componentRef.setInput('visit', visit);
+    f.componentRef.setInput('targetDate', '2026-10-20');
+    f.componentRef.setInput('visible', true);
+    await f.whenStable();
+    await f.componentInstance.onSubmit();
+    f.detectChanges();
+    const alert = f.nativeElement.querySelector('[role="alert"]').textContent;
+    expect(alert).not.toContain('phlebotomist_not_found');
+    expect(alert).toContain('no longer active');
   });
 });

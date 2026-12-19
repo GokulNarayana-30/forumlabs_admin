@@ -47,7 +47,7 @@ export const routes: Routes = [
       {
         path: 'bookings',
         canActivate: [roleGuard],
-        data: { roles: ['booking_dispatch', 'super_admin'] },
+        data: { roles: ['booking_dispatch', 'support', 'super_admin'] },
         loadChildren: () => import('./features/bookings/bookings.routes').then((m) => m.routes),
       },
       {

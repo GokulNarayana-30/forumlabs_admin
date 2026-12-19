@@ -50,7 +50,7 @@ import { formatFieldDate, shiftDate } from '../../field-date';
       </button>
       <span class="text-xs text-surface-500 ml-auto" data-testid="date-label">
         {{ label() }}
-        @if (!isToday()) {
+        @if (date() < today()) {
           <span class="font-semibold text-amber-700"> · view only</span>
         }
       </span>

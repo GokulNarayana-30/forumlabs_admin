@@ -304,4 +304,69 @@ describe('DispatchTodayComponent', () => {
     expect(component.assignLabModalVisible()).toBe(true);
     expect(component.assigningLabOrderId()).toBe('33333333-3333-4333-8333-333333333333');
   });
+
+  describe("tomorrow's visits", () => {
+    const query = <T extends HTMLElement>(id: string) =>
+      (fixture.nativeElement as HTMLElement).querySelector<T>(`[data-testid="${id}"]`);
+    const tomorrowVisit = (accepted_at: string | null, assigned = true) => ({
+      ...(assigned ? mockTodayData.late[0]! : mockTodayData.unassigned[0]!),
+      order_id: `33333333-3333-4333-8333-33333333333${assigned ? (accepted_at ? 1 : 2) : 3}`,
+      booking_ref: assigned ? (accepted_at ? 'FL-2026-2001' : 'FL-2026-2002') : 'FL-2026-2003',
+      slot_starts_at: '2026-10-21T02:30:00Z',
+      slot_ends_at: '2026-10-21T03:30:00Z',
+      is_late: false,
+      accepted_at,
+    });
+
+    beforeEach(async () => {
+      mockDispatchService.getTodayMetrics.mockResolvedValue({
+        ...mockTodayData,
+        tomorrow_date: '2026-10-21',
+        tomorrow: [
+          tomorrowVisit('2026-10-20T10:00:00Z'),
+          tomorrowVisit(null),
+          tomorrowVisit(null, false),
+        ],
+        counts: { ...mockTodayData.counts, tomorrow: 3, tomorrow_unassigned: 1 },
+      });
+      await component.loadToday();
+      fixture.detectChanges();
+    });
+
+    it('counts them, and says how many have no phlebotomist', () => {
+      expect(query('tomorrow-metric-count')?.textContent?.trim()).toBe('3');
+      expect(query('tomorrow-unassigned')?.textContent?.trim()).toBe('1 without a phlebotomist');
+    });
+
+    it('lists them with whether the phlebotomist accepted', () => {
+      query('tab-tomorrow')!.click();
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.textContent).toContain('FL-2026-2001');
+      expect(el.textContent).toContain('FL-2026-2003');
+      expect(
+        [...el.querySelectorAll('[data-testid="dispatch-accepted"]')].map((x) =>
+          x.textContent?.trim(),
+        ),
+      ).toEqual(['Accepted', 'Not accepted yet']);
+    });
+
+    it("assigns against tomorrow's workload, and today's for a late visit", () => {
+      component.openAssignModal(component.todayData()!.tomorrow![2]!);
+      expect(component.assignDay()).toBe('2026-10-21');
+      component.openAssignModal({
+        ...mockTodayData.late[0]!,
+        slot_starts_at: '2026-10-18T02:30:00Z',
+      });
+      expect(component.assignDay()).toBe('2026-10-20');
+    });
+
+    it('stays hidden while the server does not send them', async () => {
+      mockDispatchService.getTodayMetrics.mockResolvedValue(mockTodayData);
+      await component.loadToday();
+      fixture.detectChanges();
+      expect(query('tab-tomorrow')).toBeNull();
+      expect(query('tomorrow-metric-count')).toBeNull();
+    });
+  });
 });

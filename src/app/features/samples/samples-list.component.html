@@ -83,7 +83,7 @@
   } @else {
     <ui-card>
       <div [class]="tableStyles.wrap">
-        <table [class]="tableStyles.table">
+        <table role="table" [class]="tableStyles.table + ' admin-phone-cards'">
           <thead [class]="tableStyles.thead">
             <tr>
               <th [class]="tableStyles.th">Bottle barcode</th>
@@ -95,37 +95,69 @@
               <th [class]="tableStyles.th">Handed over</th>
               <th [class]="tableStyles.th">Received at lab</th>
               <th [class]="tableStyles.th">Status</th>
-              <th [class]="tableStyles.thRight"></th>
+              <th [class]="tableStyles.thRight"><span class="sr-only">Actions</span></th>
             </tr>
           </thead>
-          <tbody [class]="tableStyles.tbody">
+          <tbody role="rowgroup" [class]="tableStyles.tbody">
             @for (sample of samples(); track sample.id) {
-              <tr [class]="tableStyles.tr">
-                <td [class]="tableStyles.td + ' font-mono text-xs font-semibold text-surface-900'">
+              <tr role="row" [class]="tableStyles.tr">
+                <td
+                  role="cell"
+                  data-label="Bottle barcode"
+                  [class]="tableStyles.td + ' font-mono text-xs font-semibold text-surface-900'"
+                >
                   {{ codeOf(sample) }}
                 </td>
-                <td [class]="tableStyles.td + ' text-xs text-surface-900'">
+                <td
+                  role="cell"
+                  data-label="Patient"
+                  [class]="tableStyles.td + ' text-xs text-surface-900'"
+                >
                   {{ sample.patient_label }}
                 </td>
-                <td [class]="tableStyles.td + ' text-xs text-surface-800'">
+                <td
+                  role="cell"
+                  data-label="Test"
+                  [class]="tableStyles.td + ' text-xs text-surface-800'"
+                >
                   {{ sample.test_name }}
                 </td>
-                <td [class]="tableStyles.td + ' font-mono text-xs text-surface-800'">
+                <td
+                  role="cell"
+                  data-label="Booking"
+                  [class]="tableStyles.td + ' font-mono text-xs text-surface-800'"
+                >
                   {{ sample.booking_ref }}
                 </td>
-                <td [class]="tableStyles.td + ' text-xs text-surface-700'">
+                <td
+                  role="cell"
+                  data-label="Collected by"
+                  [class]="tableStyles.td + ' text-xs text-surface-700'"
+                >
                   {{ sample.collector?.display_name ?? '—' }}
                 </td>
-                <td [class]="tableStyles.td + ' text-xs text-surface-700 tabular-nums'">
+                <td
+                  role="cell"
+                  data-label="Scanned"
+                  [class]="tableStyles.td + ' text-xs text-surface-700 tabular-nums'"
+                >
                   {{ formatTime(sample.scanned_at) }}
                 </td>
-                <td [class]="tableStyles.td + ' text-xs text-surface-700 tabular-nums'">
+                <td
+                  role="cell"
+                  data-label="Handed over"
+                  [class]="tableStyles.td + ' text-xs text-surface-700 tabular-nums'"
+                >
                   {{ formatTime(sample.handed_over_at) }}
                 </td>
-                <td [class]="tableStyles.td + ' text-xs text-surface-700 tabular-nums'">
+                <td
+                  role="cell"
+                  data-label="Received at lab"
+                  [class]="tableStyles.td + ' text-xs text-surface-700 tabular-nums'"
+                >
                   {{ formatTime(sample.received_at ?? sample.rejected_at) }}
                 </td>
-                <td [class]="tableStyles.td">
+                <td role="cell" data-label="Status" [class]="tableStyles.td">
                   <ui-status-badge
                     [status]="
                       sample.status === 'scanned_at_collection' ? 'collected' : sample.status
@@ -133,7 +165,7 @@
                     [label]="statusLabel(sample)"
                   />
                 </td>
-                <td [class]="tableStyles.tdRight">
+                <td role="cell" data-label="Actions" [class]="tableStyles.tdRight">
                   @if (
                     sample.status === 'handed_over' || sample.status === 'scanned_at_collection'
                   ) {

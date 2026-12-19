@@ -57,17 +57,17 @@ export const ROLE_MATRIX_EXPECTATIONS: readonly RoleMatrixExpectation[] = [
     role: 'super_admin',
     expectedNavLabels: [
       'Overview',
+      'Dispatch',
       'Bookings',
       'Field / Collection',
-      'Catalog',
-      'Doctors',
+      'Slots',
+      'Tickets',
       'Patient Search',
       'All Patients',
       // 15-13: deletion queue and restore (support / super_admin); retention is super_admin only.
       'Account Deletions',
-      'Tickets',
-      'Dispatch',
-      'Slots',
+      'Catalog',
+      'Doctors',
       'Lab home',
       'Samples',
       'Result entry',
@@ -142,7 +142,7 @@ export const ROLE_MATRIX_EXPECTATIONS: readonly RoleMatrixExpectation[] = [
   },
   {
     role: 'booking_dispatch',
-    expectedNavLabels: ['Overview', 'Bookings', 'Patient Search', 'Dispatch', 'Slots', 'Samples'],
+    expectedNavLabels: ['Overview', 'Dispatch', 'Bookings', 'Slots', 'Patient Search', 'Samples'],
     allowedRoutes: [
       'overview',
       'bookings',
@@ -488,8 +488,8 @@ export const ROLE_MATRIX_EXPECTATIONS: readonly RoleMatrixExpectation[] = [
   },
   {
     role: 'support',
-    expectedNavLabels: ['Patient Search', 'Account Deletions', 'Tickets'],
-    allowedRoutes: ['patients', 'tickets'],
+    expectedNavLabels: ['Bookings', 'Tickets', 'Patient Search', 'Account Deletions'],
+    allowedRoutes: ['bookings', 'patients', 'tickets'],
     deniedRoutes: [
       'lab',
       'lab/results',
@@ -499,7 +499,6 @@ export const ROLE_MATRIX_EXPECTATIONS: readonly RoleMatrixExpectation[] = [
       'lab/setup/ranges',
       'lab/setup/ranges/:catalogItemId',
       'overview',
-      'bookings',
       'field',
       'catalog',
       'lab/setup/ranges',
@@ -819,6 +818,12 @@ describe('Admin Staff Role Matrix (All 11 Roles across Own & Partner Labs) (W-08
       });
 
       if (allowedRoutes.length > 0) {
+        it('starts on a screen this role may open', () => {
+          expect(allowedRoutes).toContain(defaultRouteForRoles([role], 'own').slice(1));
+        });
+      }
+
+      if (allowedRoutes.length > 0) {
         it.each(allowedRoutes)(`allows access to route /%s`, (path) => {
           mockStaffState.roles.mockReturnValue([role]);
           mockStaffState.hasRole.mockImplementation((...required: string[]) => {
@@ -1028,16 +1033,16 @@ describe('Admin Staff Role Matrix (All 11 Roles across Own & Partner Labs) (W-08
       const superAdminExp = ROLE_MATRIX_EXPECTATIONS.find((e) => e.role === 'super_admin');
       expect(superAdminExp?.expectedNavLabels).toEqual([
         'Overview',
+        'Dispatch',
         'Bookings',
         'Field / Collection',
-        'Catalog',
-        'Doctors',
+        'Slots',
+        'Tickets',
         'Patient Search',
         'All Patients',
         'Account Deletions',
-        'Tickets',
-        'Dispatch',
-        'Slots',
+        'Catalog',
+        'Doctors',
         'Lab home',
         'Samples',
         'Result entry',

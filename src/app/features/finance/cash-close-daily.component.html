@@ -23,6 +23,23 @@
         />
       </div>
 
+      <!-- Yesterday is the day to close; today's cash is handed over the same evening. -->
+      @for (day of quickDays; track day.label) {
+        <button
+          type="button"
+          (click)="onDateChanged(day.date())"
+          [attr.aria-pressed]="selectedDate() === day.date()"
+          [class]="
+            'inline-flex items-center rounded-full border px-4 py-2 text-xs font-medium ' +
+            (selectedDate() === day.date()
+              ? 'border-primary-600 bg-primary-50 text-primary-800'
+              : 'border-surface-300 bg-surface-0 text-surface-700 hover:bg-surface-50')
+          "
+        >
+          {{ day.label }}
+        </button>
+      }
+
       <button
         type="button"
         (click)="openExport()"
@@ -86,6 +103,9 @@
       class="p-8 text-center text-xs text-surface-500"
     >
       No collection activity recorded for {{ selectedDate() }}.
+      @if (selectedDate() !== todayIst()) {
+        <span class="mt-1 block">Taking cash from a visit made today? Choose Today above.</span>
+      }
     </div>
 
     <!-- Loading State -->

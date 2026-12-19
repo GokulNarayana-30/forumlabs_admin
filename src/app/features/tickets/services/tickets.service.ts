@@ -19,6 +19,16 @@ export interface StaffTicketSummaryDto {
   resolved_at: string | null;
   created_at: string;
   updated_at: string;
+  /** The account holder's name; null when none is saved, missing from an older server. */
+  customer_name?: string | null;
+}
+
+/** Who wrote the ticket. The phone number comes only for the support desk. */
+export interface StaffTicketCustomerDto {
+  name: string | null;
+  patient_id: string | null;
+  patient_code: string | null;
+  phone?: string | null;
 }
 
 /**
@@ -217,6 +227,7 @@ export interface SupportUnreadSummaryDto {
 
 export interface StaffTicketDetailDto {
   ticket: StaffTicketDto;
+  customer?: StaffTicketCustomerDto | null;
   messages: TicketMessageDto[];
   notes: StaffInternalNoteDto[];
 }

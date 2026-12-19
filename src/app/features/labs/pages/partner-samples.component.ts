@@ -123,7 +123,7 @@ const REG_NO_REGEX = /^[A-Za-z0-9/_ .-]{1,32}$/;
           </div>
         } @else {
           <div class="overflow-x-auto">
-            <table class="w-full border-collapse text-left text-xs">
+            <table class="admin-phone-cards w-full border-collapse text-left text-xs">
               <thead>
                 <tr
                   class="border-b border-surface-200 bg-surface-50 text-[11px] uppercase tracking-wider text-surface-500"
@@ -139,7 +139,7 @@ const REG_NO_REGEX = /^[A-Za-z0-9/_ .-]{1,32}$/;
               <tbody class="divide-y divide-surface-200">
                 @for (item of items(); track item.tube_id) {
                   <tr class="hover:bg-surface-50/60" data-testid="partner-sample-row">
-                    <td class="py-3 px-4 align-top">
+                    <td data-label="Booking" class="py-3 px-4 align-top">
                       <div class="font-mono font-semibold text-surface-900">
                         {{ item.booking_ref }}
                       </div>
@@ -152,7 +152,7 @@ const REG_NO_REGEX = /^[A-Za-z0-9/_ .-]{1,32}$/;
                       }
                     </td>
 
-                    <td class="py-3 px-4 align-top">
+                    <td data-label="Patient" class="py-3 px-4 align-top">
                       <div class="font-semibold text-surface-900">{{ item.patient_name }}</div>
                       <div class="text-surface-600 mt-0.5">
                         <span>{{ item.patient_age }}</span>
@@ -165,7 +165,7 @@ const REG_NO_REGEX = /^[A-Za-z0-9/_ .-]{1,32}$/;
                       </div>
                     </td>
 
-                    <td class="py-3 px-4 align-top">
+                    <td data-label="Tube &amp; barcode" class="py-3 px-4 align-top">
                       <div class="font-mono font-semibold text-surface-900">
                         {{ item.tube_code }}
                       </div>
@@ -176,7 +176,7 @@ const REG_NO_REGEX = /^[A-Za-z0-9/_ .-]{1,32}$/;
                       }
                     </td>
 
-                    <td class="py-3 px-4 align-top">
+                    <td data-label="Tests" class="py-3 px-4 align-top">
                       <div class="font-medium text-surface-900">{{ item.test_name || '—' }}</div>
                       @if (item.patient_tests.length > 1) {
                         <div class="text-[11px] text-surface-500 mt-0.5">
@@ -185,7 +185,7 @@ const REG_NO_REGEX = /^[A-Za-z0-9/_ .-]{1,32}$/;
                       }
                     </td>
 
-                    <td class="py-3 px-4 align-top">
+                    <td data-label="Status" class="py-3 px-4 align-top">
                       @if (stage() === 'expected') {
                         <span
                           class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border"
@@ -239,7 +239,10 @@ const REG_NO_REGEX = /^[A-Za-z0-9/_ .-]{1,32}$/;
                       }
                     </td>
 
-                    <td class="py-3 px-4 align-top text-right whitespace-nowrap space-x-2">
+                    <td
+                      data-label="Actions"
+                      class="py-3 px-4 align-top text-right whitespace-nowrap space-x-2"
+                    >
                       @if (stage() === 'expected') {
                         @if (item.can_receive) {
                           <ui-button
@@ -783,7 +786,7 @@ export class PartnerSamplesComponent implements OnInit {
     const regNo = this.uploadRegNo().trim();
     if (regNo && !REG_NO_REGEX.test(regNo)) {
       this.modalError.set(
-        'Reg No may contain only letters, numbers, spaces, /, _, ., and - (max 32).',
+        'The lab reference may contain only letters, numbers, spaces, /, _, ., and - (max 32).',
       );
       return;
     }

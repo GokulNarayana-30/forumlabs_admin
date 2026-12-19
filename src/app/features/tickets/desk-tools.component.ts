@@ -518,7 +518,7 @@ export class DeskToolsComponent implements OnInit, OnDestroy {
     { value: 'phone', label: 'Phone' },
     { value: 'booking_ref', label: 'Booking ref' },
     { value: 'ticket_ref', label: 'Ticket ref' },
-    { value: 'reg_no', label: 'Report reg. no.' },
+    { value: 'reg_no', label: 'Report number' },
     { value: 'name', label: 'Name' },
   ];
   readonly stars = ['1', '2', '3', '4', '5'] as const;

@@ -233,7 +233,7 @@ describe('LoginComponent', () => {
     { labKind: 'own', role: 'pathologist', expectedPath: '/lab/verify' },
     { labKind: 'own', role: 'finance', expectedPath: '/finance/cash-close' },
     { labKind: 'own', role: 'support', expectedPath: '/tickets' },
-    { labKind: 'own', role: 'marketing', expectedPath: '/no-access' },
+    { labKind: 'own', role: 'marketing', expectedPath: '/marketing/campaigns' },
     { labKind: 'own', role: 'lab_admin', expectedPath: '/no-access' },
     { labKind: 'partner', role: 'lab_admin', expectedPath: '/my-lab' },
     { labKind: 'partner', role: 'lab_staff', expectedPath: '/my-lab/samples' },

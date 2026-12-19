@@ -41,7 +41,7 @@ export class FieldTodayComponent implements OnInit {
 
   /** IST today, fixed when the screen opens. */
   readonly today = istToday();
-  /** The day being shown. Only today's visits can be acted on; other days are view only. */
+  /** The day being shown. Work is done on the day; a visit of a later day can already be accepted. */
   readonly viewDate = signal<string>(this.today);
   readonly isToday = computed(() => this.viewDate() === this.today);
   readonly viewTitle = computed(() =>
@@ -53,6 +53,10 @@ export class FieldTodayComponent implements OnInit {
   readonly loadedDate = signal<string | null>(null);
   /** Actions are allowed only on today's visits that were loaded for the date on screen. */
   readonly canAct = computed(() => this.isToday() && this.loadedDate() === this.viewDate());
+  /** A visit is accepted on its day or before it, never afterwards. */
+  readonly canAccept = computed(
+    () => this.viewDate() >= this.today && this.loadedDate() === this.viewDate(),
+  );
   readonly etaChoices = ETA_CHOICES;
   private readonly etaByOrder = signal<Record<string, number>>({});
   private loadSeq = 0;
@@ -123,7 +127,7 @@ export class FieldTodayComponent implements OnInit {
   }
 
   async acceptVisit(visit: FieldVisit): Promise<void> {
-    if (!this.canAct()) return;
+    if (!this.canAccept()) return;
     this.actionInProgressOrderId.set(visit.order_id);
     this.errorMessage.set('');
     this.successMessage.set('');

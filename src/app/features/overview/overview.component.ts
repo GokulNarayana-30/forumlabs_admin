@@ -122,6 +122,8 @@ export class OverviewComponent implements OnInit {
   readonly canSeeFinance = computed(
     () => this.staffState.hasRole('finance') || this.staffState.hasRole('super_admin'),
   );
+  /** The Refunds page opens only for someone who holds the finance role, a Super admin included. */
+  readonly canSeeRefunds = computed(() => this.staffState.roles().includes('finance'));
   readonly canSeeReports = computed(
     () =>
       this.staffState.hasRole('lab_staff') ||

@@ -78,6 +78,7 @@ export class AdminLayoutComponent implements OnInit {
   }
 
   private readonly allNavItems: NavItem[] = [
+    // Operations: the day's work first, set-up last.
     {
       label: 'Overview',
       path: '/overview',
@@ -86,9 +87,16 @@ export class AdminLayoutComponent implements OnInit {
       group: 'Operations',
     },
     {
+      label: 'Dispatch',
+      path: '/dispatch',
+      roles: ['booking_dispatch', 'super_admin'],
+      icon: 'pi pi-send',
+      group: 'Operations',
+    },
+    {
       label: 'Bookings',
       path: '/bookings',
-      roles: ['booking_dispatch', 'super_admin'],
+      roles: ['booking_dispatch', 'support', 'super_admin'],
       icon: 'pi pi-calendar',
       group: 'Operations',
     },
@@ -100,17 +108,18 @@ export class AdminLayoutComponent implements OnInit {
       group: 'Operations',
     },
     {
-      label: 'Catalog',
-      path: '/catalog',
-      roles: ['catalog_manager', 'super_admin'],
-      icon: 'pi pi-book',
+      label: 'Slots',
+      path: '/slots',
+      roles: ['booking_dispatch', 'super_admin'],
+      icon: 'pi pi-clock',
       group: 'Operations',
     },
+    // report_approver: the API scopes them to the urgent report queue (15-12).
     {
-      label: 'Doctors',
-      path: '/doctors',
-      roles: ['catalog_manager', 'super_admin'],
-      icon: 'pi pi-user',
+      label: 'Tickets',
+      path: '/tickets',
+      roles: ['support', 'report_approver', 'super_admin'],
+      icon: 'pi pi-inbox',
       group: 'Operations',
     },
     {
@@ -134,26 +143,18 @@ export class AdminLayoutComponent implements OnInit {
       icon: 'pi pi-trash',
       group: 'Operations',
     },
-    // report_approver: the API scopes them to the urgent report queue (15-12).
     {
-      label: 'Tickets',
-      path: '/tickets',
-      roles: ['support', 'report_approver', 'super_admin'],
-      icon: 'pi pi-inbox',
+      label: 'Catalog',
+      path: '/catalog',
+      roles: ['catalog_manager', 'super_admin'],
+      icon: 'pi pi-book',
       group: 'Operations',
     },
     {
-      label: 'Dispatch',
-      path: '/dispatch',
-      roles: ['booking_dispatch', 'super_admin'],
-      icon: 'pi pi-send',
-      group: 'Operations',
-    },
-    {
-      label: 'Slots',
-      path: '/slots',
-      roles: ['booking_dispatch', 'super_admin'],
-      icon: 'pi pi-clock',
+      label: 'Doctors',
+      path: '/doctors',
+      roles: ['catalog_manager', 'super_admin'],
+      icon: 'pi pi-user',
       group: 'Operations',
     },
     {

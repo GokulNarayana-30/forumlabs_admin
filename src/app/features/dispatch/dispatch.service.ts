@@ -76,6 +76,9 @@ export interface DispatchTodayResult {
   /** Bookings of any day whose visit failed or whose sample was rejected. */
   needs_new_date?: DispatchVisit[];
   inactive_lab_orders?: DispatchVisit[];
+  /** Tomorrow's visits still to be made; missing from an older server. */
+  tomorrow?: DispatchVisit[];
+  tomorrow_date?: string;
   phlebotomists: DispatchMemberLabel[];
   counts: {
     unassigned: number;
@@ -83,6 +86,8 @@ export interface DispatchTodayResult {
     unreceived: number;
     needs_new_date?: number;
     inactive_lab?: number;
+    tomorrow?: number;
+    tomorrow_unassigned?: number;
   };
 }
 

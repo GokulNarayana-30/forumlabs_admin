@@ -45,8 +45,8 @@ import { LabResultsService } from '../services/lab-results.service';
         <div>
           <h1 class="font-bold text-surface-900">Verification &amp; Sign-off</h1>
           <p class="text-sm text-surface-600">
-            Review entered results, verify critical flags, sign as an explicit pathologist, and
-            generate draft PDF reports.
+            Review entered results, verify critical flags, sign as a pathologist, and generate draft
+            PDF reports.
           </p>
         </div>
         <ui-button
@@ -65,9 +65,8 @@ import { LabResultsService } from '../services/lab-results.service';
             role="status"
             class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
           >
-            <strong>Read-only view:</strong> Only staff with an explicit
-            <code class="font-mono">pathologist</code> role can sign, generate draft reports, or
-            reopen signed tests (<code>super_admin</code> alone cannot sign).
+            <strong>View only:</strong> Only staff with the Pathologist role can sign, create draft
+            reports or reopen signed tests. A Super admin needs that role too.
           </div>
         } @else if (!cs.has_complete_credentials) {
           <div
@@ -148,7 +147,10 @@ import { LabResultsService } from '../services/lab-results.service';
           </div>
         } @else {
           <div [class]="tableStyles.wrap">
-            <table aria-label="Verification queue" [class]="tableStyles.table">
+            <table
+              aria-label="Verification queue"
+              [class]="tableStyles.table + ' admin-phone-cards'"
+            >
               <thead [class]="tableStyles.thead">
                 <tr>
                   <th scope="col" [class]="tableStyles.th">Booking &amp; tubes</th>
@@ -177,7 +179,7 @@ import { LabResultsService } from '../services/lab-results.service';
                           : tableStyles.tr
                       "
                     >
-                      <td [class]="tableStyles.td">
+                      <td data-label="Booking &amp; tubes" [class]="tableStyles.td">
                         <div class="font-mono text-xs font-semibold text-surface-900">
                           {{ item.booking_ref }}
                         </div>
@@ -195,7 +197,7 @@ import { LabResultsService } from '../services/lab-results.service';
                           </div>
                         }
                       </td>
-                      <td [class]="tableStyles.td">
+                      <td data-label="Patient" [class]="tableStyles.td">
                         <ui-patient-cell
                           [name]="item.patient_name"
                           [ageLabel]="formatAge(item.age_days)"
@@ -203,7 +205,7 @@ import { LabResultsService } from '../services/lab-results.service';
                           [patientCode]="item.patient_code"
                         />
                       </td>
-                      <td [class]="tableStyles.td">
+                      <td data-label="Tests" [class]="tableStyles.td">
                         <ui-test-names [names]="displayTestNames(item)" [max]="2" />
                         @if (
                           item.signed_test_count > 0 &&
@@ -219,7 +221,7 @@ import { LabResultsService } from '../services/lab-results.service';
                           </div>
                         }
                       </td>
-                      <td [class]="tableStyles.td">
+                      <td data-label="Flags &amp; notices" [class]="tableStyles.td">
                         <div class="flex flex-wrap gap-1.5">
                           @if (item.is_correcting_released_report) {
                             <ui-status-badge
@@ -258,13 +260,13 @@ import { LabResultsService } from '../services/lab-results.service';
                           }
                         </div>
                       </td>
-                      <td [class]="tableStyles.td">
+                      <td data-label="Queue status" [class]="tableStyles.td">
                         <ui-status-badge
                           [status]="item.queue_status"
                           [label]="statusLabel(item.queue_status)"
                         />
                       </td>
-                      <td [class]="tableStyles.tdRight">
+                      <td data-label="Action" [class]="tableStyles.tdRight">
                         <a
                           [routerLink]="[
                             labBasePath() + '/verify',

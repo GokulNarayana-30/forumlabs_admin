@@ -10,7 +10,6 @@ describe('ReportUploadDialogComponent', () => {
   beforeEach(async () => {
     mockReportsService = {
       uploadReport: vi.fn(),
-      linkReport: vi.fn(),
     };
 
     await TestBed.configureTestingModule({
@@ -27,11 +26,9 @@ describe('ReportUploadDialogComponent', () => {
     fixture.detectChanges();
   });
 
-  it('initializes with default upload mode and empty fields', () => {
-    expect(component.mode()).toBe('upload');
+  it('starts empty', () => {
     expect(component.regNo()).toBe('');
     expect(component.selectedFile()).toBeNull();
-    expect(component.linkUrl()).toBe('');
   });
 
   it('validates Reg No according to regex /^[A-Za-z0-9/_ .-]{1,32}$/', () => {
@@ -40,9 +37,12 @@ describe('ReportUploadDialogComponent', () => {
 
     component.regNo.set('REG_2026/01.A-B');
     expect(component.isRegNoValid()).toBe(true);
+
+    component.regNo.set('');
+    expect(component.isRegNoValid()).toBe(true);
   });
 
-  it('rejects files larger than 10 MB in upload mode', () => {
+  it('rejects files larger than 10 MB', () => {
     const hugeFile = new File(['a'.repeat(100)], 'huge.pdf', { type: 'application/pdf' });
     Object.defineProperty(hugeFile, 'size', { value: 10485761 }); // 10MB + 1 byte
 
@@ -51,7 +51,7 @@ describe('ReportUploadDialogComponent', () => {
     expect(component.selectedFile()).toBeNull();
   });
 
-  it('submits uploadReport when in upload mode with valid inputs and handles report_added', async () => {
+  it('submits uploadReport with valid inputs and handles report_added', async () => {
     const validFile = new File(['%PDF-1.4 sample'], 'report.pdf', { type: 'application/pdf' });
     Object.defineProperty(validFile, 'size', { value: 1024 });
 
@@ -102,31 +102,34 @@ describe('ReportUploadDialogComponent', () => {
     expect(component.visible).toBe(false);
   });
 
-  it('submits linkReport when in link mode and handles report_added', async () => {
-    component.mode.set('link');
-    component.regNo.set('REG-002');
-    component.linkUrl.set('https://labsmart.example.com/reports/dl/12345');
-
-    mockReportsService.linkReport.mockResolvedValue({
+  it('sends the patient ID when the paper has no report number', async () => {
+    component.patientCode = 'P01';
+    component.regNo.set('  ');
+    component.onFileSelect(
+      new File(['%PDF-1.4 sample'], 'report.pdf', { type: 'application/pdf' }),
+    );
+    mockReportsService.uploadReport.mockResolvedValue({
       kind: 'report_added',
       report_id: 'rep-2',
       version: 1,
       status: 'draft',
     });
 
-    const successSpy = vi.fn();
-    component.intakeSuccess.subscribe(successSpy);
-
+    expect(component.canSubmit()).toBe(true);
     await component.submit();
 
-    expect(mockReportsService.linkReport).toHaveBeenCalledWith(
+    expect(mockReportsService.uploadReport).toHaveBeenCalledWith(
       'ord-123',
       'pat-456',
-      'REG-002',
-      'https://labsmart.example.com/reports/dl/12345',
+      'P01',
+      expect.any(File),
     );
-    expect(successSpy).toHaveBeenCalled();
-    expect(component.visible).toBe(false);
+  });
+
+  it('offers no "paste a link" choice: live accepts links from one old lab only', () => {
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).not.toMatch(/link/i);
+    expect((fixture.nativeElement as HTMLElement).querySelector('input[type="url"]')).toBeNull();
   });
 
   it('keeps dialog open and shows error when report_file_rejected occurs', async () => {
@@ -153,5 +156,15 @@ describe('ReportUploadDialogComponent', () => {
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain("ALL of the patient's tests");
     expect(text).toContain('withdraws and replaces any open lab draft');
+  });
+
+  it('asks only for the missing tests when a released report left them out', () => {
+    fixture.componentRef.setInput('missingTests', ['TSH', 'HbA1c']);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="missing-tests-note"]')?.textContent).toContain(
+      'TSH, HbA1c',
+    );
+    expect(el.textContent).not.toContain('withdraws and replaces');
   });
 });

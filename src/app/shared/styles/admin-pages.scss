@@ -311,6 +311,26 @@
   .admin-page .admin-toolbar {
     flex-direction: column;
     align-items: stretch;
+
+    // A width asked for beside other fields would become a height here.
+    > * {
+      flex-basis: auto;
+    }
+  }
+
+  .admin-page .admin-phone-cards {
+    @include record-cards;
+
+    // Code, age and sex identify the person: wrap them, never cut them off.
+    .truncate {
+      white-space: normal;
+      overflow: visible;
+    }
+
+    // A long status ("Handed over, waiting for lab") wraps inside its card instead of widening it.
+    ui-status-badge span {
+      white-space: normal;
+    }
   }
 
   .admin-page .admin-responsive-table {

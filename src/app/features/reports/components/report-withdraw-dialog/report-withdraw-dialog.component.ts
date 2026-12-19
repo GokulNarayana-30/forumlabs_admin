@@ -7,6 +7,7 @@ import {
   ReportsService,
   StaffReportQueueItem,
   CanonicalWithdrawReasonCode,
+  reportNumberText,
 } from '../../services/reports.service';
 import { errorText } from '../../../../core/api/error-text';
 
@@ -24,6 +25,7 @@ export interface WithdrawReasonOption {
 })
 export class ReportWithdrawDialogComponent {
   private readonly reportsService = inject(ReportsService);
+  readonly reportNumber = reportNumberText;
 
   @Input() visible = false;
   @Input() item: StaffReportQueueItem | null = null;

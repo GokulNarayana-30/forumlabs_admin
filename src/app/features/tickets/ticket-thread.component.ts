@@ -30,6 +30,7 @@ import {
 } from './services/support-chat-socket.service';
 import { StaffStateService } from '../../core/state/staff-state.service';
 import { errorText } from '../../core/api/error-text';
+import { BookingDetailDrawerComponent } from '../bookings/components/booking-detail-drawer/booking-detail-drawer.component';
 import { assigneeLabelFor } from './assignee-label';
 
 export const MAX_ATTACHMENTS = 3;
@@ -55,7 +56,7 @@ export interface PendingAttachment {
 @Component({
   selector: 'app-ticket-thread',
   standalone: true,
-  imports: [CommonModule, RouterModule, FormsModule, UiTagComponent],
+  imports: [CommonModule, RouterModule, FormsModule, UiTagComponent, BookingDetailDrawerComponent],
   templateUrl: './ticket-thread.component.html',
 })
 export class TicketThreadComponent implements OnInit, OnDestroy {
@@ -74,6 +75,7 @@ export class TicketThreadComponent implements OnInit, OnDestroy {
   readonly loading = signal<boolean>(true);
   readonly notFound = signal<boolean>(false);
   readonly errorMessage = signal<string>('');
+  readonly bookingVisible = signal<boolean>(false);
 
   // Action states
   readonly replyText = signal<string>('');
@@ -156,6 +158,7 @@ export class TicketThreadComponent implements OnInit, OnDestroy {
       this.replyError.set('');
       this.noteError.set('');
       this.errorMessage.set('');
+      this.bookingVisible.set(false);
       this.isSendingReply.set(false);
       this.isAddingNote.set(false);
       this.isUpdatingStatus.set(false);

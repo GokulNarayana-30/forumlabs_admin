@@ -88,4 +88,16 @@ describe('OverviewComponent', () => {
       { code: 'duplicate_booking', label: 'Duplicate booking', count: 1 },
     ]);
   });
+
+  it('links to Refunds only for a holder of the finance role, as that page does', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    const refunds = () => el.querySelector('a[href="/finance/refunds"]');
+    expect(refunds()).toBeNull();
+    // A Super admin still sees the booking totals.
+    expect(el.textContent).toContain('Active Booking Value');
+
+    mockStaffState.roles.set(['super_admin', 'finance']);
+    fixture.detectChanges();
+    expect(refunds()).not.toBeNull();
+  });
 });

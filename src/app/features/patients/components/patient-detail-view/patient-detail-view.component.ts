@@ -9,6 +9,7 @@ import {
   StaffPatientReport,
 } from '../../services/patients.service';
 import { StaffStateService } from '../../../../core/state/staff-state.service';
+import { codeLabel, orderStatusLabel } from '../../../bookings/services/bookings.service';
 import { BLOCK_REASONS, BlockReason, CustomerStatusService } from '../../customer-status.service';
 
 type AccountStatus = StaffPatientDetail['account_status'];
@@ -24,6 +25,8 @@ export class PatientDetailViewComponent {
   private readonly patientsService = inject(PatientsService);
   private readonly customerStatus = inject(CustomerStatusService);
   readonly staffState = inject(StaffStateService);
+  readonly bookingStatus = orderStatusLabel;
+  readonly reportStatus = codeLabel;
 
   @Input() visible = false;
 

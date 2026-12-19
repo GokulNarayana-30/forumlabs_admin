@@ -12,7 +12,7 @@
         type="text"
         [value]="searchQuery()"
         (input)="searchQuery.set($any($event.target).value)"
-        placeholder="Search ref, patient, reg no..."
+        placeholder="Search ref, patient, report number..."
         aria-label="Search reports"
         class="h-10 px-3 rounded-xl border border-surface-300 text-sm text-surface-900 bg-surface-0 w-56 focus:outline-none focus:border-primary-600"
       />
@@ -73,6 +73,29 @@
       </span>
     </button>
 
+    @if (leftOut(); as items) {
+      <button
+        type="button"
+        (click)="selectTab('left_out')"
+        data-testid="tab-left-out"
+        [class.border-primary-700]="activeTab() === 'left_out'"
+        [class.text-primary-800]="activeTab() === 'left_out'"
+        [class.border-transparent]="activeTab() !== 'left_out'"
+        [class.text-surface-700]="activeTab() !== 'left_out'"
+        class="pb-3 px-2 font-medium text-sm border-b-2 flex items-center gap-2 transition-colors cursor-pointer"
+      >
+        <span>Paid, no report</span>
+        <span
+          class="text-xs px-2 py-0.5 rounded-full font-semibold tabular-nums"
+          [class]="
+            items.length > 0 ? 'bg-amber-100 text-amber-900' : 'bg-surface-100 text-surface-700'
+          "
+        >
+          {{ items.length }}
+        </span>
+      </button>
+    }
+
     <button
       type="button"
       (click)="selectTab('released')"
@@ -115,6 +138,19 @@
       </span>
     </button>
   </div>
+
+  @if (activeTab() === 'left_out') {
+    <app-left-out-tests
+      [items]="filterLeftOut(leftOut() ?? [])"
+      [searching]="searchQuery().trim() !== ''"
+      [loading]="loading()"
+      [canAdd]="canIntake()"
+      [canFinish]="canRelease()"
+      (addReport)="openAddMissingReport($event)"
+      (finished)="onFinishedWithoutTests($event)"
+      (changed)="loadQueues()"
+    />
+  }
 
   <!-- Intake Queue Table -->
   <ui-card *ngIf="activeTab() === 'intake'">
@@ -229,7 +265,7 @@
             <th scope="col" [class]="tableStyles.th">Patient</th>
             <th scope="col" [class]="tableStyles.th">Bottle barcode</th>
             <th scope="col" [class]="tableStyles.th">Tests</th>
-            <th scope="col" [class]="tableStyles.th">Reg No</th>
+            <th scope="col" [class]="tableStyles.th">Report number</th>
             <th scope="col" [class]="tableStyles.th">Version</th>
             <th scope="col" [class]="tableStyles.th">Uploaded At</th>
             <th scope="col" [class]="tableStyles.thRight">Actions</th>
@@ -285,10 +321,10 @@
                 </td>
                 <td
                   role="cell"
-                  data-label="Reg No"
+                  data-label="Report number"
                   [class]="tableStyles.td + ' font-mono text-xs text-surface-800'"
                 >
-                  {{ item.reg_no || '-' }}
+                  {{ reportNumber(item) }}
                 </td>
                 <td role="cell" data-label="Version" [class]="tableStyles.td">
                   <span
@@ -380,7 +416,7 @@
             <th scope="col" [class]="tableStyles.th">Booking Ref</th>
             <th scope="col" [class]="tableStyles.th">Patient</th>
             <th scope="col" [class]="tableStyles.th">Tests</th>
-            <th scope="col" [class]="tableStyles.th">Reg No</th>
+            <th scope="col" [class]="tableStyles.th">Report number</th>
             <th scope="col" [class]="tableStyles.th">Version</th>
             <th scope="col" [class]="tableStyles.th">Uploaded At</th>
             <th scope="col" [class]="tableStyles.thRight">Actions</th>
@@ -428,10 +464,10 @@
                 </td>
                 <td
                   role="cell"
-                  data-label="Reg No"
+                  data-label="Report number"
                   [class]="tableStyles.td + ' font-mono text-xs text-surface-800'"
                 >
-                  {{ item.reg_no || '-' }}
+                  {{ reportNumber(item) }}
                 </td>
                 <td role="cell" data-label="Version" [class]="tableStyles.td">
                   <span
@@ -519,6 +555,9 @@
     [orderId]="selectedIntakeItem()!.order_id"
     [patientId]="selectedIntakeItem()!.patient_id"
     [patientName]="selectedIntakeItem()!.patient_name"
+    [patientCode]="selectedIntakeItem()!.patient_code"
+    [bookingRef]="selectedIntakeItem()!.booking_ref"
+    [missingTests]="missingTests()"
     [visible]="uploadDialogVisible()"
     (visibleChange)="uploadDialogVisible.set($event)"
     (intakeSuccess)="onReportIntakeSuccess($event)"
@@ -530,7 +569,7 @@
     [visible]="previewModalVisible()"
     [item]="selectedApprovalItem()"
     (visibleChange)="previewModalVisible.set($event)"
-    (releaseSuccess)="onReleaseSuccess()"
+    (releaseSuccess)="onReleaseSuccess($event)"
     (withdrawRequested)="openWithdraw($event)"
   ></app-report-preview-modal>
 

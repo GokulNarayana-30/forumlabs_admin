@@ -339,6 +339,43 @@ describe('TicketThreadComponent', () => {
     expect(notesSection?.textContent).toContain('Internal note: driver delayed by traffic');
     expect(notesSection?.textContent).not.toContain('Phlebotomist is on the way.');
   });
+
+  describe('the customer and the booking of a ticket', () => {
+    const query = (id: string) =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(`[data-testid="${id}"]`);
+    const show = async (customer?: StaffTicketDetailDto['customer']) => {
+      mockTicketsService.getTicket.mockResolvedValue({ ...mockDetail, customer });
+      await component.loadTicket();
+      fixture.detectChanges();
+    };
+
+    it('shows the name, the patient ID and a call link, and the name on their messages', async () => {
+      await show({
+        patient_id: 'pat-1',
+        name: 'Asha Rao',
+        patient_code: 'FL-P-000123',
+        phone: '+919876543210',
+      });
+      expect(query('ticket-customer')?.textContent).toContain('Asha Rao');
+      expect(query('ticket-customer')?.textContent).toContain('FL-P-000123');
+      expect(query('ticket-call')?.getAttribute('href')).toBe('tel:+919876543210');
+      expect((fixture.nativeElement as HTMLElement).textContent?.split('Asha Rao').length).toBe(3);
+    });
+
+    it('leaves the call link out without a number, and the whole line on an older server', async () => {
+      await show({ patient_id: null, name: null, patient_code: null, phone: null });
+      expect(query('ticket-customer')?.textContent).toContain('Name not saved');
+      expect(query('ticket-call')).toBeNull();
+      await show(undefined);
+      expect(query('ticket-customer')).toBeNull();
+    });
+
+    it('opens the booking beside the ticket', () => {
+      expect(query('ticket-booking')?.textContent?.trim()).toBe('BK-1001');
+      query('ticket-booking')!.click();
+      expect(component.bookingVisible()).toBe(true);
+    });
+  });
 });
 
 // 15-12 Task 1 tracer: the real service and thread against fake HTTP. A reply goes to the

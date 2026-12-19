@@ -275,7 +275,10 @@ function flagDisplay(flag: LabResultFlag | null): { text: string; severity: stri
                     }
                     @if (view.test.sample_tube; as tube) {
                       <span>
-                        · Tube <span class="font-mono text-surface-800">{{ tube.tube_code }}</span>
+                        · Bottle
+                        <span class="font-mono text-surface-800">{{
+                          tube.bottle_barcode ?? tube.tube_code
+                        }}</span>
                       </span>
                       <ui-status-badge
                         [status]="tube.status === 'received' ? 'received_by_lab' : tube.status"

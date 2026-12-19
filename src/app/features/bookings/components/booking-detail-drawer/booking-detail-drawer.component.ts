@@ -9,13 +9,17 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { CommonModule, formatDate } from '@angular/common';
 import {
   BookingsService,
+  StaffOrderSample,
+  StaffOrderTimelineEvent,
   StaffOrderView,
   cancelReasonLabel,
   codeLabel,
   orderEventLabel,
+  reportStatusLabel,
+  sampleStep,
 } from '../../services/bookings.service';
 import { errorText } from '../../../../core/api/error-text';
 import { StaffStateService } from '../../../../core/state/staff-state.service';
@@ -44,6 +48,8 @@ export class BookingDetailDrawerComponent implements OnInit, OnChanges {
   readonly cancelReasonText = cancelReasonLabel;
   readonly eventLabel = orderEventLabel;
   readonly codeText = codeLabel;
+  readonly step = sampleStep;
+  readonly reportStatus = reportStatusLabel;
 
   orderCancelReason(ord: StaffOrderView): string | null {
     if (ord.cancel_reason_code) return ord.cancel_reason_code;
@@ -85,6 +91,36 @@ export class BookingDetailDrawerComponent implements OnInit, OnChanges {
   close(): void {
     this.visible = false;
     this.visibleChange.emit(false);
+  }
+
+  /** Who did it, by name: "Meena", "Customer" or "System", never an id. */
+  actorText(event: StaffOrderTimelineEvent): string {
+    return event.actor_name || codeLabel(event.actor_type);
+  }
+
+  /** Whether the phlebotomist has accepted; once the visit started it no longer matters. */
+  acceptanceText(order: StaffOrderView): string {
+    if (!order.phlebotomist || order.status !== 'phlebotomist_assigned') return '';
+    const at = order.phlebotomist.accepted_at;
+    return at
+      ? `Accepted ${formatDate(at, 'dd MMM, hh:mm a', 'en-US', '+0530')}`
+      : 'Has not accepted yet';
+  }
+
+  /** This person's samples, newest attempt first; null when there are none to show. */
+  samplesOf(order: StaffOrderView, patientId: string): StaffOrderSample[] | null {
+    const samples = (order.samples ?? []).filter((sample) => sample.patient_id === patientId);
+    return samples.length > 0 ? samples.sort((a, b) => b.attempt - a.attempt) : null;
+  }
+
+  /** A report can exist from the moment a sample is collected. */
+  showReportStatus(order: StaffOrderView): boolean {
+    return ['collected', 'received_by_lab', 'processing', 'report_ready'].includes(order.status);
+  }
+
+  /** The prescribing doctor is set by dispatch: the server refuses everybody else. */
+  canSeeDoctor(): boolean {
+    return !this.staffState || this.staffState.hasRole('booking_dispatch');
   }
 
   paymentStatus(order: StaffOrderView): string {

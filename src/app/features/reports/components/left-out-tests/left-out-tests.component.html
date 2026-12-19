@@ -1,0 +1,160 @@
+<ui-card>
+  <p class="text-sm text-surface-700 px-4 py-3">
+    The customer paid for these tests, but no released report contains them. Add their report, or
+    finish the booking without them.
+  </p>
+  <div [class]="tableStyles.wrap">
+    <table role="table" class="admin-responsive-table w-full border-collapse text-left">
+      <thead [class]="tableStyles.thead">
+        <tr role="row">
+          <th scope="col" [class]="tableStyles.th">Booking Ref</th>
+          <th scope="col" [class]="tableStyles.th">Slot Date</th>
+          <th scope="col" [class]="tableStyles.th">Tests without a report</th>
+          <th scope="col" [class]="tableStyles.thRight">Actions</th>
+        </tr>
+      </thead>
+      <tbody role="rowgroup" [class]="tableStyles.tbody">
+        @for (item of items; track item.order_id) {
+          <tr role="row" [class]="tableStyles.tr" data-testid="left-out-row">
+            <td
+              role="cell"
+              data-label="Booking Ref"
+              [class]="tableStyles.td + ' font-mono text-xs font-semibold text-surface-900'"
+            >
+              {{ item.booking_ref }}
+            </td>
+            <td
+              role="cell"
+              data-label="Slot Date"
+              [class]="tableStyles.td + ' text-xs text-surface-700'"
+            >
+              {{ item.slot_date }}
+            </td>
+            <td role="cell" data-label="Tests without a report" [class]="tableStyles.td">
+              <div class="space-y-3">
+                @for (patient of item.patients; track patient.patient_id) {
+                  <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+                    <ui-patient-cell [name]="patient.name" [patientCode]="patient.patient_code" />
+                    <span class="text-sm font-semibold text-amber-900">{{
+                      testNames(patient)
+                    }}</span>
+                    @if (canAdd) {
+                      <ui-button
+                        label="Add Report"
+                        icon="pi pi-file-plus"
+                        size="small"
+                        (onClick)="addReport.emit({ item, patient })"
+                      ></ui-button>
+                    }
+                  </div>
+                }
+              </div>
+            </td>
+            <td role="cell" data-label="Actions" [class]="tableStyles.tdRight">
+              <div class="admin-row-actions">
+                @if (!item.can_finish) {
+                  <span class="text-xs text-surface-600" data-testid="left-out-waiting"
+                    >Someone else on this booking has no report yet</span
+                  >
+                } @else if (canFinish) {
+                  <ui-button
+                    label="Finish without"
+                    severity="secondary"
+                    [outlined]="true"
+                    size="small"
+                    (onClick)="openFinish(item)"
+                  ></ui-button>
+                } @else {
+                  <span class="text-xs text-surface-600">A report approver can finish it</span>
+                }
+              </div>
+            </td>
+          </tr>
+        } @empty {
+          <tr role="row">
+            <td role="cell" colspan="4" class="text-center py-8 text-surface-600 text-sm">
+              {{
+                loading
+                  ? 'Loading…'
+                  : searching
+                    ? 'No booking matches your search.'
+                    : 'Every paid test has a report.'
+              }}
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</ui-card>
+
+@if (finishing(); as item) {
+  <ui-dialog
+    header="Finish without these tests"
+    [visible]="true"
+    (visibleChange)="close()"
+    [modal]="true"
+    [closable]="true"
+    [style]="{ width: '32rem', maxWidth: '95vw' }"
+  >
+    <div class="space-y-4 pt-2">
+      <div class="p-3 bg-surface-50 border border-surface-200 rounded-lg text-sm space-y-1">
+        <div class="font-mono text-xs text-surface-500">{{ item.booking_ref }}</div>
+        @for (patient of item.patients; track patient.patient_id) {
+          <p class="text-surface-900">
+            {{ patient.name }}: <strong>{{ testNames(patient) }}</strong>
+          </p>
+        }
+      </div>
+
+      <fieldset class="space-y-2">
+        <legend class="text-sm font-semibold text-surface-900 mb-1">Why is there no report?</legend>
+        @for (option of reasons; track option.value) {
+          <label class="flex items-center gap-2 text-sm text-surface-800">
+            <input
+              type="radio"
+              name="finishReason"
+              [value]="option.value"
+              [checked]="reason() === option.value"
+              (change)="reason.set(option.value)"
+            />
+            <span>{{ option.label }}</span>
+          </label>
+        }
+      </fieldset>
+
+      <p class="text-xs text-surface-600">
+        The booking then shows the customer that all reports are ready. This does not refund
+        anything: refunds are under Finance, Refunds.
+      </p>
+
+      @if (errorMessage(); as error) {
+        <div
+          class="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700"
+          role="alert"
+        >
+          {{ error }}
+        </div>
+      }
+    </div>
+
+    <div dialog-footer>
+      <div class="flex justify-end gap-2 pt-2">
+        <ui-button
+          label="Cancel"
+          severity="secondary"
+          [outlined]="true"
+          size="small"
+          (onClick)="close()"
+        ></ui-button>
+        <ui-button
+          label="Finish booking"
+          size="small"
+          [loading]="submitting()"
+          [disabled]="!reason()"
+          (onClick)="finish()"
+        ></ui-button>
+      </div>
+    </div>
+  </ui-dialog>
+}

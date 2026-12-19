@@ -14,7 +14,12 @@ import {
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
-import { ReportsService, StaffReportQueueItem } from '../../services/reports.service';
+import {
+  ReportsService,
+  StaffReportQueueItem,
+  StaffReportReleased,
+  reportNumberText,
+} from '../../services/reports.service';
 import { StaffStateService } from '../../../../core/state/staff-state.service';
 import { errorText } from '../../../../core/api/error-text';
 
@@ -27,13 +32,14 @@ import { errorText } from '../../../../core/api/error-text';
 export class ReportPreviewModalComponent implements OnChanges {
   private readonly reportsService = inject(ReportsService);
   readonly staffState = inject(StaffStateService);
+  readonly reportNumber = reportNumberText;
   private readonly sanitizer = inject(DomSanitizer);
 
   @Input() visible = false;
   @Input() item: StaffReportQueueItem | null = null;
 
   @Output() visibleChange = new EventEmitter<boolean>();
-  @Output() releaseSuccess = new EventEmitter<void>();
+  @Output() releaseSuccess = new EventEmitter<StaffReportReleased>();
   @Output() withdrawRequested = new EventEmitter<StaffReportQueueItem>();
 
   readonly loading = signal<boolean>(false);
@@ -170,7 +176,7 @@ export class ReportPreviewModalComponent implements OnChanges {
         : await this.reportsService.releaseReport(this.item.report_id, this.item.version);
 
       if (res.kind === 'report_released') {
-        this.releaseSuccess.emit();
+        this.releaseSuccess.emit(res);
         this.close();
       } else {
         this.errorMessage.set(`Release refused: ${res.reason}`);

@@ -2,9 +2,9 @@
   <!-- Page Header -->
   <div class="booking-heading">
     <div>
-      <h1 class="text-2xl font-bold text-surface-900 tracking-tight">Bookings Dispatch</h1>
+      <h1 class="text-2xl font-bold text-surface-900 tracking-tight">Bookings</h1>
       <p class="text-sm text-surface-500 mt-1">
-        Manage home collection appointments, dispatch phlebotomists, and track lab arrivals.
+        Every home collection booking, day by day. Visits that need action now are on Dispatch.
       </p>
     </div>
 
@@ -401,10 +401,10 @@
   </div>
 
   <!-- Assign Phlebotomist Dialog -->
-  <app-assign-phlebo-dialog
-    [visible]="assignDialogVisible()"
-    (visibleChange)="assignDialogVisible.set($event)"
-    [order]="assigningOrder()"
+  <app-assign-phlebotomist-modal
+    [(visible)]="assignDialogVisible"
+    [visit]="assigningVisit()"
+    [targetDate]="assigningDate()"
     (assigned)="onAssigned()"
   />
 

@@ -414,10 +414,10 @@ function flagLabel(flag: LabResultFlag | null): { text: string; severity: string
                   } @else {
                     <p class="mt-2 text-xs text-amber-900">
                       Not checked by a pathologist yet. Signing results for this test is blocked
-                      until an explicit pathologist approves this parameter.
+                      until a pathologist approves this parameter.
                       @if (canEditSetup() && !canApproveRanges()) {
-                        Requires an explicit Pathologist role to approve (super_admin and
-                        catalog_manager cannot approve).
+                        Only someone with the Pathologist role can approve. A Super admin needs that
+                        role too.
                       }
                     </p>
                   }

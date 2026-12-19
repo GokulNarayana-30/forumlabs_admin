@@ -158,4 +158,40 @@ describe('ReportsService', () => {
     );
     expect(res).toEqual(mockResponse);
   });
+
+  it('getLeftOut calls GET /staff/reports/left-out', async () => {
+    mockApiClient.get.mockReturnValue(of([]));
+    expect(await service.getLeftOut()).toEqual([]);
+    expect(mockApiClient.get).toHaveBeenCalledWith('/staff/reports/left-out');
+  });
+
+  it('finishWithoutTests names each test it leaves out once, with the reason', async () => {
+    mockApiClient.post.mockReturnValue(of({ kind: 'booking_finished' }));
+    const patient = { patient_id: 'p-1', name: 'Asha Rao', patient_code: 'FL-P-1' };
+    await service.finishWithoutTests(
+      {
+        order_id: 'ord-1',
+        booking_ref: 'FL-1',
+        status: 'processing',
+        slot_date: '2026-12-19',
+        can_finish: true,
+        patients: [
+          {
+            ...patient,
+            tests: [
+              { key: 't-1', name: 'TSH' },
+              { key: 't-2', name: 'HbA1c' },
+            ],
+          },
+          { ...patient, patient_id: 'p-2', tests: [{ key: 't-1', name: 'TSH' }] },
+        ],
+      },
+      'refunded',
+    );
+    expect(mockApiClient.post).toHaveBeenCalledWith(
+      '/staff/orders/ord-1/finish-without-tests',
+      { reason_code: 'refunded', test_keys: ['t-1', 't-2'] },
+      { idempotent: true },
+    );
+  });
 });

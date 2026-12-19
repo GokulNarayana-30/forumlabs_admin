@@ -47,7 +47,7 @@ import { LabSetupService } from '../services/lab-setup.service';
               module.
             } @else {
               Configure lab parameters, units, formulas, and reference intervals per catalog test.
-              Every parameter stays unverified until an explicit pathologist approves it.
+              Every parameter stays unverified until a pathologist approves it.
             }
           </p>
         </div>

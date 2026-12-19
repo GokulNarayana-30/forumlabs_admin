@@ -104,7 +104,7 @@ describe('LabReceiptComponent', () => {
     expect(text).toContain('Ananya (P02)');
     expect(text).toContain('Handed over, waiting for lab');
     expect(mockSamplesService.getSamples).toHaveBeenCalledWith(
-      expect.objectContaining({ stage: 'all', limit: 100 }),
+      expect.objectContaining({ stage: 'to_receive', limit: 100 }),
     );
 
     const receive = Array.from(

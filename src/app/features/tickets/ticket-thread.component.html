@@ -93,6 +93,29 @@
           <p class="text-xs text-surface-500 mt-1">
             Topic: <span class="font-medium text-surface-700">{{ data.ticket.category }}</span>
           </p>
+          @if (data.customer; as customer) {
+            <p
+              data-testid="ticket-customer"
+              class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm"
+            >
+              <span class="font-semibold text-surface-900">{{
+                customer.name || 'Name not saved'
+              }}</span>
+              @if (customer.patient_code) {
+                <span class="text-xs text-surface-500">{{ customer.patient_code }}</span>
+              }
+              @if (customer.phone; as phone) {
+                <a
+                  [href]="'tel:' + phone"
+                  data-testid="ticket-call"
+                  class="inline-flex items-center gap-1 text-xs font-semibold text-primary-700 hover:underline"
+                >
+                  <i class="pi pi-phone text-xs" aria-hidden="true"></i>
+                  <span>Call {{ phone }}</span>
+                </a>
+              }
+            </p>
+          }
         </div>
 
         <!-- Controls: Status & Assignee -->
@@ -187,9 +210,18 @@
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
         <div>
           <span class="text-surface-500 block">Linked Booking</span>
-          <span class="font-mono font-medium text-surface-800">{{
-            data.ticket.booking_ref || 'None'
-          }}</span>
+          @if (data.ticket.booking_id) {
+            <button
+              type="button"
+              data-testid="ticket-booking"
+              (click)="bookingVisible.set(true)"
+              class="font-mono font-semibold text-primary-700 hover:underline"
+            >
+              {{ data.ticket.booking_ref || 'Open booking' }}
+            </button>
+          } @else {
+            <span class="font-mono font-medium text-surface-800">None</span>
+          }
         </div>
         <div>
           <span class="text-surface-500 block">Linked Report</span>
@@ -242,7 +274,11 @@
               >
                 <div class="flex items-center justify-between text-xs text-surface-500 mb-1">
                   <span class="font-semibold" [class.text-primary-700]="msg.sender === 'support'">
-                    {{ msg.sender === 'customer' ? 'Customer' : 'Forum Support' }}
+                    {{
+                      msg.sender === 'customer'
+                        ? data.customer?.name || 'Customer'
+                        : 'Forum Support'
+                    }}
                   </span>
                   <span>{{ msg.sent_at | date: 'dd MMM, hh:mm a' : '+0530' }}</span>
                 </div>
@@ -450,5 +486,11 @@
         </div>
       </div>
     </div>
+
+    <app-booking-detail-drawer
+      [orderId]="data.ticket.booking_id"
+      [visible]="bookingVisible()"
+      (visibleChange)="bookingVisible.set($event)"
+    />
   }
 </div>

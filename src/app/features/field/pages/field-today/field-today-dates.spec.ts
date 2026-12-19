@@ -120,6 +120,7 @@ describe('field screens: choosing a day', () => {
     expect(svc.getTodayVisits).toHaveBeenLastCalledWith(yesterday);
     expect(component.viewDate()).toBe(yesterday);
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Visits on');
+    expect(q('date-label')?.textContent).toContain('view only');
     expect(q('view-only-note')).toBeTruthy();
     expect(q('accept-visit-btn')).toBeNull();
     expect(q('collect-pay-btn')).toBeNull();
@@ -203,10 +204,21 @@ describe('field screens: choosing a day', () => {
     expect(q('accept-visit-btn')).toBeTruthy();
   });
 
-  it('a future day is also view only', async () => {
+  it('a visit of a later day can be accepted ahead; the other steps wait for the day', async () => {
     (q('date-next') as HTMLButtonElement).click();
     await refresh();
     expect(component.isToday()).toBe(false);
+    expect(q('view-only-note')!.textContent).toContain('open on the day of the visit');
+    expect(q('date-label')?.textContent).not.toContain('view only');
+    for (const id of ['eta-select', 'add-person-btn', 'scan-samples-btn', 'collect-pay-btn']) {
+      expect(q(id), id).toBeNull();
+    }
+
+    svc.acceptVisit.mockResolvedValue({ accepted_at: '2026-10-20T08:00:00Z' });
+    (q('accept-visit-btn') as HTMLButtonElement).click();
+    await refresh();
+    expect(svc.acceptVisit).toHaveBeenCalledTimes(1);
+    expect(component.successMessage()).toContain('accepted');
     expect(q('accept-visit-btn')).toBeNull();
   });
 

@@ -32,6 +32,13 @@
               </div>
             }
             <div class="flex justify-between">
+              <span class="font-medium text-surface-500">Time:</span>
+              <span class="font-medium text-surface-800"
+                >{{ visit.slot_starts_at | date: 'EEE d MMM, h:mm a' : '+0530' }} -
+                {{ visit.slot_ends_at | date: 'h:mm a' : '+0530' }}</span
+              >
+            </div>
+            <div class="flex justify-between">
               <span class="font-medium text-surface-500">Area:</span>
               <span>{{ visit.address.area }}, {{ visit.address.pincode }}</span>
             </div>
@@ -64,7 +71,32 @@
             >
               Unavailable
             </span>
-            <span>Phlebotomist marked unavailable today</span>
+            <span>Phlebotomist marked unavailable on this day</span>
+          </div>
+        }
+
+        @if (clashes().length > 0) {
+          <div
+            role="status"
+            data-testid="same-time-warning"
+            class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900"
+          >
+            <span class="font-semibold"
+              >{{ getSelectedPhlebotomist()?.member?.display_name }} already has
+              {{ clashes().length === 1 ? 'a visit' : clashes().length + ' visits' }} at this
+              time:</span
+            >
+            @for (clash of clashes(); track clash.order_id) {
+              <span class="block">
+                {{ clash.booking_ref }}, {{ clash.address.area }} {{ clash.address.pincode }},
+                {{ clash.slot_starts_at | date: 'h:mm a' : '+0530' }}
+              </span>
+            }
+            <span class="block">You can still assign this visit.</span>
+          </div>
+        } @else if (sameTimeCheckFailed()) {
+          <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+            Could not check for other visits at this time.
           </div>
         }
 
@@ -85,9 +117,10 @@
             <option value="" disabled>Choose a phlebotomist...</option>
             @for (p of phlebotomists(); track p.member.member_id) {
               <option [value]="p.member.member_id">
-                {{ p.member.display_name }} ({{ p.active_workload }} visits{{
-                  !p.is_available ? ' - Unavailable' : ''
-                }})
+                {{ p.member.display_name }} ({{ p.active_workload }}
+                {{ p.active_workload === 1 ? 'visit' : 'visits'
+                }}{{ clashesOf(p.member.member_id).length > 0 ? ', busy at this time' : ''
+                }}{{ !p.is_available ? ' - Unavailable' : '' }})
               </option>
             }
           </select>

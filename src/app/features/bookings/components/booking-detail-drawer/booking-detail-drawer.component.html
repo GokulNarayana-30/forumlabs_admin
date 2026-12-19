@@ -91,6 +91,29 @@
                   {{ ord.slot.ends_at | date: 'hh:mm a' : '+0530' }}</span
                 >
               </div>
+              @if (ord.contact_phone; as phone) {
+                <div data-testid="booking-phone">
+                  <span class="text-xs text-surface-500 block">Customer phone</span>
+                  <a
+                    [href]="'tel:' + phone"
+                    class="inline-flex items-center gap-1 font-semibold text-primary-700 hover:underline"
+                  >
+                    <i class="pi pi-phone text-xs" aria-hidden="true"></i>
+                    <span>{{ phone }}</span>
+                  </a>
+                </div>
+              }
+              @if (ord.phlebotomist !== undefined) {
+                <div data-testid="booking-phlebotomist">
+                  <span class="text-xs text-surface-500 block">Phlebotomist</span>
+                  <span class="font-semibold text-surface-800">{{
+                    ord.phlebotomist?.name || 'Not assigned yet'
+                  }}</span>
+                  @if (acceptanceText(ord); as text) {
+                    <span class="block text-xs text-surface-500">{{ text }}</span>
+                  }
+                </div>
+              }
               <div>
                 <span class="text-xs text-surface-500 block">Pincode</span>
                 <span class="font-semibold text-surface-800">{{ ord.address.pincode }}</span>
@@ -158,6 +181,44 @@
                       }
                     </div>
                   </div>
+
+                  @if (samplesOf(ord, pt.patient_id); as samples) {
+                    <div
+                      class="pt-2 border-t border-surface-100 text-xs"
+                      data-testid="patient-samples"
+                    >
+                      <span class="font-medium text-surface-600 block mb-1">Samples:</span>
+                      <ul class="space-y-1">
+                        @for (sample of samples; track sample.code) {
+                          <li class="flex flex-wrap items-baseline gap-x-2 text-surface-700">
+                            <span class="font-mono">{{ sample.code }}</span>
+                            <span
+                              class="font-semibold"
+                              [class.text-red-700]="sample.status === 'rejected'"
+                              >{{ step(sample).label }}</span
+                            >
+                            @if (step(sample).at; as at) {
+                              <span class="text-surface-500">{{
+                                at | date: 'dd MMM, hh:mm a' : '+0530'
+                              }}</span>
+                            }
+                            @if (sample.rejection_reason; as reason) {
+                              <span class="text-red-700">{{ codeText(reason) }}</span>
+                            }
+                          </li>
+                        }
+                      </ul>
+                    </div>
+                  }
+
+                  @if (showReportStatus(ord)) {
+                    <p
+                      class="pt-2 border-t border-surface-100 text-xs text-surface-600"
+                      data-testid="patient-report"
+                    >
+                      Report: <strong class="text-surface-800">{{ reportStatus(pt) }}</strong>
+                    </p>
+                  }
                 </div>
               }
             </div>
@@ -193,7 +254,7 @@
           }
 
           <!-- Attributed Doctor Section (DOC-01, DOC-02) -->
-          @if (ord.status !== 'payment_pending') {
+          @if (ord.status !== 'payment_pending' && canSeeDoctor()) {
             <div class="space-y-3"><app-order-doctor-tag [orderId]="ord.order_id" /></div>
           }
 
@@ -216,12 +277,12 @@
                       <span>{{ evt.occurred_at | date: 'dd MMM, hh:mm a' : '+0530' }}</span>
                       &bull;
                       <span
-                        >Actor:
-                        <strong class="text-surface-700">{{ codeText(evt.actor_type) }}</strong> ({{
-                          evt.actor_id || 'system'
-                        }})</span
+                        >By <strong class="text-surface-700">{{ actorText(evt) }}</strong></span
                       >
                     </div>
+                    @if (evt.phlebotomist_name; as name) {
+                      <p class="mt-0.5 text-xs text-surface-600">Phlebotomist: {{ name }}</p>
+                    }
                     @if (evt.reason_code) {
                       <div
                         class="mt-1 text-xs text-amber-700 bg-amber-50 px-2 py-0.5 rounded inline-block"

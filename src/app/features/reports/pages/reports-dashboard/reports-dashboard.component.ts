@@ -12,11 +12,16 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
   LabLinkProblem,
+  LeftOutItem,
+  LeftOutPatient,
   ReportsService,
   StaffReportQueueItem,
+  StaffReportReleased,
   AddReportResult,
+  reportNumberText,
 } from '../../services/reports.service';
 import { StaffStateService } from '../../../../core/state/staff-state.service';
+import { LeftOutTestsComponent } from '../../components/left-out-tests/left-out-tests.component';
 import { LabLinkProblemsComponent } from '../../components/lab-link-problems/lab-link-problems.component';
 import { ReportUploadDialogComponent } from '../../components/report-upload-dialog/report-upload-dialog.component';
 import { ReportPreviewModalComponent } from '../../components/report-preview-modal/report-preview-modal.component';
@@ -34,6 +39,7 @@ import { ReportWithdrawDialogComponent } from '../../components/report-withdraw-
     UiStatusBadgeComponent,
     UiTestNamesComponent,
     LabLinkProblemsComponent,
+    LeftOutTestsComponent,
     ReportUploadDialogComponent,
     ReportPreviewModalComponent,
     ReportWithdrawDialogComponent,
@@ -45,8 +51,15 @@ export class ReportsDashboardComponent implements OnInit {
   readonly staffState = inject(StaffStateService);
   private readonly messageService = inject(ToastService);
   readonly tableStyles = UI_TABLE_STYLES;
+  readonly reportNumber = reportNumberText;
 
-  readonly activeTab = signal<'intake' | 'approval' | 'released' | 'withdrawn'>('intake');
+  /** Approvers start on what waits for them; whoever adds reports starts on what is missing. */
+  readonly activeTab = signal<'intake' | 'approval' | 'left_out' | 'released' | 'withdrawn'>(
+    this.staffState.roles().includes('report_approver') &&
+      !this.staffState.roles().includes('lab_staff')
+      ? 'approval'
+      : 'intake',
+  );
   readonly loading = signal<boolean>(false);
   readonly searchQuery = signal<string>('');
   readonly intakeQueue = signal<StaffReportQueueItem[]>([]);
@@ -54,11 +67,15 @@ export class ReportsDashboardComponent implements OnInit {
   readonly releasedQueue = signal<StaffReportQueueItem[]>([]);
   readonly withdrawnQueue = signal<StaffReportQueueItem[]>([]);
 
+  /** Paid tests a released report left out; null while the server does not know this list yet. */
+  readonly leftOut = signal<LeftOutItem[] | null>(null);
+
   readonly labLinkProblems = signal<LabLinkProblem[]>([]);
 
   // Dialog state
   readonly uploadDialogVisible = signal<boolean>(false);
   readonly selectedIntakeItem = signal<StaffReportQueueItem | null>(null);
+  readonly missingTests = signal<string[]>([]);
 
   readonly previewModalVisible = signal<boolean>(false);
   readonly selectedApprovalItem = signal<StaffReportQueueItem | null>(null);
@@ -74,6 +91,7 @@ export class ReportsDashboardComponent implements OnInit {
     this.loading.set(true);
     // On its own, so that the queues still show when this fails (pathologist is read-only without lab-link).
     const labLink = this.canIntake() ? this.loadLabLink() : Promise.resolve();
+    const leftOut = this.loadLeftOut();
     try {
       const [intake, approval, released, withdrawn] = await Promise.all([
         this.reportsService.getQueues('intake'),
@@ -92,8 +110,22 @@ export class ReportsDashboardComponent implements OnInit {
         detail: 'Failed to load report queues',
       });
     } finally {
-      await labLink;
+      await Promise.all([labLink, leftOut]);
       this.loading.set(false);
+    }
+  }
+
+  private async loadLeftOut(): Promise<void> {
+    try {
+      this.leftOut.set(await this.reportsService.getLeftOut());
+    } catch (err: unknown) {
+      // An older server does not have this list: the tab stays hidden.
+      if ((err as { status?: number } | null)?.status === 404) return;
+      this.messageService.add({
+        severity: 'error',
+        summary: 'Error',
+        detail: 'Failed to load the paid tests that have no report',
+      });
     }
   }
 
@@ -109,7 +141,7 @@ export class ReportsDashboardComponent implements OnInit {
     }
   }
 
-  selectTab(tab: 'intake' | 'approval' | 'released' | 'withdrawn'): void {
+  selectTab(tab: 'intake' | 'approval' | 'left_out' | 'released' | 'withdrawn'): void {
     this.activeTab.set(tab);
   }
 
@@ -131,8 +163,49 @@ export class ReportsDashboardComponent implements OnInit {
   }
 
   openAddReport(item: StaffReportQueueItem): void {
+    this.missingTests.set([]);
     this.selectedIntakeItem.set(item);
     this.uploadDialogVisible.set(true);
+  }
+
+  /** Adds the report of the tests that the released one left out. */
+  openAddMissingReport({ item, patient }: { item: LeftOutItem; patient: LeftOutPatient }): void {
+    const tests = patient.tests.map((test) => test.name);
+    this.missingTests.set(tests);
+    this.selectedIntakeItem.set({
+      order_id: item.order_id,
+      booking_ref: item.booking_ref,
+      status: item.status,
+      patient_id: patient.patient_id,
+      patient_name: patient.name,
+      patient_code: patient.patient_code,
+      test_names: tests,
+    });
+    this.uploadDialogVisible.set(true);
+  }
+
+  filterLeftOut(items: LeftOutItem[]): LeftOutItem[] {
+    const q = this.searchQuery().trim().toLowerCase();
+    if (!q) return items;
+    return items.filter(
+      (item) =>
+        item.booking_ref.toLowerCase().includes(q) ||
+        item.patients.some(
+          (patient) =>
+            patient.name.toLowerCase().includes(q) ||
+            patient.patient_code.toLowerCase().includes(q) ||
+            patient.tests.some((test) => test.name.toLowerCase().includes(q)),
+        ),
+    );
+  }
+
+  onFinishedWithoutTests(bookingRef: string): void {
+    this.messageService.add({
+      severity: 'success',
+      summary: 'Booking finished',
+      detail: `${bookingRef} is closed. The reason is kept in the audit log.`,
+    });
+    this.loadQueues();
   }
 
   openPreview(item: StaffReportQueueItem): void {
@@ -164,7 +237,7 @@ export class ReportsDashboardComponent implements OnInit {
     this.loadQueues();
   }
 
-  onReleaseSuccess(): void {
+  onReleaseSuccess(res?: StaffReportReleased): void {
     this.previewModalVisible.set(false);
     this.selectedApprovalItem.set(null);
     this.messageService.add({
@@ -172,6 +245,13 @@ export class ReportsDashboardComponent implements OnInit {
       summary: 'Report Released',
       detail: 'Diagnostic report released and customer notified.',
     });
+    if (res?.tests_without_report?.length) {
+      this.messageService.add({
+        severity: 'warn',
+        summary: 'A paid test has no report yet',
+        detail: `${res.tests_without_report.join(', ')}. The booking stays open until it has one: see "Paid, no report".`,
+      });
+    }
     this.loadQueues();
   }
 

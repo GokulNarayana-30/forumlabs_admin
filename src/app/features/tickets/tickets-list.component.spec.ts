@@ -27,6 +27,7 @@ describe('TicketsListComponent', () => {
     {
       id: 'ticket-1',
       reference: 'TK-2026-000001',
+      customer_name: 'Asha Rao',
       category: 'sample_delay',
       status: 'open',
       booking_id: 'bk-1',
@@ -356,6 +357,13 @@ describe('TicketsListComponent', () => {
       expect(updated?.unread_count).toBe(3);
       expect(updated?.status).toBe('in_progress');
     });
+  });
+
+  it('shows who wrote each ticket, and a dash when no name is known', () => {
+    const names = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid="ticket-customer"]'),
+    ].map((cell) => cell.textContent?.trim());
+    expect(names).toEqual(['Asha Rao', '—']);
   });
 });
 

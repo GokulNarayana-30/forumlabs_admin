@@ -3,12 +3,17 @@ import { BookingListComponent } from './booking-list.component';
 import { BookingsService } from '../../services/bookings.service';
 import { StaffStateService } from '../../../../core/state/staff-state.service';
 import { signal } from '@angular/core';
+import { DispatchService } from '../../../dispatch/dispatch.service';
 
 describe('BookingListComponent', () => {
   let fixture: ComponentFixture<BookingListComponent>;
   let component: BookingListComponent;
   let mockBookingsService: any;
   let mockStaffState: any;
+  const mockDispatchService = {
+    getPhlebotomistsRoster: vi.fn().mockResolvedValue({ phlebotomists: [] }),
+    getVisits: vi.fn().mockResolvedValue({ visits: [], next_cursor: null }),
+  };
 
   const mockOrders = [
     {
@@ -47,7 +52,6 @@ describe('BookingListComponent', () => {
   beforeEach(async () => {
     mockBookingsService = {
       getOrders: vi.fn().mockResolvedValue(mockOrders),
-      getPhlebotomists: vi.fn().mockResolvedValue([]),
     };
 
     mockStaffState = {
@@ -60,6 +64,7 @@ describe('BookingListComponent', () => {
       providers: [
         { provide: BookingsService, useValue: mockBookingsService },
         { provide: StaffStateService, useValue: mockStaffState },
+        { provide: DispatchService, useValue: mockDispatchService },
       ],
     }).compileComponents();
 
@@ -121,6 +126,30 @@ describe('BookingListComponent', () => {
     expect(el.querySelector('[data-testid="booking-assigned-lab"]')?.textContent).toContain(
       'Forum Labs',
     );
+  });
+
+  it('opens the same assign window as Dispatch, filled with this booking and its India day', async () => {
+    mockDispatchService.getPhlebotomistsRoster.mockClear();
+    component.openAssign({
+      ...mockOrders[0],
+      // 23:30 UTC is already the next morning in India.
+      slot: {
+        slot_key: '0500-0600',
+        starts_at: '2026-10-18T23:30:00Z',
+        ends_at: '2026-10-19T00:30:00Z',
+      },
+      assigned_phlebotomist: { id: 'ph-1', name: 'Ravi' },
+    } as never);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const dialog = (fixture.nativeElement as HTMLElement).querySelector(
+      'app-assign-phlebotomist-modal',
+    )!;
+    expect(dialog.textContent).toContain('BK-1001');
+    expect(dialog.textContent).toContain('John Doe');
+    expect(dialog.textContent).toContain('Ravi');
+    expect(mockDispatchService.getPhlebotomistsRoster).toHaveBeenCalledWith('2026-10-19');
   });
 
   it('navigates dates with next and previous day buttons', async () => {
@@ -493,5 +522,15 @@ describe('BookingListComponent', () => {
       status: 'all',
       search: 'BK-1001',
     });
+  });
+
+  it('lets only dispatch assign a phlebotomist: support staff may look', () => {
+    const open = { ...mockOrders[0]!, status: 'confirmed' };
+    mockStaffState.hasRole.mockImplementation((...roles: string[]) =>
+      roles.includes('booking_dispatch'),
+    );
+    expect(component.canAssign(open as never)).toBe(true);
+    mockStaffState.hasRole.mockImplementation((...roles: string[]) => roles.includes('support'));
+    expect(component.canAssign(open as never)).toBe(false);
   });
 });

@@ -142,7 +142,10 @@ import { LabResultsService } from '../services/lab-results.service';
           </ui-card-header>
 
           <div [class]="tableStyles.wrap">
-            <table [class]="tableStyles.table" aria-label="Latest patients in lab">
+            <table
+              [class]="tableStyles.table + ' admin-phone-cards'"
+              aria-label="Latest patients in lab"
+            >
               <thead [class]="tableStyles.thead">
                 <tr>
                   <th scope="col" [class]="tableStyles.th">Booking &amp; samples</th>
@@ -173,7 +176,7 @@ import { LabResultsService } from '../services/lab-results.service';
                           : tableStyles.tr
                       "
                     >
-                      <td [class]="tableStyles.td">
+                      <td data-label="Booking &amp; samples" [class]="tableStyles.td">
                         <div class="font-mono text-xs font-semibold text-surface-900">
                           {{ row.booking_ref }}
                         </div>
@@ -192,7 +195,7 @@ import { LabResultsService } from '../services/lab-results.service';
                         }
                       </td>
 
-                      <td [class]="tableStyles.td">
+                      <td data-label="Patient" [class]="tableStyles.td">
                         <ui-patient-cell
                           [name]="row.patient_name"
                           [ageDays]="row.age_days"
@@ -201,7 +204,7 @@ import { LabResultsService } from '../services/lab-results.service';
                         />
                       </td>
 
-                      <td [class]="tableStyles.td">
+                      <td data-label="Tests" [class]="tableStyles.td">
                         <ui-test-names [names]="displayTestNames(row)" [max]="2" />
                         @if (row.not_set_up_test_names.length > 0 && row.test_names.length > 0) {
                           <div class="mt-1 text-xs text-surface-600">
@@ -215,7 +218,7 @@ import { LabResultsService } from '../services/lab-results.service';
                         }
                       </td>
 
-                      <td [class]="tableStyles.td">
+                      <td data-label="Status" [class]="tableStyles.td">
                         <div class="flex flex-wrap items-center gap-1.5">
                           <ui-status-badge [status]="row.worklist_status" />
                           @if (row.has_critical) {
@@ -229,7 +232,7 @@ import { LabResultsService } from '../services/lab-results.service';
                         }
                       </td>
 
-                      <td [class]="tableStyles.tdRight">
+                      <td data-label="Action" [class]="tableStyles.tdRight">
                         <a
                           [routerLink]="targetRoute(row)"
                           class="inline-flex items-center gap-1.5 rounded-lg border border-primary-300 bg-primary-50 px-3 py-1.5 text-xs font-semibold text-primary-800 hover:bg-primary-100 transition-colors"

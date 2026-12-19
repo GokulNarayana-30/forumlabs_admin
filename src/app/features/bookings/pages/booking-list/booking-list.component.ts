@@ -18,12 +18,16 @@ import {
   orderStatusLabel,
   paymentStatusLabel,
 } from '../../services/bookings.service';
+import { todayIstDayKey } from '../../../../shared/utils/ist-date';
 import { formatPaise } from '../../../../shared/utils/money';
 import { StaffStateService } from '../../../../core/state/staff-state.service';
 import { isAssignableStatus } from '../../../dispatch/assignable-status';
 import { AddPersonModalComponent } from '../../../field/add-person-modal.component';
 import { AssignLabModalComponent } from '../../components/assign-lab-modal/assign-lab-modal.component';
-import { AssignPhleboDialogComponent } from '../../components/assign-phlebo-dialog/assign-phlebo-dialog.component';
+import {
+  AssignPhlebotomistModalComponent,
+  AssignableVisit,
+} from '../../../dispatch/assign-phlebotomist-modal.component';
 import {
   ChangeSlotBooking,
   ChangeSlotModalComponent,
@@ -43,7 +47,7 @@ export interface StatusFilterOption {
     CommonModule,
     FormsModule,
     AssignLabModalComponent,
-    AssignPhleboDialogComponent,
+    AssignPhlebotomistModalComponent,
     BookingDetailDrawerComponent,
     AddPersonModalComponent,
     ChangeSlotModalComponent,
@@ -68,7 +72,9 @@ export class BookingListComponent implements OnInit {
   readonly successMessage = signal<string>('');
 
   readonly assignDialogVisible = signal<boolean>(false);
-  readonly assigningOrder = signal<StaffOrderListItemDto | null>(null);
+  readonly assigningVisit = signal<AssignableVisit | null>(null);
+  /** The India date of that visit: whose day the roster and the visit counts are for. */
+  readonly assigningDate = signal<string>('');
   readonly labModalVisible = signal<boolean>(false);
   readonly labAssignOrderId = signal<string | null>(null);
 
@@ -272,7 +278,19 @@ export class BookingListComponent implements OnInit {
   }
 
   openAssign(order: StaffOrderListItemDto): void {
-    this.assigningOrder.set(order);
+    this.assigningDate.set(todayIstDayKey(new Date(order.slot.starts_at)));
+    this.assigningVisit.set({
+      order_id: order.order_id,
+      booking_ref: order.booking_ref,
+      slot_starts_at: order.slot.starts_at,
+      slot_ends_at: order.slot.ends_at,
+      address: order.address,
+      patients: order.patients.map((p) => ({ first_name: p.name })),
+      assignee: order.assigned_phlebotomist && {
+        member_id: order.assigned_phlebotomist.id,
+        display_name: order.assigned_phlebotomist.name,
+      },
+    });
     this.assignDialogVisible.set(true);
   }
 
@@ -366,7 +384,7 @@ export class BookingListComponent implements OnInit {
 
   /** A dispatcher can (re)assign only until the sample is collected: the server refuses it after that. */
   canAssign(order: StaffOrderListItemDto): boolean {
-    return isAssignableStatus(order.status);
+    return this.staffState.hasRole('booking_dispatch') && isAssignableStatus(order.status);
   }
 
   /**

@@ -33,8 +33,8 @@
         <span class="font-semibold text-surface-900">{{ item.patient_name }}</span>
       </div>
       <div class="flex justify-between">
-        <span class="text-surface-500">Reg No:</span>
-        <span class="font-mono text-surface-800">{{ item.reg_no || '-' }}</span>
+        <span class="text-surface-500">Report number:</span>
+        <span class="font-mono text-surface-800">{{ reportNumber(item) }}</span>
       </div>
       <div class="flex justify-between">
         <span class="text-surface-500">Version:</span>

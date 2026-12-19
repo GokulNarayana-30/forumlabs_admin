@@ -39,7 +39,6 @@ import { LabsService, type LabRecord } from '../services/labs.service';
           <div class="flex items-center justify-between border-b border-surface-200 pb-4">
             <div>
               <h3 class="text-lg font-semibold text-surface-900">{{ current.name }}</h3>
-              <span class="text-xs font-mono text-surface-500">{{ current.code }}</span>
             </div>
             <span
               class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border"

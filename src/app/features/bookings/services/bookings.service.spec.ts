@@ -77,20 +77,6 @@ describe('BookingsService', () => {
     });
   });
 
-  describe('getPhlebotomists', () => {
-    it('fetches active phlebotomists list', async () => {
-      const mockPhlebos = [
-        { id: 'phlebo-1', name: 'Ravi Kumar', phone: '+919876543210', active: true },
-      ];
-      mockApiClient.get.mockReturnValue(of(mockPhlebos));
-
-      const result = await service.getPhlebotomists();
-
-      expect(mockApiClient.get).toHaveBeenCalledWith('/staff/phlebotomists');
-      expect(result).toEqual(mockPhlebos);
-    });
-  });
-
   describe('getOrderDetail', () => {
     it('fetches complete order detail by orderId', async () => {
       const mockDetail = {

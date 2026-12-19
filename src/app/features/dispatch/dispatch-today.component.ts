@@ -41,7 +41,7 @@ export class DispatchTodayComponent implements OnInit {
   readonly todayData = signal<DispatchTodayResult | null>(null);
 
   readonly activeTab = signal<
-    'unassigned' | 'late' | 'unreceived' | 'needs_new_date' | 'inactive_lab'
+    'unassigned' | 'late' | 'unreceived' | 'needs_new_date' | 'inactive_lab' | 'tomorrow'
   >('unassigned');
   readonly successMessage = signal<string>('');
 
@@ -57,7 +57,11 @@ export class DispatchTodayComponent implements OnInit {
 
   ngOnInit(): void {
     const requestedTab = this.route?.snapshot?.queryParamMap?.get('tab');
-    if (requestedTab === 'inactive_lab' || requestedTab === 'needs_new_date') {
+    if (
+      requestedTab === 'inactive_lab' ||
+      requestedTab === 'needs_new_date' ||
+      requestedTab === 'tomorrow'
+    ) {
       this.activeTab.set(requestedTab);
     }
     void this.loadToday();
@@ -110,6 +114,15 @@ export class DispatchTodayComponent implements OnInit {
   /** The visit's own day in India, also when the work was left over from an earlier day. */
   visitDay(visit: DispatchVisit): string {
     return getIstTodayString(new Date(visit.slot_starts_at));
+  }
+
+  /** The day the assign window counts visits for: tomorrow for a later visit, else the day's roster. */
+  assignDay(): string {
+    const today = this.todayData()?.date ?? '';
+    const visit = this.assigningVisit();
+    if (!visit) return today;
+    const day = this.visitDay(visit);
+    return day > today ? day : today;
   }
 
   isOtherDay(visit: DispatchVisit): boolean {

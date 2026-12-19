@@ -205,13 +205,6 @@ export interface AssignOrderLabResult {
   estimated_total_paise: number | null;
 }
 
-export interface StaffPhlebotomistDto {
-  id: string;
-  name: string;
-  phone: string;
-  active: boolean;
-}
-
 export interface StaffOrderTimelineEvent {
   id: string;
   kind: string;
@@ -225,6 +218,62 @@ export interface StaffOrderTimelineEvent {
   phlebotomist_user_id: string | null;
   slot_starts_at: string | null;
   slot_ends_at: string | null;
+  /** The staff names behind the two ids; missing from an older server. */
+  actor_name?: string | null;
+  phlebotomist_name?: string | null;
+}
+
+export type BookingSampleStatus =
+  'generated' | 'scanned_at_collection' | 'handed_over' | 'received' | 'rejected';
+
+/** One sample of the booking and how far it has come. */
+export interface StaffOrderSample {
+  patient_id: string;
+  attempt: number;
+  code: string;
+  status: BookingSampleStatus;
+  collected_at: string | null;
+  handed_over_at: string | null;
+  received_at: string | null;
+  rejected_at: string | null;
+  rejection_reason: string | null;
+}
+
+const REPORT_STATUS_LABELS: Record<string, string> = {
+  draft: 'Waiting for approval',
+  released: 'Released',
+  withdrawn: 'Withdrawn',
+};
+
+/** Where a person's report stands: the newest version that still counts. */
+export function reportStatusLabel(patient: StaffOrderViewPatient): string {
+  const versions = (patient.reports ?? []).flatMap((report) => report.versions);
+  for (const status of ['released', 'draft', 'withdrawn']) {
+    if (versions.some((version) => version.status === status)) {
+      return REPORT_STATUS_LABELS[status]!;
+    }
+  }
+  return 'No report yet';
+}
+
+/** Plain words for how far a sample has come, with the time of that step. */
+export function sampleStep(sample: StaffOrderSample): { label: string; at: string | null } {
+  switch (sample.status) {
+    case 'rejected':
+      return { label: 'Rejected by the lab', at: sample.rejected_at };
+    case 'received':
+      return { label: 'Received at the lab', at: sample.received_at };
+    case 'handed_over':
+      return { label: 'Handed over', at: sample.handed_over_at };
+    case 'scanned_at_collection':
+      return { label: 'Collected', at: sample.collected_at };
+    default:
+      return { label: 'Not collected yet', at: null };
+  }
+}
+
+export interface StaffOrderViewPatient extends StaffOrderPatientDto {
+  reports?: { channel: string; versions: { version: number; status: string }[] }[];
 }
 
 export interface StaffOrderView {
@@ -250,8 +299,12 @@ export interface StaffOrderView {
     landmark: string | null;
     access_notes: string | null;
   };
-  patients: StaffOrderPatientDto[];
+  patients: StaffOrderViewPatient[];
   events: StaffOrderTimelineEvent[];
+  /** Only for the staff who call customers. */
+  contact_phone?: string | null;
+  phlebotomist?: { user_id: string; name: string; accepted_at: string | null } | null;
+  samples?: StaffOrderSample[];
   assigned_lab?: AssignedLabSummary;
 }
 
@@ -361,10 +414,6 @@ export class BookingsService {
     }
 
     return firstValueFrom(this.api.get<StaffOrderListItemDto[]>('/staff/orders', { params }));
-  }
-
-  async getPhlebotomists(): Promise<StaffPhlebotomistDto[]> {
-    return firstValueFrom(this.api.get<StaffPhlebotomistDto[]>('/staff/phlebotomists'));
   }
 
   async getOrderDetail(orderId: string): Promise<StaffOrderView> {
