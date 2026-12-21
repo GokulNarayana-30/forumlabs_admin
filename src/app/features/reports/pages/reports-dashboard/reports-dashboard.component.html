@@ -1,5 +1,5 @@
-<div class="admin-page admin-reports space-y-6">
-  <!-- Header -->
+<div class="admin-page admin-reports admin-fixed">
+  <!-- Header: this and the tabs stay, only the list scrolls -->
   <div class="admin-page-header flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
     <div>
       <h1 class="text-2xl font-bold tracking-tight text-surface-900">Diagnostic Reports</h1>
@@ -142,6 +142,7 @@
 
   @if (activeTab() === 'left_out') {
     <app-left-out-tests
+      class="admin-list"
       [items]="filterLeftOut(leftOut() ?? [])"
       [searching]="searchQuery().trim() !== ''"
       [loading]="loading()"
@@ -154,9 +155,18 @@
   }
 
   <!-- Intake Queue Table -->
-  <ui-card *ngIf="activeTab() === 'intake'">
-    <div [class]="tableStyles.wrap">
-      <table role="table" class="admin-responsive-table w-full border-collapse text-left">
+  <ui-card class="admin-list" *ngIf="activeTab() === 'intake'">
+    <div class="admin-list-scroll" tabindex="0" role="region" aria-label="Pending intake">
+      <table role="table" class="admin-line-table border-collapse text-left">
+        <colgroup>
+          <col style="width: 10.8%" />
+          <col style="width: 19%" />
+          <col style="width: 12%" />
+          <col style="width: 27.2%" />
+          <col style="width: 8.5%" />
+          <col style="width: 11.5%" />
+          <col style="width: 11%" />
+        </colgroup>
         <thead [class]="tableStyles.thead">
           <tr role="row">
             <th scope="col" [class]="tableStyles.th">Booking Ref</th>
@@ -183,10 +193,10 @@
                   data-label="Booking Ref"
                   [class]="tableStyles.td + ' font-mono text-xs font-semibold text-surface-900'"
                 >
-                  <div>{{ item.booking_ref }}</div>
+                  <div class="whitespace-nowrap">{{ item.booking_ref }}</div>
                   @if (item.assigned_lab?.kind === 'partner') {
                     <span
-                      class="mt-1 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-sans font-medium bg-primary-50 text-primary-800 border border-primary-200"
+                      class="inline-flex items-center px-1.5 rounded text-[10px] font-sans font-medium bg-primary-50 text-primary-800 border border-primary-200"
                     >
                       {{ item.assigned_lab!.name }}
                     </span>
@@ -207,10 +217,10 @@
                   }
                 </td>
                 <td role="cell" data-label="Tests" [class]="tableStyles.td">
-                  <ui-test-names [names]="item.test_names" [max]="2" />
+                  <span class="admin-line-text" [title]="testText(item)">{{ testText(item) }}</span>
                   @if ((item.not_included_test_names?.length ?? 0) > 0) {
                     <div
-                      class="mt-1.5 rounded border border-amber-200 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-900"
+                      class="mt-0.5 rounded border border-amber-200 bg-amber-50 px-1.5 text-[11px] font-medium text-amber-900"
                     >
                       Not included in this report: {{ item.not_included_test_names!.join(', ') }}
                     </div>
@@ -257,9 +267,19 @@
   </ui-card>
 
   <!-- Approval Queue Table -->
-  <ui-card *ngIf="activeTab() === 'approval'">
-    <div [class]="tableStyles.wrap">
-      <table role="table" class="admin-responsive-table w-full border-collapse text-left">
+  <ui-card class="admin-list" *ngIf="activeTab() === 'approval'">
+    <div class="admin-list-scroll" tabindex="0" role="region" aria-label="Pending approval">
+      <table role="table" class="admin-line-table border-collapse text-left">
+        <colgroup>
+          <col style="width: 10.6%" />
+          <col style="width: 15%" />
+          <col style="width: 11.2%" />
+          <col style="width: 15.9%" />
+          <col style="width: 10.9%" />
+          <col style="width: 12.6%" />
+          <col style="width: 8.8%" />
+          <col style="width: 15%" />
+        </colgroup>
         <thead [class]="tableStyles.thead">
           <tr role="row">
             <th scope="col" [class]="tableStyles.th">Booking Ref</th>
@@ -287,10 +307,10 @@
                   data-label="Booking Ref"
                   [class]="tableStyles.td + ' font-mono text-xs font-semibold text-surface-900'"
                 >
-                  <div>{{ item.booking_ref }}</div>
+                  <div class="whitespace-nowrap">{{ item.booking_ref }}</div>
                   @if (item.assigned_lab?.kind === 'partner') {
                     <span
-                      class="mt-1 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-sans font-medium bg-primary-50 text-primary-800 border border-primary-200"
+                      class="inline-flex items-center px-1.5 rounded text-[10px] font-sans font-medium bg-primary-50 text-primary-800 border border-primary-200"
                     >
                       {{ item.assigned_lab!.name }}
                     </span>
@@ -311,10 +331,10 @@
                   }
                 </td>
                 <td role="cell" data-label="Tests" [class]="tableStyles.td">
-                  <ui-test-names [names]="item.test_names" [max]="2" />
+                  <span class="admin-line-text" [title]="testText(item)">{{ testText(item) }}</span>
                   @if ((item.not_included_test_names?.length ?? 0) > 0) {
                     <div
-                      class="mt-1.5 rounded border border-amber-200 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-900"
+                      class="mt-0.5 rounded border border-amber-200 bg-amber-50 px-1.5 text-[11px] font-medium text-amber-900"
                     >
                       Not included in this report: {{ item.not_included_test_names!.join(', ') }}
                     </div>
@@ -329,27 +349,27 @@
                 </td>
                 <td role="cell" data-label="Version" [class]="tableStyles.td">
                   <span
-                    class="inline-block px-2 py-0.5 bg-primary-50 text-primary-800 border border-primary-200 font-mono text-xs rounded font-bold"
+                    class="mr-1 inline-block px-1.5 bg-primary-50 text-primary-800 border border-primary-200 font-mono text-xs rounded font-bold"
                   >
                     v{{ item.version }}
                   </span>
                   @if (item.source === 'lab') {
                     <span
-                      class="ml-1 inline-block px-1.5 py-0.5 bg-surface-100 text-surface-700 border border-surface-200 text-[10px] font-medium rounded"
+                      class="inline-block whitespace-nowrap px-1 bg-surface-100 text-surface-700 border border-surface-200 text-[10px] font-medium rounded"
                     >
                       Forum module
                     </span>
                   } @else if (item.has_letterhead) {
                     <span
-                      class="ml-1 inline-block px-1.5 py-0.5 bg-surface-100 text-surface-700 border border-surface-200 text-[10px] font-medium rounded"
+                      class="inline-block whitespace-nowrap px-1 bg-surface-100 text-surface-700 border border-surface-200 text-[10px] font-medium rounded"
                     >
                       Forum letterhead
                     </span>
                   }
                   @if (item.has_letterhead && (item.letterhead_min_scale_pct ?? 100) < 75) {
-                    <div class="mt-1">
+                    <div class="mt-0.5">
                       <span
-                        class="inline-block px-1.5 py-0.5 bg-amber-50 text-amber-900 border border-amber-200 text-[10px] font-medium rounded"
+                        class="inline-block px-1.5 bg-amber-50 text-amber-900 border border-amber-200 text-[10px] font-medium rounded"
                       >
                         Scaled {{ item.letterhead_min_scale_pct }}%
                       </span>
@@ -360,8 +380,14 @@
                   role="cell"
                   data-label="Uploaded At"
                   [class]="tableStyles.td + ' text-xs text-surface-600'"
+                  [title]="item.uploaded_at | date: 'medium'"
                 >
-                  {{ item.uploaded_at | date: 'medium' }}
+                  <span class="block whitespace-nowrap">{{
+                    item.uploaded_at | date: 'd MMM y'
+                  }}</span>
+                  <span class="block whitespace-nowrap">{{
+                    item.uploaded_at | date: 'h:mm a'
+                  }}</span>
                 </td>
                 <td role="cell" data-label="Actions" [class]="tableStyles.tdRight + ' space-x-2'">
                   <div class="admin-row-actions">
@@ -384,8 +410,8 @@
                     ></ui-button>
                   </div>
                   @if (isUploader(item)) {
-                    <div class="mt-1 text-xs text-amber-900">
-                      You created this draft — another approver must release it.
+                    <div class="mt-0.5 text-[11px] text-amber-900">
+                      Your draft: another approver must release it.
                     </div>
                   }
                 </td>
@@ -405,9 +431,19 @@
   </ui-card>
 
   <!-- Released & Withdrawn Queue Table -->
-  <ui-card *ngIf="activeTab() === 'released' || activeTab() === 'withdrawn'">
-    <div [class]="tableStyles.wrap">
-      <table role="table" class="admin-responsive-table w-full border-collapse text-left">
+  <ui-card class="admin-list" *ngIf="activeTab() === 'released' || activeTab() === 'withdrawn'">
+    <div class="admin-list-scroll" tabindex="0" role="region" aria-label="Reports">
+      <table role="table" class="admin-line-table border-collapse text-left">
+        <colgroup>
+          <col style="width: 10.6%" />
+          <col style="width: 14.5%" />
+          <col style="width: 13.5%" />
+          <col style="width: 10.9%" />
+          <col style="width: 12.6%" />
+          <col style="width: 8.8%" />
+          <col style="width: 14.1%" />
+          <col style="width: 15%" />
+        </colgroup>
         <thead [class]="tableStyles.thead">
           <tr role="row">
             <th scope="col" [class]="tableStyles.th">Booking Ref</th>
@@ -438,10 +474,10 @@
                   data-label="Booking Ref"
                   [class]="tableStyles.td + ' font-mono text-xs font-semibold text-surface-900'"
                 >
-                  <div>{{ item.booking_ref }}</div>
+                  <div class="whitespace-nowrap">{{ item.booking_ref }}</div>
                   @if (item.assigned_lab?.kind === 'partner') {
                     <span
-                      class="mt-1 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-sans font-medium bg-primary-50 text-primary-800 border border-primary-200"
+                      class="inline-flex items-center px-1.5 rounded text-[10px] font-sans font-medium bg-primary-50 text-primary-800 border border-primary-200"
                     >
                       {{ item.assigned_lab!.name }}
                     </span>
@@ -451,10 +487,10 @@
                   <ui-patient-cell [name]="item.patient_name" [patientCode]="item.patient_code" />
                 </td>
                 <td role="cell" data-label="Tests" [class]="tableStyles.td">
-                  <ui-test-names [names]="item.test_names" [max]="2" />
+                  <span class="admin-line-text" [title]="testText(item)">{{ testText(item) }}</span>
                   @if ((item.not_included_test_names?.length ?? 0) > 0) {
                     <div
-                      class="mt-1.5 rounded border border-amber-200 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-900"
+                      class="mt-0.5 rounded border border-amber-200 bg-amber-50 px-1.5 text-[11px] font-medium text-amber-900"
                     >
                       Not included in this report: {{ item.not_included_test_names!.join(', ') }}
                     </div>
@@ -469,27 +505,27 @@
                 </td>
                 <td role="cell" data-label="Version" [class]="tableStyles.td">
                   <span
-                    class="inline-block px-2 py-0.5 bg-primary-50 text-primary-800 border border-primary-200 font-mono text-xs rounded font-bold"
+                    class="mr-1 inline-block px-1.5 bg-primary-50 text-primary-800 border border-primary-200 font-mono text-xs rounded font-bold"
                   >
                     v{{ item.version }}
                   </span>
                   @if (item.source === 'lab') {
                     <span
-                      class="ml-1 inline-block px-1.5 py-0.5 bg-surface-100 text-surface-700 border border-surface-200 text-[10px] font-medium rounded"
+                      class="inline-block whitespace-nowrap px-1 bg-surface-100 text-surface-700 border border-surface-200 text-[10px] font-medium rounded"
                     >
                       Forum module
                     </span>
                   } @else if (item.has_letterhead) {
                     <span
-                      class="ml-1 inline-block px-1.5 py-0.5 bg-surface-100 text-surface-700 border border-surface-200 text-[10px] font-medium rounded"
+                      class="inline-block whitespace-nowrap px-1 bg-surface-100 text-surface-700 border border-surface-200 text-[10px] font-medium rounded"
                     >
                       Forum letterhead
                     </span>
                   }
                   @if (item.has_letterhead && (item.letterhead_min_scale_pct ?? 100) < 75) {
-                    <div class="mt-1">
+                    <div class="mt-0.5">
                       <span
-                        class="inline-block px-1.5 py-0.5 bg-amber-50 text-amber-900 border border-amber-200 text-[10px] font-medium rounded"
+                        class="inline-block px-1.5 bg-amber-50 text-amber-900 border border-amber-200 text-[10px] font-medium rounded"
                       >
                         Scaled {{ item.letterhead_min_scale_pct }}%
                       </span>
@@ -500,8 +536,14 @@
                   role="cell"
                   data-label="Uploaded At"
                   [class]="tableStyles.td + ' text-xs text-surface-600'"
+                  [title]="item.uploaded_at | date: 'medium'"
                 >
-                  {{ item.uploaded_at | date: 'medium' }}
+                  <span class="block whitespace-nowrap">{{
+                    item.uploaded_at | date: 'd MMM y'
+                  }}</span>
+                  <span class="block whitespace-nowrap">{{
+                    item.uploaded_at | date: 'h:mm a'
+                  }}</span>
                 </td>
                 <td
                   role="cell"
@@ -509,31 +551,23 @@
                   data-testid="customer-told"
                   [class]="tableStyles.td + ' text-xs'"
                 >
-                  @for (line of deliveryLines(item.deliveries); track line.text) {
-                    <div
-                      [class.text-emerald-800]="line.tone === 'good'"
-                      [class.text-amber-900]="line.tone === 'problem'"
-                      [class.font-medium]="line.tone === 'problem'"
-                      [class.text-surface-600]="line.tone === 'plain'"
-                    >
-                      {{ line.text }}
-                    </div>
-                  } @empty {
+                  @let told = deliveryLines(item.deliveries);
+                  @if (told.length > 0) {
+                    <ng-container
+                      *ngTemplateOutlet="deliveryText; context: { $implicit: told }"
+                    ></ng-container>
+                  } @else {
                     <span class="text-surface-600">Not recorded</span>
                   }
                   @if (item.withdrawal_deliveries?.length) {
-                    <div data-testid="told-of-withdrawal" class="mt-1">
+                    <div data-testid="told-of-withdrawal">
                       <div class="font-semibold text-surface-800">About the withdrawal</div>
-                      @for (line of deliveryLines(item.withdrawal_deliveries); track line.text) {
-                        <div
-                          [class.text-emerald-800]="line.tone === 'good'"
-                          [class.text-amber-900]="line.tone === 'problem'"
-                          [class.font-medium]="line.tone === 'problem'"
-                          [class.text-surface-600]="line.tone === 'plain'"
-                        >
-                          {{ line.text }}
-                        </div>
-                      }
+                      <ng-container
+                        *ngTemplateOutlet="
+                          deliveryText;
+                          context: { $implicit: deliveryLines(item.withdrawal_deliveries) }
+                        "
+                      ></ng-container>
                     </div>
                   }
                 </td>
@@ -582,7 +616,7 @@
 
   @if (more(); as list) {
     <div
-      class="flex flex-col items-center gap-2"
+      class="flex flex-wrap items-center justify-center gap-3"
       data-testid="reports-more"
       role="status"
       aria-live="polite"
@@ -631,4 +665,14 @@
     (visibleChange)="withdrawDialogVisible.set($event)"
     (withdrawSuccess)="onWithdrawSuccess()"
   ></app-report-withdraw-dialog>
+
+  <!-- What became of the messages: the ones that need nothing on one line, each problem in full. -->
+  <ng-template #deliveryText let-lines>
+    @if (quietText(lines); as quiet) {
+      <span class="admin-line-text text-surface-600" [title]="quiet">{{ quiet }}</span>
+    }
+    @for (line of problemLines(lines); track line.text) {
+      <div class="font-medium text-amber-900">{{ line.text }}</div>
+    }
+  </ng-template>
 </div>

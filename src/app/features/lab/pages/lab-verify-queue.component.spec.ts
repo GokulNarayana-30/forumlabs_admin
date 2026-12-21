@@ -115,6 +115,17 @@ describe('LabVerifyQueueComponent (/lab/verify)', () => {
     expect(text).toContain('Own entry conflict');
     expect(text).toContain('A released report is being corrected');
 
+    // Only the list scrolls, every warning stays in the row, and the tests are readable in full on hover.
+    const list = fixture.nativeElement.querySelector(
+      '.admin-fixed > .admin-list section > .admin-list-scroll',
+    ) as HTMLElement;
+    expect(list.querySelector('input, select')).toBeNull();
+    expect(list.querySelectorAll('col').length).toBe(list.querySelectorAll('th').length);
+    expect(list.querySelector<HTMLElement>('.admin-line-text')?.title).toBe(
+      'Complete Blood Count, Liver Function',
+    );
+    expect(list.querySelector('.admin-line-text ui-status-badge')).toBeNull();
+
     const loadMoreBtn = [...fixture.nativeElement.querySelectorAll('button')].find((b) =>
       b.textContent?.includes('Load more'),
     ) as HTMLButtonElement;

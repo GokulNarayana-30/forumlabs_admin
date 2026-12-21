@@ -32,7 +32,7 @@ export function formatShortGender(gender: string | null | undefined): string | n
   standalone: true,
   template: `
     <div class="min-w-0">
-      <div class="font-medium text-surface-900 leading-snug truncate">
+      <div class="font-medium text-surface-900 leading-snug truncate" [title]="name() || ''">
         {{ name() || 'Unnamed patient' }}
       </div>
       @if (metaLine()) {

@@ -1,442 +1,498 @@
-<div class="space-y-6">
-  <!-- Page Header -->
-  <div class="booking-heading">
-    <div>
-      <h1 class="text-2xl font-bold text-surface-900 tracking-tight">Bookings</h1>
-      <p class="text-sm text-surface-500 mt-1">
-        Every home collection booking, day by day. Visits that need action now are on Dispatch.
-      </p>
-    </div>
+<div class="bookings-area">
+  <div class="bookings-page">
+    <!-- Page Header -->
+    <div class="booking-heading">
+      <div>
+        <h1 class="text-2xl font-bold text-surface-900 tracking-tight">Bookings</h1>
+        <p class="text-sm text-surface-500 mt-1">
+          Every home collection booking, day by day. Visits that need action now are on Dispatch.
+        </p>
+      </div>
 
-    <!-- Date & Range Navigation + Search + Export -->
-    <div class="flex flex-wrap items-center gap-2">
-      @if (!useDateRange()) {
-        <div class="booking-date bg-white p-1.5 rounded-xl border border-surface-200 shadow-sm">
-          <button
-            type="button"
-            (click)="previousDay()"
-            class="px-3 py-1.5 rounded-lg text-sm font-medium text-surface-600 hover:text-surface-900 hover:bg-surface-100 transition-colors"
+      <!-- Date & Range Navigation + Search + Export -->
+      <div class="flex flex-wrap items-center gap-2">
+        @if (!useDateRange()) {
+          <div class="booking-date bg-white p-1.5 rounded-xl border border-surface-200 shadow-sm">
+            <button
+              type="button"
+              (click)="previousDay()"
+              class="px-3 py-1.5 rounded-lg text-sm font-medium text-surface-600 hover:text-surface-900 hover:bg-surface-100 transition-colors"
+            >
+              &larr; Prev
+            </button>
+
+            <label class="sr-only" for="booking-date">Collection date</label>
+            <input
+              id="booking-date"
+              type="date"
+              [ngModel]="selectedDate()"
+              (ngModelChange)="onDateChange($event)"
+              class="px-3 py-1 text-sm font-semibold text-surface-900 border border-surface-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+            />
+
+            <button
+              type="button"
+              (click)="nextDay()"
+              class="px-3 py-1.5 rounded-lg text-sm font-medium text-surface-600 hover:text-surface-900 hover:bg-surface-100 transition-colors"
+            >
+              Next &rarr;
+            </button>
+          </div>
+        } @else {
+          <div
+            class="flex flex-wrap items-center gap-2 bg-white p-1.5 rounded-xl border border-surface-200 shadow-sm"
           >
-            &larr; Prev
-          </button>
+            <label class="sr-only" for="booking-from">From date</label>
+            <input
+              id="booking-from"
+              type="date"
+              [ngModel]="fromDate()"
+              (ngModelChange)="fromDate.set($event)"
+              class="px-2.5 py-1 text-xs font-semibold text-surface-900 border border-surface-300 rounded-lg"
+            />
+            <span class="text-xs text-surface-500">to</span>
+            <label class="sr-only" for="booking-to">To date</label>
+            <input
+              id="booking-to"
+              type="date"
+              [ngModel]="toDate()"
+              (ngModelChange)="toDate.set($event)"
+              class="px-2.5 py-1 text-xs font-semibold text-surface-900 border border-surface-300 rounded-lg"
+            />
+            <button
+              type="button"
+              (click)="applyFilters()"
+              class="px-3 py-1 rounded-lg text-xs font-semibold bg-primary-600 text-white hover:bg-primary-700"
+            >
+              Apply
+            </button>
+          </div>
+        }
 
-          <label class="sr-only" for="booking-date">Collection date</label>
-          <input
-            id="booking-date"
-            type="date"
-            [ngModel]="selectedDate()"
-            (ngModelChange)="onDateChange($event)"
-            class="px-3 py-1 text-sm font-semibold text-surface-900 border border-surface-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
-          />
-
-          <button
-            type="button"
-            (click)="nextDay()"
-            class="px-3 py-1.5 rounded-lg text-sm font-medium text-surface-600 hover:text-surface-900 hover:bg-surface-100 transition-colors"
-          >
-            Next &rarr;
-          </button>
-        </div>
-      } @else {
-        <div
-          class="flex flex-wrap items-center gap-2 bg-white p-1.5 rounded-xl border border-surface-200 shadow-sm"
+        <button
+          type="button"
+          (click)="toggleDateRange()"
+          class="px-3 py-2 rounded-xl border border-surface-200 bg-white text-xs font-semibold text-surface-700 hover:bg-surface-50"
         >
-          <label class="sr-only" for="booking-from">From date</label>
+          {{ useDateRange() ? 'Single Day' : 'Date Range' }}
+        </button>
+
+        <div
+          class="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-xl border border-surface-200 shadow-sm"
+        >
+          <label class="sr-only" for="booking-search">Search bookings</label>
           <input
-            id="booking-from"
-            type="date"
-            [ngModel]="fromDate()"
-            (ngModelChange)="fromDate.set($event)"
-            class="px-2.5 py-1 text-xs font-semibold text-surface-900 border border-surface-300 rounded-lg"
+            id="booking-search"
+            type="text"
+            [ngModel]="searchQuery()"
+            (ngModelChange)="searchQuery.set($event)"
+            (keyup.enter)="applyFilters()"
+            placeholder="Search ref, patient, pincode..."
+            maxlength="80"
+            class="w-44 text-xs text-surface-900 placeholder:text-surface-400 focus:outline-none py-1"
           />
-          <span class="text-xs text-surface-500">to</span>
-          <label class="sr-only" for="booking-to">To date</label>
-          <input
-            id="booking-to"
-            type="date"
-            [ngModel]="toDate()"
-            (ngModelChange)="toDate.set($event)"
-            class="px-2.5 py-1 text-xs font-semibold text-surface-900 border border-surface-300 rounded-lg"
-          />
+          @if (searchQuery()) {
+            <button
+              type="button"
+              (click)="clearSearch()"
+              aria-label="Clear search"
+              class="text-xs text-surface-400 hover:text-surface-700 px-1"
+            >
+              &times;
+            </button>
+          }
           <button
             type="button"
             (click)="applyFilters()"
-            class="px-3 py-1 rounded-lg text-xs font-semibold bg-primary-600 text-white hover:bg-primary-700"
+            class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-surface-100 hover:bg-surface-200 text-surface-800"
           >
-            Apply
+            Search
           </button>
         </div>
-      }
 
-      <button
-        type="button"
-        (click)="toggleDateRange()"
-        class="px-3 py-2 rounded-xl border border-surface-200 bg-white text-xs font-semibold text-surface-700 hover:bg-surface-50"
-      >
-        {{ useDateRange() ? 'Single Day' : 'Date Range' }}
-      </button>
-
-      <div
-        class="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-xl border border-surface-200 shadow-sm"
-      >
-        <label class="sr-only" for="booking-search">Search bookings</label>
-        <input
-          id="booking-search"
-          type="text"
-          [ngModel]="searchQuery()"
-          (ngModelChange)="searchQuery.set($event)"
-          (keyup.enter)="applyFilters()"
-          placeholder="Search ref, patient, pincode..."
-          maxlength="80"
-          class="w-44 text-xs text-surface-900 placeholder:text-surface-400 focus:outline-none py-1"
-        />
-        @if (searchQuery()) {
-          <button
-            type="button"
-            (click)="clearSearch()"
-            aria-label="Clear search"
-            class="text-xs text-surface-400 hover:text-surface-700 px-1"
-          >
-            &times;
-          </button>
-        }
         <button
           type="button"
-          (click)="applyFilters()"
-          class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-surface-100 hover:bg-surface-200 text-surface-800"
+          (click)="exportCsv()"
+          [disabled]="orders().length === 0"
+          class="px-3 py-2 rounded-xl border border-surface-200 bg-white text-xs font-semibold text-surface-700 hover:bg-surface-50 disabled:opacity-40"
         >
-          Search
+          Export CSV
         </button>
       </div>
-
-      <button
-        type="button"
-        (click)="exportCsv()"
-        [disabled]="orders().length === 0"
-        class="px-3 py-2 rounded-xl border border-surface-200 bg-white text-xs font-semibold text-surface-700 hover:bg-surface-50 disabled:opacity-40"
-      >
-        Export CSV
-      </button>
     </div>
-  </div>
 
-  <!-- Status Filter Chips -->
-  <div class="flex flex-wrap items-center gap-2">
-    @for (opt of statusOptions; track opt.key) {
-      <button
-        type="button"
-        (click)="setStatusFilter(opt.key)"
-        [attr.aria-pressed]="selectedStatus() === opt.key"
-        [class]="
-          selectedStatus() === opt.key
-            ? 'px-3.5 py-1.5 rounded-full text-xs font-semibold bg-primary-600 text-white shadow-sm transition-colors'
-            : 'px-3.5 py-1.5 rounded-full text-xs font-medium bg-white text-surface-600 hover:text-surface-900 border border-surface-200 hover:bg-surface-50 transition-colors'
-        "
-      >
-        {{ opt.label }}
-      </button>
-    }
-  </div>
-
-  @if (errorMessage()) {
-    <div class="p-4 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700" role="alert">
-      {{ errorMessage() }}
-    </div>
-  }
-
-  @if (successMessage()) {
-    <div
-      class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-700"
-      role="alert"
-    >
-      {{ successMessage() }}
-    </div>
-  }
-
-  <!-- Data Table Card -->
-  <div class="bg-white rounded-2xl border border-surface-200 shadow-sm overflow-hidden">
-    @if (isLoading()) {
-      <div class="p-12 text-center text-sm text-surface-500">Loading bookings...</div>
-    } @else if (orders().length === 0) {
-      <div class="p-12 text-center text-sm text-surface-500">
-        No bookings found for the selected date and status.
-      </div>
-    } @else {
-      <table class="booking-table text-left text-sm text-surface-700" role="table">
-        <caption class="sr-only">
-          Bookings for
-          {{
-            selectedDate()
-          }}
-        </caption>
-        <thead
-          class="bg-surface-50 border-b border-surface-200 text-xs uppercase font-semibold text-surface-500 tracking-wider"
+    <!-- Status Filter Chips -->
+    <div class="flex flex-wrap items-center gap-2">
+      @for (opt of statusOptions; track opt.key) {
+        <button
+          type="button"
+          (click)="setStatusFilter(opt.key)"
+          [attr.aria-pressed]="selectedStatus() === opt.key"
+          [class]="
+            selectedStatus() === opt.key
+              ? 'px-3.5 py-1.5 rounded-full text-xs font-semibold bg-primary-600 text-white shadow-sm transition-colors'
+              : 'px-3.5 py-1.5 rounded-full text-xs font-medium bg-white text-surface-600 hover:text-surface-900 border border-surface-200 hover:bg-surface-50 transition-colors'
+          "
         >
-          <tr>
-            <th scope="col" class="px-5 py-3.5">Booking Ref</th>
-            <th scope="col" class="px-5 py-3.5">Patient(s)</th>
-            <th scope="col" class="px-5 py-3.5">Tests</th>
-            <th scope="col" class="px-5 py-3.5">Slot Time</th>
-            <th scope="col" class="px-5 py-3.5">Area / Pincode</th>
-            <th scope="col" class="px-5 py-3.5">Amount / Payment</th>
-            <th scope="col" class="px-5 py-3.5">Status</th>
-            <th scope="col" class="px-5 py-3.5">Assigned</th>
-            <th scope="col" class="px-5 py-3.5 text-right">Actions</th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-surface-200" role="rowgroup">
-          @for (order of orders(); track order.order_id) {
-            <tr class="hover:bg-surface-50 transition-colors" role="row">
-              <td class="font-semibold text-primary-700" role="cell">
-                <span class="booking-cell-label" aria-hidden="true">Booking ref</span>
-                {{ order.booking_ref }}
-              </td>
-              <td class="font-medium text-surface-900" role="cell">
-                <span class="booking-cell-label" aria-hidden="true">Patient(s)</span>
-                {{ getPatientNames(order) }}
-              </td>
-              <td class="text-surface-600" role="cell">
-                <span class="booking-cell-label" aria-hidden="true">Tests</span>
-                {{ getTestNames(order) }}
-              </td>
-              <td class="text-surface-600" role="cell">
-                <span class="booking-cell-label" aria-hidden="true">Slot time</span>
-                <span class="block whitespace-nowrap">{{
-                  order.slot.starts_at | date: 'hh:mm a' : '+0530'
-                }}</span>
-                <span class="block whitespace-nowrap text-xs"
-                  >to {{ order.slot.ends_at | date: 'hh:mm a' : '+0530' }}</span
-                >
-              </td>
-              <td class="text-surface-600" role="cell">
-                <span class="booking-cell-label" aria-hidden="true">Area / pincode</span>
-                <span class="block">{{ order.address.area }}</span>
-                <span class="block">{{ order.address.pincode }}</span>
-              </td>
-              <td class="text-surface-600" role="cell">
-                <span class="booking-cell-label" aria-hidden="true">Amount / payment</span>
-                <span class="block font-semibold text-surface-900">
-                  ₹{{ formatAmount(order.total_paise || 0) }}
-                </span>
-                <span class="block text-xs text-surface-500" data-testid="booking-payment-status">
-                  {{ paymentLabel(order.payment_status) }}
-                </span>
-              </td>
-              <td role="cell">
-                <span class="booking-cell-label" aria-hidden="true">Status</span>
-                <span
-                  [class]="
-                    'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ' +
-                    getStatusClass(order.status)
-                  "
-                >
-                  {{ statusLabel(order.status) }}
-                </span>
-                @if (
-                  (order.status === 'cancelled' || order.status === 'refunded') &&
-                  order.cancel_reason_code
-                ) {
-                  <span class="block mt-1 text-xs text-surface-500">
-                    Reason: {{ cancelReasonText(order.cancel_reason_code) }}
-                  </span>
-                }
-              </td>
-              <td class="text-surface-600" role="cell">
-                <span class="booking-cell-label" aria-hidden="true">Assigned</span>
-                <span class="block" title="Phlebotomist">{{
-                  order.assigned_phlebotomist?.name || 'No phlebotomist'
-                }}</span>
-                <span
-                  data-testid="booking-assigned-lab"
-                  title="Lab"
-                  class="mt-1.5 inline-flex max-w-full items-center px-2 py-0.5 rounded-lg text-xs font-medium border"
-                  [class]="
-                    order.assigned_lab?.active === false
-                      ? 'bg-red-50 text-red-700 border-red-200'
-                      : order.assigned_lab?.kind === 'partner'
-                        ? 'bg-primary-50 text-primary-800 border-primary-200'
-                        : 'bg-surface-100 text-surface-700 border-surface-200'
-                  "
-                >
-                  {{ order.assigned_lab?.name || 'Forum Labs'
-                  }}{{ order.assigned_lab?.active === false ? ' (Inactive)' : '' }}
-                </span>
-              </td>
-              <td role="cell">
-                <span class="booking-cell-label" aria-hidden="true">Actions</span>
-                <div class="booking-actions">
+          {{ opt.label }}
+        </button>
+      }
+    </div>
+
+    @if (errorMessage()) {
+      <div class="p-4 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700" role="alert">
+        {{ errorMessage() }}
+      </div>
+    }
+
+    @if (successMessage()) {
+      <div
+        class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-700"
+        role="alert"
+      >
+        {{ successMessage() }}
+      </div>
+    }
+
+    <!-- The list: one line per booking. Only this part scrolls. -->
+    <div
+      class="booking-list bg-white rounded-xl border border-surface-200 shadow-sm"
+      data-testid="booking-list"
+      tabindex="0"
+      role="region"
+      aria-label="List of bookings"
+    >
+      @if (isLoading()) {
+        <div class="p-12 text-center text-sm text-surface-500">Loading bookings...</div>
+      } @else if (orders().length === 0) {
+        <div class="p-12 text-center text-sm text-surface-500">
+          No bookings found for the selected date and status.
+        </div>
+      } @else {
+        <table class="booking-table text-left text-surface-700" role="table">
+          <caption class="sr-only">
+            Bookings for
+            {{
+              selectedDate()
+            }}
+          </caption>
+          <thead class="text-[11px] uppercase font-semibold text-surface-500 tracking-wider">
+            <tr>
+              <th scope="col">Booking Ref</th>
+              <th scope="col">Time</th>
+              <th scope="col">Patient(s)</th>
+              <th scope="col">Tests</th>
+              <th scope="col">Area</th>
+              <th scope="col">Amount</th>
+              <th scope="col">Status</th>
+              <th scope="col">Assigned</th>
+              <th scope="col">Lab</th>
+              <th scope="col" class="text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-surface-200" role="rowgroup">
+            @for (order of orders(); track order.order_id) {
+              <tr class="hover:bg-surface-50 transition-colors" role="row">
+                <td class="font-semibold text-primary-700" role="cell">
+                  <span class="booking-cell-label" aria-hidden="true">Booking ref</span>
                   <button
                     type="button"
+                    data-testid="booking-ref"
+                    title="Open the details"
                     (click)="openDetail(order)"
-                    class="px-2.5 py-1 rounded-lg text-xs font-semibold text-surface-700 bg-surface-100 hover:bg-surface-200 border border-surface-300 transition-colors"
+                    class="font-semibold hover:underline focus:outline-none focus-visible:underline"
                   >
-                    Details
+                    {{ order.booking_ref }}
                   </button>
-
-                  @if (canAssign(order)) {
-                    <button
-                      type="button"
-                      (click)="openAssign(order)"
-                      class="px-2.5 py-1 rounded-lg text-xs font-semibold text-primary-700 bg-primary-50 hover:bg-primary-100 border border-primary-200 transition-colors"
-                    >
-                      Assign
-                    </button>
+                </td>
+                <td class="text-surface-600" role="cell">
+                  <span class="booking-cell-label" aria-hidden="true">Time</span>
+                  {{ slotText(order.slot) }}
+                </td>
+                <td
+                  class="font-semibold text-surface-900"
+                  role="cell"
+                  [title]="getPatientNames(order)"
+                >
+                  <span class="booking-cell-label" aria-hidden="true">Patient(s)</span>
+                  {{ getPatientNames(order) }}
+                </td>
+                <td class="text-surface-600" role="cell" [title]="getTestNames(order)">
+                  <span class="booking-cell-label" aria-hidden="true">Tests</span>
+                  {{ getTestNames(order) }}
+                </td>
+                <td
+                  class="text-surface-600"
+                  role="cell"
+                  [title]="order.address.area + ' ' + order.address.pincode"
+                >
+                  <span class="booking-cell-label" aria-hidden="true">Area</span>
+                  {{ order.address.area }}
+                  <span class="text-xs text-surface-500">{{ order.address.pincode }}</span>
+                </td>
+                <td class="text-surface-600" role="cell">
+                  <span class="booking-cell-label" aria-hidden="true">Amount</span>
+                  <span class="font-semibold text-surface-900">₹{{ rowAmount(order) }}</span>
+                  <span
+                    class="ml-1 text-xs text-surface-500"
+                    data-testid="booking-payment-status"
+                    [title]="paymentLabel(order.payment_status)"
+                    >{{ shortPaymentLabel(order.payment_status) }}</span
+                  >
+                </td>
+                <td role="cell">
+                  <span class="booking-cell-label" aria-hidden="true">Status</span>
+                  <span
+                    [class]="
+                      'booking-status px-1.5 py-0.5 rounded-full text-[11px] font-semibold border ' +
+                      getStatusClass(order.status)
+                    "
+                    [title]="statusTitle(order)"
+                  >
+                    {{ statusLabel(order.status) }}
+                  </span>
+                </td>
+                <td
+                  class="text-surface-600"
+                  role="cell"
+                  [title]="order.assigned_phlebotomist?.name || 'No phlebotomist'"
+                >
+                  <span class="booking-cell-label" aria-hidden="true">Assigned</span>
+                  @if (order.assigned_phlebotomist; as phlebotomist) {
+                    {{ phlebotomist.name }}
+                  } @else if (needsPhlebotomist(order.status)) {
+                    <span class="font-medium text-amber-700">Not assigned</span>
+                  } @else {
+                    –
                   }
-
-                  @if (canAssignLab(order)) {
-                    <button
-                      type="button"
-                      data-testid="assign-lab-btn"
-                      (click)="openAssignLab(order)"
-                      class="px-2.5 py-1 rounded-lg text-xs font-semibold text-surface-800 bg-surface-50 hover:bg-surface-100 border border-surface-300 transition-colors"
-                    >
-                      Lab
-                    </button>
-                  }
-
-                  @if (canAddPerson(order)) {
-                    <button
-                      type="button"
-                      data-testid="add-person-booking"
-                      (click)="openAddPerson(order)"
-                      class="px-2.5 py-1 rounded-lg text-xs font-semibold text-surface-700 bg-surface-100 hover:bg-surface-200 border border-surface-300 transition-colors"
-                    >
-                      Add person
-                    </button>
-                  }
-
-                  @if (canGiveNewTime(order)) {
-                    <button
-                      type="button"
-                      data-testid="change-slot-btn"
-                      (click)="openChangeSlot(order)"
-                      class="px-2.5 py-1 rounded-lg text-xs font-semibold text-primary-700 bg-primary-50 hover:bg-primary-100 border border-primary-200 transition-colors"
-                    >
-                      {{ needsNewCollection(order.status) ? 'New collection' : 'Change time' }}
-                    </button>
-                  }
-
-                  @if (canCancel(order)) {
-                    @if (confirmingCancelOrderId() === order.order_id) {
-                      @if (cancelRefundNote(order); as note) {
-                        <span class="text-xs text-surface-700" data-testid="cancel-refund-note">
-                          Cancels the booking for everyone on it. {{ note }}
-                        </span>
+                </td>
+                <td role="cell" [title]="labName(order)">
+                  <span class="booking-cell-label" aria-hidden="true">Lab</span>
+                  <span
+                    data-testid="booking-assigned-lab"
+                    [class]="
+                      order.assigned_lab?.active === false
+                        ? 'font-semibold text-red-700'
+                        : order.assigned_lab?.kind === 'partner'
+                          ? 'font-semibold text-primary-800'
+                          : 'text-surface-600'
+                    "
+                    >{{ labName(order) }}</span
+                  >
+                </td>
+                <td role="cell">
+                  <div class="booking-actions">
+                    @switch (mainAction(order)) {
+                      @case ('receive') {
+                        <button
+                          type="button"
+                          data-testid="receive-at-lab"
+                          title="Receive at Lab"
+                          (click)="confirmingReceiveOrderId.set(order.order_id)"
+                          class="px-2.5 py-1 rounded-lg text-xs font-semibold text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200 transition-colors"
+                        >
+                          Receive
+                        </button>
                       }
-                      <label class="sr-only" [for]="'cancel-reason-' + order.order_id">
-                        Cancellation reason
-                      </label>
-                      <select
-                        [id]="'cancel-reason-' + order.order_id"
-                        [ngModel]="pendingCancelReason()"
-                        (ngModelChange)="pendingCancelReason.set($event)"
-                        class="px-2 py-1 rounded-lg border border-surface-300 text-xs text-surface-800 bg-white"
-                      >
-                        <option value="">Select reason (optional)</option>
-                        @for (r of cancelReasons; track r.code) {
-                          <option [value]="r.code">{{ r.label }}</option>
-                        }
-                      </select>
-                      <button
-                        type="button"
-                        data-testid="confirm-cancel-booking"
-                        (click)="cancelBooking(order)"
-                        class="px-2.5 py-1 rounded-lg text-xs font-semibold text-white bg-red-600 hover:bg-red-700 transition-colors"
-                      >
-                        Yes, cancel
-                      </button>
-                      <button
-                        type="button"
-                        (click)="dismissCancelConfirm()"
-                        class="px-2.5 py-1 rounded-lg text-xs font-semibold text-surface-600 hover:bg-surface-100 transition-colors"
-                      >
-                        Keep
-                      </button>
-                    } @else {
-                      <button
-                        type="button"
-                        data-testid="cancel-booking"
-                        (click)="startCancelConfirm(order.order_id)"
-                        class="px-2.5 py-1 rounded-lg text-xs font-semibold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 transition-colors"
-                      >
-                        Cancel booking
-                      </button>
+                      @case ('new_time') {
+                        <button
+                          type="button"
+                          data-testid="change-slot-btn"
+                          title="New collection"
+                          (click)="openChangeSlot(order)"
+                          class="px-2.5 py-1 rounded-lg text-xs font-semibold text-primary-700 bg-primary-50 hover:bg-primary-100 border border-primary-200 transition-colors"
+                        >
+                          New time
+                        </button>
+                      }
+                      @case ('assign') {
+                        <button
+                          type="button"
+                          (click)="openAssign(order)"
+                          class="px-2.5 py-1 rounded-lg text-xs font-semibold text-primary-700 bg-primary-50 hover:bg-primary-100 border border-primary-200 transition-colors"
+                        >
+                          Assign
+                        </button>
+                      }
                     }
-                  }
+                    <button
+                      type="button"
+                      data-testid="booking-menu-btn"
+                      aria-haspopup="menu"
+                      [attr.aria-expanded]="menuFor()?.order_id === order.order_id"
+                      [attr.aria-label]="'More actions for ' + order.booking_ref"
+                      title="More actions"
+                      (click)="openMenu(order, $event)"
+                      [class]="
+                        'w-7 shrink-0 rounded-lg border border-surface-200 text-surface-600 transition-colors hover:bg-surface-100 ' +
+                        (menuFor()?.order_id === order.order_id ? 'bg-surface-200' : 'bg-white')
+                      "
+                    >
+                      <i class="pi pi-ellipsis-h text-xs" aria-hidden="true"></i>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </div>
+  </div>
+</div>
 
-                  @if (canMarkReceivedAtLab(order)) {
-                    @if (confirmingReceiveOrderId() === order.order_id) {
-                      <span class="text-xs text-surface-700">Sample received at the lab?</span>
-                      <button
-                        type="button"
-                        (click)="markReceivedAtLab(order)"
-                        class="px-2.5 py-1 rounded-lg text-xs font-semibold text-white bg-primary-600 hover:bg-primary-700 transition-colors"
-                      >
-                        Confirm
-                      </button>
-                      <button
-                        type="button"
-                        (click)="confirmingReceiveOrderId.set(null)"
-                        class="px-2.5 py-1 rounded-lg text-xs font-semibold text-surface-600 hover:bg-surface-100 transition-colors"
-                      >
-                        Cancel
-                      </button>
-                    } @else {
-                      <button
-                        type="button"
-                        (click)="confirmingReceiveOrderId.set(order.order_id)"
-                        class="px-2.5 py-1 rounded-lg text-xs font-semibold text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200 transition-colors"
-                      >
-                        Receive at Lab
-                      </button>
-                    }
-                  }
-                </div>
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
+@if (menuFor(); as order) {
+  <!-- A tap outside closes the menu, and the list cannot scroll away under it. -->
+  <div
+    class="fixed inset-0 z-40"
+    data-testid="booking-menu-backdrop"
+    aria-hidden="true"
+    (click)="closeMenu()"
+  ></div>
+  <div
+    #menu
+    role="menu"
+    data-testid="booking-menu"
+    [attr.aria-label]="'Actions for ' + order.booking_ref"
+    class="fixed z-50 w-48 rounded-xl border border-surface-200 bg-white p-1.5 text-sm shadow-xl"
+    [style.right.px]="menuPlace().right"
+    [style.top.px]="menuPlace().top"
+    [style.bottom.px]="menuPlace().bottom"
+    (keydown)="onMenuKey($event)"
+  >
+    @for (item of menuItems(); track item.key) {
+      <button
+        type="button"
+        role="menuitem"
+        [attr.data-testid]="item.key"
+        (click)="runMenuItem(item, order)"
+        [class]="
+          'flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left font-medium focus:outline-none ' +
+          (item.danger
+            ? 'text-red-700 hover:bg-red-50 focus:bg-red-50'
+            : 'text-surface-800 hover:bg-surface-100 focus:bg-surface-100')
+        "
+      >
+        <i [class]="item.icon + ' text-xs'" aria-hidden="true"></i>
+        <span>{{ item.label }}</span>
+      </button>
     }
   </div>
+}
 
-  <!-- Assign Phlebotomist Dialog -->
-  <app-assign-phlebotomist-modal
-    [(visible)]="assignDialogVisible"
-    [visit]="assigningVisit()"
-    [targetDate]="assigningDate()"
-    (assigned)="onAssigned()"
-  />
+@if (cancellingOrder(); as order) {
+  <ui-dialog
+    [header]="'Cancel booking ' + order.booking_ref + '?'"
+    [visible]="true"
+    [style]="{ width: '28rem' }"
+    (visibleChange)="dismissCancelConfirm()"
+  >
+    <div class="space-y-3 text-sm text-surface-700">
+      <p data-testid="cancel-refund-note">
+        Cancels the booking for everyone on it. {{ cancelRefundNote(order) }}
+      </p>
+      <div>
+        <label class="mb-1 block text-xs font-semibold text-surface-600" for="cancel-reason">
+          Cancellation reason
+        </label>
+        <select
+          id="cancel-reason"
+          [ngModel]="pendingCancelReason()"
+          (ngModelChange)="pendingCancelReason.set($event)"
+          class="w-full px-3 py-2 rounded-lg border border-surface-300 text-sm text-surface-800 bg-white"
+        >
+          <option value="">Select reason (optional)</option>
+          @for (r of cancelReasons; track r.code) {
+            <option [value]="r.code">{{ r.label }}</option>
+          }
+        </select>
+      </div>
+    </div>
+    <div dialog-footer class="flex justify-end gap-2">
+      <button
+        type="button"
+        (click)="dismissCancelConfirm()"
+        class="px-3.5 py-2 rounded-lg text-sm font-semibold text-surface-700 border border-surface-300 hover:bg-surface-100 transition-colors"
+      >
+        Keep
+      </button>
+      <button
+        type="button"
+        data-testid="confirm-cancel-booking"
+        (click)="cancelBooking(order)"
+        class="px-3.5 py-2 rounded-lg text-sm font-semibold text-white bg-red-600 hover:bg-red-700 transition-colors"
+      >
+        Yes, cancel
+      </button>
+    </div>
+  </ui-dialog>
+}
 
-  <!-- Add another person to a visit -->
-  <app-add-person-modal
-    [orderId]="addPersonOrderId()"
-    [visible]="addPersonVisible()"
-    (visibleChange)="addPersonVisible.set($event)"
-    (added)="onPersonAdded()"
-  />
+@if (receivingOrder(); as order) {
+  <ui-dialog
+    header="Sample received at the lab?"
+    [visible]="true"
+    [style]="{ width: '26rem' }"
+    (visibleChange)="confirmingReceiveOrderId.set(null)"
+  >
+    <p class="text-sm text-surface-700">
+      {{ order.booking_ref }}, {{ getPatientNames(order) }}: {{ getTestNames(order) }}
+    </p>
+    <div dialog-footer class="flex justify-end gap-2">
+      <button
+        type="button"
+        (click)="confirmingReceiveOrderId.set(null)"
+        class="px-3.5 py-2 rounded-lg text-sm font-semibold text-surface-700 border border-surface-300 hover:bg-surface-100 transition-colors"
+      >
+        Cancel
+      </button>
+      <button
+        type="button"
+        (click)="markReceivedAtLab(order)"
+        class="px-3.5 py-2 rounded-lg text-sm font-semibold text-white bg-primary-600 hover:bg-primary-700 transition-colors"
+      >
+        Confirm
+      </button>
+    </div>
+  </ui-dialog>
+}
 
-  <!-- New collection time -->
-  <app-change-slot-modal
-    [booking]="changeSlotBooking()"
-    [visible]="changeSlotVisible()"
-    (visibleChange)="changeSlotVisible.set($event)"
-    (changed)="onSlotChanged($event)"
-  />
+<!-- Assign Phlebotomist Dialog -->
+<app-assign-phlebotomist-modal
+  [(visible)]="assignDialogVisible"
+  [visit]="assigningVisit()"
+  [targetDate]="assigningDate()"
+  (assigned)="onAssigned()"
+/>
 
-  <!-- Booking Detail Drawer -->
-  <app-booking-detail-drawer
-    [orderId]="selectedOrderId()"
-    [visible]="detailDrawerVisible()"
-    (visibleChange)="detailDrawerVisible.set($event)"
-    (labAssigned)="onLabAssigned()"
-  />
+<!-- Add another person to a visit -->
+<app-add-person-modal
+  [orderId]="addPersonOrderId()"
+  [visible]="addPersonVisible()"
+  (visibleChange)="addPersonVisible.set($event)"
+  (added)="onPersonAdded()"
+/>
 
-  <!-- Assign Lab Modal -->
-  <app-assign-lab-modal
-    [orderId]="labAssignOrderId()"
-    [visible]="labModalVisible()"
-    (visibleChange)="labModalVisible.set($event)"
-    (assigned)="onLabAssigned()"
-  />
-</div>
+<!-- New collection time -->
+<app-change-slot-modal
+  [booking]="changeSlotBooking()"
+  [visible]="changeSlotVisible()"
+  (visibleChange)="changeSlotVisible.set($event)"
+  (changed)="onSlotChanged($event)"
+/>
+
+<!-- Booking Detail Drawer -->
+<app-booking-detail-drawer
+  [orderId]="selectedOrderId()"
+  [visible]="detailDrawerVisible()"
+  (visibleChange)="detailDrawerVisible.set($event)"
+  (labAssigned)="onLabAssigned()"
+/>
+
+<!-- Assign Lab Modal -->
+<app-assign-lab-modal
+  [orderId]="labAssignOrderId()"
+  [visible]="labModalVisible()"
+  (visibleChange)="labModalVisible.set($event)"
+  (assigned)="onLabAssigned()"
+/>

@@ -1,4 +1,14 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  HostListener,
+  OnInit,
+  computed,
+  effect,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
@@ -34,11 +44,30 @@ import {
 } from '../../components/change-slot-modal/change-slot-modal.component';
 import { BookingDetailDrawerComponent } from '../../components/booking-detail-drawer/booking-detail-drawer.component';
 import { errorText } from '../../../../core/api/error-text';
+import { UiDialogComponent } from '../../../../shared/ui';
 
 export interface StatusFilterOption {
   key: string;
   label: string;
 }
+
+/** One line of the ⋯ menu of a booking. */
+export interface BookingMenuItem {
+  key: string;
+  label: string;
+  icon: string;
+  danger?: boolean;
+  run: (order: StaffOrderListItemDto) => void;
+}
+
+const MENU_ROW_PX = 36;
+
+const SLOT_TIME = new Intl.DateTimeFormat('en-US', {
+  hour: 'numeric',
+  minute: '2-digit',
+  hour12: true,
+  timeZone: 'Asia/Kolkata',
+});
 
 @Component({
   selector: 'app-booking-list',
@@ -51,6 +80,7 @@ export interface StatusFilterOption {
     BookingDetailDrawerComponent,
     AddPersonModalComponent,
     ChangeSlotModalComponent,
+    UiDialogComponent,
   ],
   templateUrl: './booking-list.component.html',
   styleUrl: './booking-list.component.scss',
@@ -177,6 +207,13 @@ export class BookingListComponent implements OnInit {
     await this.loadOrders();
   }
 
+  readonly cancellingOrder = computed(() => this.findOrder(this.confirmingCancelOrderId()));
+  readonly receivingOrder = computed(() => this.findOrder(this.confirmingReceiveOrderId()));
+
+  private findOrder(orderId: string | null): StaffOrderListItemDto | null {
+    return (orderId && this.orders().find((o) => o.order_id === orderId)) || null;
+  }
+
   startCancelConfirm(orderId: string): void {
     this.pendingCancelReason.set('');
     this.confirmingCancelOrderId.set(orderId);
@@ -261,6 +298,172 @@ export class BookingListComponent implements OnInit {
   async setStatusFilter(status: string): Promise<void> {
     this.selectedStatus.set(status);
     await this.loadOrders();
+  }
+
+  /** The slot in India time, as short as a list needs it: "3 – 4 PM", "11 AM – 12 PM". */
+  slotText(slot: StaffOrderListItemDto['slot']): string {
+    const [from, to] = [slot.starts_at, slot.ends_at].map((iso) => {
+      const [time, half] = SLOT_TIME.format(new Date(iso)).toUpperCase().split(/\s/);
+      return { time: time.replace(':00', ''), half };
+    });
+    return from.half === to.half
+      ? `${from.time} – ${to.time} ${to.half}`
+      : `${from.time} ${from.half} – ${to.time} ${to.half}`;
+  }
+
+  /** Whole rupees without ".00". */
+  rowAmount(order: StaffOrderListItemDto): string {
+    return formatPaise(order.total_paise || 0).replace(/\.00$/, '');
+  }
+
+  /** The payment state in one or two words; the full words are in the tooltip and in Details. */
+  shortPaymentLabel(status: string | null | undefined): string {
+    if (status === 'due_at_collection') return 'At visit';
+    if (status === 'payment_pending' || status === 'pending') return 'Pending';
+    if (status === 'partially_refunded') return 'Part refund';
+    return paymentStatusLabel(status);
+  }
+
+  statusTitle(order: StaffOrderListItemDto): string {
+    const label = this.statusLabel(order.status);
+    const cancelled = order.status === 'cancelled' || order.status === 'refunded';
+    return cancelled && order.cancel_reason_code
+      ? `${label}. Reason: ${cancelReasonLabel(order.cancel_reason_code)}`
+      : label;
+  }
+
+  labName(order: StaffOrderListItemDto): string {
+    const inactive = order.assigned_lab?.active === false ? ' (Inactive)' : '';
+    return `${order.assigned_lab?.name || 'Forum Labs'}${inactive}`;
+  }
+
+  /** A paid or payable visit that nobody goes to yet. */
+  needsPhlebotomist(status: string): boolean {
+    return isAssignableStatus(status);
+  }
+
+  /** The one next step that gets its own button in the row; every other action is in the menu. */
+  mainAction(order: StaffOrderListItemDto): 'receive' | 'new_time' | 'assign' | null {
+    if (this.canMarkReceivedAtLab(order)) return 'receive';
+    if (needsNewCollection(order.status) && this.canGiveNewTime(order)) return 'new_time';
+    const beforeTheVisit = ['confirmed', 'phlebotomist_assigned'].includes(order.status);
+    return beforeTheVisit && this.canAssign(order) ? 'assign' : null;
+  }
+
+  readonly menuFor = signal<StaffOrderListItemDto | null>(null);
+  readonly menuPlace = signal<{ right: number; top: number | null; bottom: number | null }>({
+    right: 0,
+    top: 0,
+    bottom: null,
+  });
+  private readonly menu = viewChild<ElementRef<HTMLElement>>('menu');
+  private menuButton: HTMLElement | null = null;
+
+  readonly menuItems = computed<BookingMenuItem[]>(() => {
+    const order = this.menuFor();
+    if (!order) return [];
+    const main = this.mainAction(order);
+    const items: BookingMenuItem[] = [
+      { key: 'details', label: 'Details', icon: 'pi pi-eye', run: (o) => this.openDetail(o) },
+    ];
+    if (main !== 'assign' && this.canAssign(order)) {
+      items.push({
+        key: 'assign',
+        label: 'Assign',
+        icon: 'pi pi-user',
+        run: (o) => this.openAssign(o),
+      });
+    }
+    if (this.canAssignLab(order)) {
+      items.push({
+        key: 'assign-lab-btn',
+        label: 'Choose lab',
+        icon: 'pi pi-building',
+        run: (o) => this.openAssignLab(o),
+      });
+    }
+    if (this.canAddPerson(order)) {
+      items.push({
+        key: 'add-person-booking',
+        label: 'Add person',
+        icon: 'pi pi-user-plus',
+        run: (o) => this.openAddPerson(o),
+      });
+    }
+    if (main !== 'new_time' && this.canGiveNewTime(order)) {
+      items.push({
+        key: 'change-slot-btn',
+        label: 'Change time',
+        icon: 'pi pi-clock',
+        run: (o) => this.openChangeSlot(o),
+      });
+    }
+    if (this.canCancel(order)) {
+      items.push({
+        key: 'cancel-booking',
+        label: 'Cancel booking',
+        icon: 'pi pi-times-circle',
+        danger: true,
+        run: (o) => this.startCancelConfirm(o.order_id),
+      });
+    }
+    return items;
+  });
+
+  constructor() {
+    effect(() => {
+      const menu = this.menu();
+      if (menu) queueMicrotask(() => this.menuButtons(menu.nativeElement)[0]?.focus());
+    });
+  }
+
+  private menuButtons(menu: HTMLElement): HTMLElement[] {
+    return Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"]'));
+  }
+
+  /** Opens the menu under its button, or above it when there is no room below. */
+  openMenu(order: StaffOrderListItemDto, event: Event): void {
+    const button = event.currentTarget as HTMLElement;
+    this.menuButton = button;
+    this.menuFor.set(order);
+    const box = button.getBoundingClientRect();
+    const height = this.menuItems().length * MENU_ROW_PX + 14;
+    const opensUp = box.bottom + 4 + height > window.innerHeight && box.top > height;
+    this.menuPlace.set({
+      right: Math.max(8, document.documentElement.clientWidth - box.right),
+      top: opensUp ? null : box.bottom + 4,
+      bottom: opensUp ? window.innerHeight - box.top + 4 : null,
+    });
+  }
+
+  @HostListener('window:resize')
+  closeMenu(): void {
+    this.menuFor.set(null);
+  }
+
+  runMenuItem(item: BookingMenuItem, order: StaffOrderListItemDto): void {
+    this.closeMenu();
+    item.run(order);
+  }
+
+  onMenuKey(event: KeyboardEvent): void {
+    const buttons = this.menuButtons(event.currentTarget as HTMLElement);
+    const at = buttons.indexOf(document.activeElement as HTMLElement);
+    const next: Record<string, number> = {
+      ArrowDown: (at + 1) % buttons.length,
+      ArrowUp: (at - 1 + buttons.length) % buttons.length,
+      Home: 0,
+      End: buttons.length - 1,
+    };
+    if (event.key in next) {
+      event.preventDefault();
+      buttons[next[event.key]]?.focus();
+    } else if (event.key === 'Escape' || event.key === 'Tab') {
+      event.preventDefault();
+      event.stopPropagation();
+      this.closeMenu();
+      this.menuButton?.focus();
+    }
   }
 
   getPatientNames(order: StaffOrderListItemDto): string {

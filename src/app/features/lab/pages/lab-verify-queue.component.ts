@@ -13,7 +13,6 @@ import {
   UiEmptyRowComponent,
   UiPatientCellComponent,
   UiStatusBadgeComponent,
-  UiTestNamesComponent,
 } from '../../../shared/ui';
 import { formatPatientAge } from '../domain/lab-domain';
 import type {
@@ -37,10 +36,10 @@ import { LabResultsService } from '../services/lab-results.service';
     UiEmptyRowComponent,
     UiPatientCellComponent,
     UiStatusBadgeComponent,
-    UiTestNamesComponent,
   ],
+  host: { class: 'block h-full' },
   template: `
-    <div class="admin-page space-y-5">
+    <div class="admin-page admin-fixed">
       <div class="admin-page-header flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 class="font-bold text-surface-900">Verification &amp; Sign-off</h1>
@@ -79,7 +78,7 @@ import { LabResultsService } from '../services/lab-results.service';
         }
       }
 
-      <ui-card>
+      <ui-card class="admin-list">
         <ui-card-header
           title="Verification queue"
           subtitle="Critical patients sorted first, then oldest"
@@ -146,14 +145,24 @@ import { LabResultsService } from '../services/lab-results.service';
             <ui-button label="Retry" size="small" [outlined]="true" (onClick)="loadQueue()" />
           </div>
         } @else {
-          <div [class]="tableStyles.wrap">
+          <div class="admin-list-scroll" tabindex="0" role="region" aria-label="Patients to verify">
             <table
               aria-label="Verification queue"
-              [class]="tableStyles.table + ' admin-phone-cards'"
+              [class]="tableStyles.table + ' admin-line-table'"
             >
+              <colgroup>
+                <col style="width: 10.8%" />
+                <col style="width: 10.4%" />
+                <col style="width: 16%" />
+                <col style="width: 16.4%" />
+                <col style="width: 20.2%" />
+                <col style="width: 12.8%" />
+                <col style="width: 13.4%" />
+              </colgroup>
               <thead [class]="tableStyles.thead">
                 <tr>
-                  <th scope="col" [class]="tableStyles.th">Booking &amp; tubes</th>
+                  <th scope="col" [class]="tableStyles.th">Booking ref</th>
+                  <th scope="col" [class]="tableStyles.th">Tubes</th>
                   <th scope="col" [class]="tableStyles.th">Patient</th>
                   <th scope="col" [class]="tableStyles.th">Tests</th>
                   <th scope="col" [class]="tableStyles.th">Flags &amp; notices</th>
@@ -165,7 +174,7 @@ import { LabResultsService } from '../services/lab-results.service';
                 @if (items().length === 0) {
                   <tr
                     ui-empty-row
-                    [colSpan]="6"
+                    [colSpan]="7"
                     icon="pi pi-check-circle"
                     message="No patients are awaiting pathologist verification."
                     hint="Clear filters to see all queued patients."
@@ -179,22 +188,25 @@ import { LabResultsService } from '../services/lab-results.service';
                           : tableStyles.tr
                       "
                     >
-                      <td data-label="Booking &amp; tubes" [class]="tableStyles.td">
+                      <td data-label="Booking ref" [class]="tableStyles.td">
                         <div class="font-mono text-xs font-semibold text-surface-900">
                           {{ item.booking_ref }}
                         </div>
-                        <div class="mt-0.5 font-mono text-xs text-surface-600">
-                          @for (tube of item.tube_codes; track tube) {
-                            <span class="block">{{ tube }}</span>
-                          }
-                        </div>
                         @if (item.current_attempt > 1) {
-                          <div class="mt-1">
+                          <div class="mt-0.5">
                             <ui-status-badge
                               status="in_progress"
                               [label]="'Attempt ' + item.current_attempt"
                             />
                           </div>
+                        }
+                      </td>
+                      <td
+                        data-label="Tubes"
+                        [class]="tableStyles.td + ' font-mono text-xs text-surface-600'"
+                      >
+                        @for (tube of item.tube_codes; track tube) {
+                          <span class="block">{{ tube }}</span>
                         }
                       </td>
                       <td data-label="Patient" [class]="tableStyles.td">
@@ -206,23 +218,25 @@ import { LabResultsService } from '../services/lab-results.service';
                         />
                       </td>
                       <td data-label="Tests" [class]="tableStyles.td">
-                        <ui-test-names [names]="displayTestNames(item)" [max]="2" />
+                        <span class="admin-line-text" [title]="testText(item)">{{
+                          testText(item)
+                        }}</span>
                         @if (
                           item.signed_test_count > 0 &&
                           item.signed_test_count < item.bench_test_count
                         ) {
-                          <div class="mt-1 text-xs text-surface-600 tabular-nums">
+                          <div class="text-[11px] text-surface-600 tabular-nums">
                             Signed: {{ item.signed_test_count }}/{{ item.bench_test_count }}
                           </div>
                         }
                         @if (item.not_set_up_count > 0) {
-                          <div class="mt-0.5 text-xs text-surface-600">
+                          <div class="text-[11px] text-surface-600">
                             {{ item.not_set_up_count }} not set up
                           </div>
                         }
                       </td>
                       <td data-label="Flags &amp; notices" [class]="tableStyles.td">
-                        <div class="flex flex-wrap gap-1.5">
+                        <div class="flex flex-wrap gap-1">
                           @if (item.is_correcting_released_report) {
                             <ui-status-badge
                               status="draft"
@@ -294,7 +308,7 @@ import { LabResultsService } from '../services/lab-results.service';
             </div>
           }
           @if (nextCursor()) {
-            <div class="flex justify-center border-t border-surface-200 px-4 py-3">
+            <div class="flex justify-center border-t border-surface-200 px-4 py-2">
               <ui-button
                 [label]="loadingMore() ? 'Loading…' : 'Load more'"
                 [loading]="loadingMore()"
@@ -379,6 +393,10 @@ export class LabVerifyQueueComponent implements OnInit {
   displayTestNames(item: LabVerifyQueueEntry): string[] {
     const names = item.test_names ?? [];
     return names.length > 0 ? names : (item.not_set_up_test_names ?? []);
+  }
+
+  testText(item: LabVerifyQueueEntry): string {
+    return this.displayTestNames(item).join(', ') || '—';
   }
 
   async loadQueue(): Promise<void> {

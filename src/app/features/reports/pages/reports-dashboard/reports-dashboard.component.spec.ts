@@ -156,9 +156,26 @@ describe('ReportsDashboardComponent', () => {
       await component.loadQueues();
       fixture.detectChanges();
       expect(told()).toEqual([
-        'Email sent with the report App notice not sent (the customer has no phone with the app signed in)',
+        'Email sent with the report · App notice not sent (the customer has no phone with the app signed in)',
         'Not recorded',
       ]);
+    });
+
+    it('messages that need nothing share one line, a problem keeps its own full text', async () => {
+      serve('released', [emailed('failed')]);
+      component.selectTab('released');
+      await component.loadQueues();
+      fixture.detectChanges();
+      const cell = (fixture.nativeElement as HTMLElement).querySelector(
+        '[data-testid="customer-told"]',
+      )!;
+      const quiet = cell.querySelector<HTMLElement>('.admin-line-text')!;
+      expect(quiet.title).toBe(
+        'App notice not sent (the customer has no phone with the app signed in)',
+      );
+      const problem = cell.querySelector('.text-amber-900')!;
+      expect(problem.textContent?.trim()).toBe('Email failed (no answer)');
+      expect(problem.closest('.admin-line-text')).toBeNull();
     });
 
     it('the Withdrawn list also says whether the customer was told about the withdrawal', async () => {
@@ -174,9 +191,9 @@ describe('ReportsDashboardComponent', () => {
       await component.loadQueues();
       fixture.detectChanges();
       const before =
-        'Email sent with the report App notice not sent (the customer has no phone with the app signed in)';
+        'Email sent with the report · App notice not sent (the customer has no phone with the app signed in)';
       expect(told()).toEqual([
-        `${before} About the withdrawal Email sent App notice not sent (the customer has no phone with the app signed in)`,
+        `${before}About the withdrawalEmail sent · App notice not sent (the customer has no phone with the app signed in)`,
         before,
         before,
       ]);
@@ -239,6 +256,16 @@ describe('ReportsDashboardComponent', () => {
     fixture.detectChanges();
     expect(text()).toContain('Bottle barcode');
     expect(text()).toContain('No bottle linked');
+  });
+
+  it('only the list scrolls: the search and the tabs are outside the part that scrolls', () => {
+    const page = (fixture.nativeElement as HTMLElement).querySelector('.admin-page.admin-fixed')!;
+    const list = page.querySelector(':scope > .admin-list section > .admin-list-scroll')!;
+    expect(list.querySelector('table.admin-line-table thead')).not.toBeNull();
+    expect(list.querySelector('input, .admin-tabs')).toBeNull();
+    expect(page.querySelector(':scope > .admin-tabs')).not.toBeNull();
+    const columns = list.querySelectorAll('th').length;
+    expect(list.querySelectorAll('col').length).toBe(columns);
   });
 
   it('switches between intake and approval tabs', () => {

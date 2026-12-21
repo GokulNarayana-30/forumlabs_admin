@@ -73,6 +73,29 @@ describe('BookingListComponent', () => {
     fixture.detectChanges();
   });
 
+  const host = () => fixture.nativeElement as HTMLElement;
+  const buttonByText = (text: string) =>
+    Array.from(host().querySelectorAll('button')).find(
+      (b) => (b.textContent ?? '').trim() === text,
+    ) as HTMLButtonElement | undefined;
+  const menu = () => host().querySelector<HTMLElement>('[data-testid="booking-menu"]');
+  const menuLabels = () =>
+    Array.from(menu()?.querySelectorAll('[role="menuitem"]') ?? []).map((b) =>
+      (b.textContent ?? '').trim(),
+    );
+  /** Opens the ⋯ menu of the first booking and gives the words in it. */
+  const openMenu = (): string[] => {
+    host().querySelector<HTMLButtonElement>('[data-testid="booking-menu-btn"]')!.click();
+    fixture.detectChanges();
+    return menuLabels();
+  };
+  const showBooking = async (changes: Record<string, unknown>) => {
+    mockBookingsService.getOrders.mockResolvedValue([{ ...mockOrders[0], ...changes }]);
+    await component.loadOrders();
+    component.closeMenu();
+    fixture.detectChanges();
+  };
+
   it('initializes with IST today date and loads orders', async () => {
     await fixture.whenStable();
     fixture.detectChanges();
@@ -85,7 +108,7 @@ describe('BookingListComponent', () => {
     expect(el.textContent).toContain('560038');
   });
 
-  it('shows payment in plain words and the phlebotomist and lab together under Assigned', async () => {
+  it('shows payment in plain words, and the phlebotomist and the lab in their own columns', async () => {
     mockBookingsService.getOrders.mockResolvedValue([
       {
         ...mockOrders[0],
@@ -106,21 +129,22 @@ describe('BookingListComponent', () => {
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     const headers = Array.from(el.querySelectorAll('thead th')).map((th) => th.textContent?.trim());
-    // 9 columns: the fixed widths in the stylesheet are set for exactly 9 (a 10th squeezed Actions).
+    // 10 columns: the fixed widths in the stylesheet are set for exactly 10 (another one squeezes Actions).
     expect(headers).toEqual([
       'Booking Ref',
+      'Time',
       'Patient(s)',
       'Tests',
-      'Slot Time',
-      'Area / Pincode',
-      'Amount / Payment',
+      'Area',
+      'Amount',
       'Status',
       'Assigned',
+      'Lab',
       'Actions',
     ]);
-    expect(el.querySelector('[data-testid="booking-payment-status"]')?.textContent?.trim()).toBe(
-      'Pay at collection',
-    );
+    const payment = el.querySelector<HTMLElement>('[data-testid="booking-payment-status"]');
+    expect(payment?.textContent?.trim()).toBe('At visit');
+    expect(payment?.title).toBe('Pay at collection');
     expect(el.textContent).not.toContain('due_at_collection');
     expect(el.textContent).toContain('Ravi bhaskar');
     expect(el.querySelector('[data-testid="booking-assigned-lab"]')?.textContent).toContain(
@@ -250,17 +274,19 @@ describe('BookingListComponent', () => {
   });
 
   describe('Assign is offered only until the sample is collected', () => {
-    const assignButton = () =>
-      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button')).find(
-        (b) => (b.textContent ?? '').trim() === 'Assign',
-      );
+    for (const status of ['confirmed', 'phlebotomist_assigned']) {
+      it(`Assign is the main button while the booking is ${status}`, async () => {
+        await showBooking({ status });
+        expect(buttonByText('Assign')).toBeDefined();
+        expect(openMenu()).not.toContain('Assign');
+      });
+    }
 
-    for (const status of ['confirmed', 'phlebotomist_assigned', 'on_the_way', 'arrived']) {
-      it(`shows Assign while the booking is ${status}`, async () => {
-        mockBookingsService.getOrders.mockResolvedValue([{ ...mockOrders[0], status }]);
-        await component.loadOrders();
-        fixture.detectChanges();
-        expect(assignButton()).toBeDefined();
+    for (const status of ['on_the_way', 'arrived']) {
+      it(`Assign is in the menu while the phlebotomist is ${status}`, async () => {
+        await showBooking({ status });
+        expect(buttonByText('Assign')).toBeUndefined();
+        expect(openMenu()).toContain('Assign');
       });
     }
 
@@ -273,20 +299,14 @@ describe('BookingListComponent', () => {
       'collection_failed',
     ]) {
       it(`hides Assign once the booking is ${status}`, async () => {
-        mockBookingsService.getOrders.mockResolvedValue([{ ...mockOrders[0], status }]);
-        await component.loadOrders();
-        fixture.detectChanges();
-        expect(assignButton()).toBeUndefined();
+        await showBooking({ status });
+        expect(openMenu()).not.toContain('Assign');
+        expect(buttonByText('Assign')).toBeUndefined();
       });
     }
   });
 
   describe('receive at lab needs a confirmation click (WR-22)', () => {
-    const buttonByText = (text: string) =>
-      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button')).find(
-        (b) => (b.textContent ?? '').trim() === text,
-      ) as HTMLButtonElement | undefined;
-
     beforeEach(async () => {
       mockBookingsService.getOrders.mockResolvedValue([
         { ...mockOrders[0], status: 'collected', total_paise: 89900 },
@@ -297,7 +317,7 @@ describe('BookingListComponent', () => {
     });
 
     it('the first click only asks; Cancel records nothing', async () => {
-      buttonByText('Receive at Lab')!.click();
+      buttonByText('Receive')!.click();
       fixture.detectChanges();
       expect(mockBookingsService.recordEvent).not.toHaveBeenCalled();
 
@@ -305,11 +325,11 @@ describe('BookingListComponent', () => {
       fixture.detectChanges();
       await fixture.whenStable();
       expect(mockBookingsService.recordEvent).not.toHaveBeenCalled();
-      expect(buttonByText('Receive at Lab')).toBeDefined();
+      expect(buttonByText('Receive')).toBeDefined();
     });
 
     it('Confirm records received_by_lab once', async () => {
-      buttonByText('Receive at Lab')!.click();
+      buttonByText('Receive')!.click();
       fixture.detectChanges();
       buttonByText('Confirm')!.click();
       await fixture.whenStable();
@@ -322,15 +342,9 @@ describe('BookingListComponent', () => {
   });
 
   describe('cancel booking (dispatch, support and super admin)', () => {
-    const buttonByText = (text: string) =>
-      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button')).find(
-        (b) => (b.textContent ?? '').trim() === text,
-      ) as HTMLButtonElement | undefined;
     const show = async (status: string) => {
-      mockBookingsService.getOrders.mockResolvedValue([{ ...mockOrders[0], status }]);
       mockBookingsService.recordEvent = vi.fn().mockResolvedValue({ kind: 'event_recorded' });
-      await component.loadOrders();
-      fixture.detectChanges();
+      await showBooking({ status });
     };
 
     for (const status of [
@@ -343,7 +357,7 @@ describe('BookingListComponent', () => {
     ]) {
       it(`offers Cancel booking while the booking is ${status}`, async () => {
         await show(status);
-        expect(buttonByText('Cancel booking')).toBeDefined();
+        expect(openMenu()).toContain('Cancel booking');
       });
     }
 
@@ -356,7 +370,7 @@ describe('BookingListComponent', () => {
     ]) {
       it(`does not offer Cancel booking once the booking is ${status}`, async () => {
         await show(status);
-        expect(buttonByText('Cancel booking')).toBeUndefined();
+        expect(openMenu()).toEqual(expect.not.arrayContaining(['Cancel booking']));
       });
     }
 
@@ -405,22 +419,25 @@ describe('BookingListComponent', () => {
     it('is hidden for a role that may not cancel (for example a phlebotomist)', async () => {
       mockStaffState.hasRole.mockReturnValue(false);
       await show('phlebotomist_assigned');
-      expect(buttonByText('Cancel booking')).toBeUndefined();
+      expect(openMenu()).toEqual(['Details']);
     });
 
     it('the first click only asks; Keep records nothing', async () => {
       await show('phlebotomist_assigned');
+      openMenu();
       buttonByText('Cancel booking')!.click();
       fixture.detectChanges();
       expect(mockBookingsService.recordEvent).not.toHaveBeenCalled();
       buttonByText('Keep')!.click();
       fixture.detectChanges();
       expect(mockBookingsService.recordEvent).not.toHaveBeenCalled();
-      expect(buttonByText('Cancel booking')).toBeDefined();
+      expect(host().querySelector('[role="dialog"]')).toBeNull();
+      expect(openMenu()).toContain('Cancel booking');
     });
 
     it('Yes, cancel records one cancelled event and shows the success text', async () => {
       await show('phlebotomist_assigned');
+      openMenu();
       buttonByText('Cancel booking')!.click();
       fixture.detectChanges();
       buttonByText('Yes, cancel')!.click();
@@ -476,24 +493,22 @@ describe('BookingListComponent', () => {
       fixture.nativeElement.querySelector(
         '[data-testid="change-slot-btn"]',
       ) as HTMLButtonElement | null;
-    async function show(status: string): Promise<void> {
-      mockBookingsService.getOrders.mockResolvedValue([{ ...mockOrders[0], status }]);
-      await component.loadOrders();
-      fixture.detectChanges();
-    }
+    const show = (status: string) => showBooking({ status });
 
-    it('offers Change time before the visit and New collection after a failed one or a rejected sample', async () => {
+    it('offers Change time before the visit and New time after a failed one or a rejected sample', async () => {
       for (const [status, label] of [
         ['confirmed', 'Change time'],
         ['phlebotomist_assigned', 'Change time'],
-        ['collection_failed', 'New collection'],
-        ['recollection_required', 'New collection'],
+        ['collection_failed', 'New time'],
+        ['recollection_required', 'New time'],
       ] as const) {
         await show(status);
+        openMenu();
         expect(button()?.textContent?.trim(), status).toBe(label);
       }
       for (const status of ['on_the_way', 'collected', 'processing', 'report_ready', 'cancelled']) {
         await show(status);
+        openMenu();
         expect(button(), status).toBeNull();
       }
     });
@@ -501,6 +516,7 @@ describe('BookingListComponent', () => {
     it('opens the dialog for that booking, and shows its message after the reload', async () => {
       await show('confirmed');
       mockBookingsService.getOpenSlots = vi.fn().mockResolvedValue([]);
+      openMenu();
       button()!.click();
       fixture.detectChanges();
       expect(component.changeSlotBooking()).toMatchObject({
@@ -512,6 +528,86 @@ describe('BookingListComponent', () => {
       await component.onSlotChanged('Moved.');
       expect(mockBookingsService.getOrders).toHaveBeenCalledTimes(1);
       expect(component.successMessage()).toBe('Moved.');
+    });
+  });
+
+  describe('one line per booking', () => {
+    it.each([
+      ['2026-10-19T09:30:00Z', '2026-10-19T10:30:00Z', '3 – 4 PM'],
+      ['2026-10-19T05:30:00Z', '2026-10-19T06:30:00Z', '11 AM – 12 PM'],
+      ['2026-10-19T01:00:00Z', '2026-10-19T02:15:00Z', '6:30 – 7:45 AM'],
+    ])('shows the slot %s in India time as short text', (starts_at, ends_at, text) => {
+      expect(component.slotText({ slot_key: 'x', starts_at, ends_at } as never)).toBe(text);
+    });
+
+    it('leaves out .00 but never the paise', () => {
+      expect(component.rowAmount({ total_paise: 69_000 } as never)).toBe('690');
+      expect(component.rowAmount({ total_paise: 69_050 } as never)).toBe('690.50');
+    });
+
+    it('marks a visit nobody goes to yet, but not a cancelled booking', async () => {
+      await showBooking({ status: 'confirmed' });
+      expect(host().querySelector('tbody')?.textContent).toContain('Not assigned');
+      await showBooking({ status: 'cancelled', cancel_reason_code: 'customer_requested' });
+      expect(host().querySelector('tbody')?.textContent).not.toContain('Not assigned');
+      const status = host().querySelector<HTMLElement>('.booking-status');
+      expect(status?.title).toMatch(/^Cancelled\. Reason: ./);
+    });
+
+    it('opens the details from the booking number and from the menu', async () => {
+      await showBooking({});
+      host().querySelector<HTMLButtonElement>('[data-testid="booking-ref"]')!.click();
+      expect(component.selectedOrderId()).toBe('order-1');
+      expect(component.detailDrawerVisible()).toBe(true);
+
+      component.detailDrawerVisible.set(false);
+      openMenu();
+      buttonByText('Details')!.click();
+      fixture.detectChanges();
+      expect(component.detailDrawerVisible()).toBe(true);
+      expect(menu()).toBeNull();
+    });
+
+    it('keeps the menu outside the scrolling list and moves in it with the keyboard', async () => {
+      await showBooking({ status: 'confirmed' });
+      const button = host().querySelector<HTMLButtonElement>('[data-testid="booking-menu-btn"]')!;
+      document.body.appendChild(host());
+      expect(openMenu()).toEqual(['Details', 'Choose lab', 'Change time', 'Cancel booking']);
+      expect(button.getAttribute('aria-expanded')).toBe('true');
+      expect(menu()!.closest('.bookings-area')).toBeNull();
+      await Promise.resolve();
+      expect(document.activeElement?.textContent?.trim()).toBe('Details');
+
+      const press = (key: string) => {
+        menu()!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+        fixture.detectChanges();
+      };
+      press('ArrowUp');
+      expect(document.activeElement?.textContent?.trim()).toBe('Cancel booking');
+      press('ArrowDown');
+      expect(document.activeElement?.textContent?.trim()).toBe('Details');
+      press('Escape');
+      expect(menu()).toBeNull();
+      expect(document.activeElement).toBe(button);
+
+      openMenu();
+      host().querySelector<HTMLElement>('[data-testid="booking-menu-backdrop"]')!.click();
+      fixture.detectChanges();
+      expect(menu()).toBeNull();
+    });
+
+    it('opens the menu above its button when there is no room below', async () => {
+      await showBooking({ status: 'confirmed' });
+      const button = host().querySelector<HTMLButtonElement>('[data-testid="booking-menu-btn"]')!;
+      const box = (top: number) =>
+        vi.spyOn(button, 'getBoundingClientRect').mockReturnValue(new DOMRect(900, top, 28, 28));
+      box(100);
+      openMenu();
+      expect(component.menuPlace()).toMatchObject({ top: 132, bottom: null });
+      component.closeMenu();
+      box(window.innerHeight - 40);
+      openMenu();
+      expect(component.menuPlace()).toMatchObject({ top: null, bottom: 44 });
     });
   });
 

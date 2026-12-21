@@ -5,7 +5,6 @@ import {
   UiCardComponent,
   UiPatientCellComponent,
   UiStatusBadgeComponent,
-  UiTestNamesComponent,
 } from '../../../../shared/ui';
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -21,7 +20,7 @@ import {
   AddReportResult,
   reportNumberText,
 } from '../../services/reports.service';
-import { deliveryLines, emailedCopy } from '../../services/message-delivery';
+import { DeliveryLine, deliveryLines, emailedCopy } from '../../services/message-delivery';
 import { StaffStateService } from '../../../../core/state/staff-state.service';
 import { LeftOutTestsComponent } from '../../components/left-out-tests/left-out-tests.component';
 import { LabLinkProblemsComponent } from '../../components/lab-link-problems/lab-link-problems.component';
@@ -41,13 +40,13 @@ const STAGES: readonly ReportStage[] = ['intake', 'approval', 'released', 'withd
     UiCardComponent,
     UiPatientCellComponent,
     UiStatusBadgeComponent,
-    UiTestNamesComponent,
     LabLinkProblemsComponent,
     LeftOutTestsComponent,
     ReportUploadDialogComponent,
     ReportPreviewModalComponent,
     ReportWithdrawDialogComponent,
   ],
+  host: { class: 'block h-full' },
   templateUrl: './reports-dashboard.component.html',
 })
 export class ReportsDashboardComponent implements OnInit, OnDestroy {
@@ -58,6 +57,26 @@ export class ReportsDashboardComponent implements OnInit, OnDestroy {
   readonly reportNumber = reportNumberText;
   readonly deliveryLines = deliveryLines;
   readonly noMatch = 'No report matches your search.';
+
+  quietText(lines: readonly DeliveryLine[]): string {
+    return lines
+      .filter((line) => line.tone !== 'problem')
+      .map((line) => line.text)
+      .join(' · ');
+  }
+
+  problemLines(lines: readonly DeliveryLine[]): DeliveryLine[] {
+    return lines.filter((line) => line.tone === 'problem');
+  }
+
+  testText(item: StaffReportQueueItem): string {
+    return (
+      item.test_names
+        .map((name) => name.trim())
+        .filter(Boolean)
+        .join(', ') || '—'
+    );
+  }
 
   /** Approvers start on what waits for them; whoever adds reports starts on what is missing. */
   readonly activeTab = signal<ReportStage | 'left_out'>(
