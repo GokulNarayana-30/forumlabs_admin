@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ApiClient } from '../../../core/api/api-client.service';
+import { MessageDelivery } from './message-delivery';
 
 export interface StaffReportQueueItem {
   order_id: string;
@@ -30,6 +31,19 @@ export interface StaffReportQueueItem {
     name: string;
     kind: 'own' | 'partner';
   };
+  /** Released and withdrawn versions: what became of the notices about them. Missing on an older server. */
+  deliveries?: MessageDelivery[];
+  /** Withdrawn versions: what became of the notice that told the customer. Absent from an older server. */
+  withdrawal_deliveries?: MessageDelivery[];
+}
+
+export type ReportStage = 'intake' | 'approval' | 'released' | 'withdrawn';
+
+/** One page of a list. `total` counts the whole list for this search, not only the rows sent. */
+export interface StaffReportQueuePage {
+  items: StaffReportQueueItem[];
+  total: number;
+  next_cursor: string | null;
 }
 
 /** What the report number stands for: on our own lab's reports it is the signing doctor's registration. */
@@ -67,6 +81,10 @@ export interface ReportDocumentLink {
 
 export type CanonicalWithdrawReasonCode =
   'wrong_patient' | 'wrong_report' | 'corrected_report_follows' | 'other';
+
+/** Shown when the lab rejected a sample of the person while the file was being added (reason `sample_changed`). */
+export const SAMPLE_CHANGED_TEXT =
+  'The lab rejected a sample of this person while the file was being added, so nothing was saved. Refresh the list first.';
 
 export interface AddReportResult {
   kind:
@@ -134,13 +152,15 @@ export interface StaffReportRefused {
 export class ReportsService {
   private readonly api = inject(ApiClient);
 
-  async getQueues(
-    stage: 'intake' | 'approval' | 'released' | 'withdrawn',
-  ): Promise<StaffReportQueueItem[]> {
+  async getQueuePage(
+    stage: ReportStage,
+    query: { search?: string; cursor?: string } = {},
+  ): Promise<StaffReportQueuePage> {
+    const params: Record<string, string> = { stage };
+    if (query.search) params['search'] = query.search;
+    if (query.cursor) params['cursor'] = query.cursor;
     return firstValueFrom(
-      this.api.get<StaffReportQueueItem[]>('/staff/reports/queue', {
-        params: { stage },
-      }),
+      this.api.get<StaffReportQueuePage>('/staff/reports/queue/page', { params }),
     );
   }
 

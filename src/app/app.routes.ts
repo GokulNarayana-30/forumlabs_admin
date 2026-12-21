@@ -223,6 +223,13 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'my-lab/signature',
+        canActivate: [roleGuard],
+        data: { roles: ['pathologist'], explicitRole: 'pathologist', labKind: 'partner' },
+        loadComponent: () =>
+          import('./features/lab/pages/my-signature.component').then((m) => m.MySignatureComponent),
+      },
+      {
         path: 'my-lab/verify',
         canActivate: [roleGuard],
         data: { roles: ['pathologist', 'lab_staff'], labKind: 'partner' },
@@ -324,6 +331,13 @@ export const routes: Routes = [
           import('./features/lab/pages/lab-result-entry.component').then(
             (m) => m.LabResultEntryComponent,
           ),
+      },
+      {
+        path: 'lab/signature',
+        canActivate: [roleGuard],
+        data: { roles: ['pathologist'], explicitRole: 'pathologist' },
+        loadComponent: () =>
+          import('./features/lab/pages/my-signature.component').then((m) => m.MySignatureComponent),
       },
       {
         path: 'lab/verify',

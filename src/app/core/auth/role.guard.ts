@@ -16,6 +16,11 @@ export const roleGuard: CanActivateFn = (route: ActivatedRouteSnapshot): boolean
     return router.createUrlTree(['/no-access']);
   }
 
+  const explicitRole = route.data?.['explicitRole'] as StaffRole | undefined;
+  if (explicitRole && !staffState.hasExplicitRole(explicitRole)) {
+    return router.createUrlTree(['/no-access']);
+  }
+
   const requiredRoles = route.data?.['roles'] as StaffRole[] | undefined;
   if (!requiredRoles || requiredRoles.length === 0) {
     return true;

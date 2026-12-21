@@ -22,6 +22,7 @@ import {
   sampleStep,
 } from '../../services/bookings.service';
 import { errorText } from '../../../../core/api/error-text';
+import { formatPaise } from '../../../../shared/utils/money';
 import { StaffStateService } from '../../../../core/state/staff-state.service';
 import { OrderDoctorTagComponent } from '../../../doctors/order-doctor-tag.component';
 import { AssignLabModalComponent } from '../assign-lab-modal/assign-lab-modal.component';
@@ -131,8 +132,30 @@ export class BookingDetailDrawerComponent implements OnInit, OnChanges {
     return 'Status unavailable';
   }
 
-  refundStatus(order: StaffOrderView): string | null {
-    switch (order.refund_status) {
+  /**
+   * What goes back and why: a part, the whole payment, or one too many (the booking stands). One line
+   * for each, because they can stand at different points.
+   */
+  refundLines(order: StaffOrderView): string[] {
+    const parts = order.refund_parts?.length
+      ? order.refund_parts
+      : [
+          {
+            status: order.refund_status,
+            paise: order.refund_paise,
+            extra_payment: order.refund_of_extra_payment,
+          },
+        ];
+    return parts.flatMap(({ status, paise, extra_payment }) => {
+      const text = this.refundStatus(status);
+      if (!text) return [];
+      if (!paise) return [text];
+      return [`${text}: ₹${formatPaise(paise)}${extra_payment ? ' of an extra payment' : ''}`];
+    });
+  }
+
+  private refundStatus(status: StaffOrderView['refund_status']): string | null {
+    switch (status) {
       case 'pending':
       case 'submitted':
         return 'Refund in progress';

@@ -37,7 +37,7 @@
                   PayU transaction: <span class="font-mono">{{ booking.payu_transaction_id }}</span>
                 </p>
               }
-              @if (refundStatus(booking); as refund) {
+              @for (refund of refundLines(booking); track $index) {
                 <p>{{ refund }}</p>
               }
             </div>

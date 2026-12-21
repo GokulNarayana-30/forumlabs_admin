@@ -125,6 +125,8 @@ export const ROLE_MATRIX_EXPECTATIONS: readonly RoleMatrixExpectation[] = [
       'marketing/settings',
     ],
     deniedRoutes: [
+      'lab/signature',
+      'my-lab/signature',
       'my-lab',
       'my-lab/staff',
       'my-lab/prices',
@@ -153,6 +155,8 @@ export const ROLE_MATRIX_EXPECTATIONS: readonly RoleMatrixExpectation[] = [
       'samples',
     ],
     deniedRoutes: [
+      'lab/signature',
+      'my-lab/signature',
       'lab',
       'lab/results',
       'lab/results/:orderId/:patientRowId',
@@ -203,6 +207,8 @@ export const ROLE_MATRIX_EXPECTATIONS: readonly RoleMatrixExpectation[] = [
     expectedNavLabels: ['Field / Collection'],
     allowedRoutes: ['field'],
     deniedRoutes: [
+      'lab/signature',
+      'my-lab/signature',
       'lab',
       'lab/results',
       'lab/results/:orderId/:patientRowId',
@@ -276,6 +282,8 @@ export const ROLE_MATRIX_EXPECTATIONS: readonly RoleMatrixExpectation[] = [
       'lab/setup/ranges/:catalogItemId',
     ],
     deniedRoutes: [
+      'lab/signature',
+      'my-lab/signature',
       'overview',
       'bookings',
       'field',
@@ -319,18 +327,27 @@ export const ROLE_MATRIX_EXPECTATIONS: readonly RoleMatrixExpectation[] = [
   },
   {
     role: 'pathologist',
-    expectedNavLabels: ['Lab home', 'Result entry', 'Verify', 'Reports', 'Tests and ranges'],
+    expectedNavLabels: [
+      'Lab home',
+      'Result entry',
+      'Verify',
+      'My signature',
+      'Reports',
+      'Tests and ranges',
+    ],
     allowedRoutes: [
       'reports',
       'lab',
       'lab/results',
       'lab/results/:orderId/:patientRowId',
+      'lab/signature',
       'lab/verify',
       'lab/verify/:orderId/:patientRowId',
       'lab/setup/ranges',
       'lab/setup/ranges/:catalogItemId',
     ],
     deniedRoutes: [
+      'my-lab/signature',
       'overview',
       'bookings',
       'field',
@@ -380,6 +397,8 @@ export const ROLE_MATRIX_EXPECTATIONS: readonly RoleMatrixExpectation[] = [
     expectedNavLabels: ['Tickets', 'Reports'],
     allowedRoutes: ['reports', 'tickets'],
     deniedRoutes: [
+      'lab/signature',
+      'my-lab/signature',
       'lab',
       'lab/results',
       'lab/results/:orderId/:patientRowId',
@@ -441,6 +460,8 @@ export const ROLE_MATRIX_EXPECTATIONS: readonly RoleMatrixExpectation[] = [
       'doctors/card/:doctor_id/:code_id',
     ],
     deniedRoutes: [
+      'lab/signature',
+      'my-lab/signature',
       'lab',
       'lab/results',
       'lab/results/:orderId/:patientRowId',
@@ -491,6 +512,8 @@ export const ROLE_MATRIX_EXPECTATIONS: readonly RoleMatrixExpectation[] = [
     expectedNavLabels: ['Bookings', 'Tickets', 'Patient Search', 'Account Deletions'],
     allowedRoutes: ['bookings', 'patients', 'tickets'],
     deniedRoutes: [
+      'lab/signature',
+      'my-lab/signature',
       'lab',
       'lab/results',
       'lab/results/:orderId/:patientRowId',
@@ -561,6 +584,8 @@ export const ROLE_MATRIX_EXPECTATIONS: readonly RoleMatrixExpectation[] = [
       'finance/lab-statements',
     ],
     deniedRoutes: [
+      'lab/signature',
+      'my-lab/signature',
       'lab',
       'lab/results',
       'lab/results/:orderId/:patientRowId',
@@ -611,6 +636,8 @@ export const ROLE_MATRIX_EXPECTATIONS: readonly RoleMatrixExpectation[] = [
     expectedNavLabels: ['Banners & Popups', 'Coupons', 'Push Campaigns'],
     allowedRoutes: ['marketing/promos', 'marketing/coupons', 'marketing/campaigns'],
     deniedRoutes: [
+      'lab/signature',
+      'my-lab/signature',
       'lab',
       'lab/results',
       'lab/results/:orderId/:patientRowId',
@@ -665,6 +692,8 @@ export const ROLE_MATRIX_EXPECTATIONS: readonly RoleMatrixExpectation[] = [
     expectedNavLabels: [],
     allowedRoutes: [],
     deniedRoutes: [
+      'lab/signature',
+      'my-lab/signature',
       'overview',
       'bookings',
       'field',
@@ -739,6 +768,7 @@ const OWN_ROUTES_FOR_PARTNER_DENIAL = [
   'lab',
   'lab/results',
   'lab/results/:orderId/:patientRowId',
+  'lab/signature',
   'lab/verify',
   'lab/verify/:orderId/:patientRowId',
   'lab/setup/ranges',
@@ -767,6 +797,7 @@ describe('Admin Staff Role Matrix (All 11 Roles across Own & Partner Labs) (W-08
 
     mockStaffState = {
       hasRole: vi.fn(),
+      hasExplicitRole: (role: string) => mockStaffState.roles().includes(role),
       roles: vi.fn().mockReturnValue([]),
       displayName: vi.fn().mockReturnValue('Test Staff'),
       currentUser: vi.fn().mockReturnValue(null),
@@ -1096,6 +1127,12 @@ describe('Admin Staff Role Matrix (All 11 Roles across Own & Partner Labs) (W-08
         const layout = TestBed.runInInjectionContext(() => new AdminLayoutComponent());
         const navLabels = layout.navItems().map((item) => item.label);
 
+        expect(
+          TestBed.runInInjectionContext(() =>
+            roleGuard(getRouteConfig('my-lab/signature'), {} as RouterStateSnapshot),
+          ) === true,
+        ).toBe(role === 'pathologist');
+
         if (role === 'lab_admin') {
           expect(navLabels).toEqual([
             'My lab',
@@ -1189,7 +1226,7 @@ describe('Admin Staff Role Matrix (All 11 Roles across Own & Partner Labs) (W-08
             ).toEqual({ path: '/my-lab/samples' });
           }
         } else if (role === 'pathologist') {
-          expect(navLabels).toEqual(['Results', 'Verify & sign', 'Normal ranges']);
+          expect(navLabels).toEqual(['Results', 'Verify & sign', 'My signature', 'Normal ranges']);
           for (const p of ['my-lab/results', 'my-lab/verify', 'my-lab/ranges']) {
             expect(
               TestBed.runInInjectionContext(() =>

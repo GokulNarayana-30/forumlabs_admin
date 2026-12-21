@@ -407,8 +407,16 @@ export class BookingListComponent implements OnInit {
   cancelRefundNote(order: StaffOrderListItemDto): string {
     if (order.payment_status !== 'paid') return '';
     return order.payu_transaction_id
-      ? 'The online payment is refunded automatically.'
+      ? 'What is left of the online payment is refunded automatically.'
       : 'This booking was paid in cash or UPI: record the refund under Finance, Refunds.';
+  }
+
+  /** After the cancel: the amount that the server really sent back, or that somebody has to look. */
+  private cancelledText(order: StaffOrderListItemDto, refundPaise: number | undefined): string {
+    if (refundPaise === undefined) return this.cancelRefundNote(order);
+    return refundPaise > 0
+      ? `₹${formatPaise(refundPaise)} of the online payment is refunded automatically.`
+      : 'Nothing is refunded automatically: check this booking under Finance, Refunds.';
   }
 
   async cancelBooking(order: StaffOrderListItemDto): Promise<void> {
@@ -429,7 +437,7 @@ export class BookingListComponent implements OnInit {
       // After the reload: loadOrders clears the error line.
       if (isRecorded(res)) {
         this.successMessage.set(
-          [`Booking ${order.booking_ref} cancelled.`, this.cancelRefundNote(order)]
+          [`Booking ${order.booking_ref} cancelled.`, this.cancelledText(order, res.refund_paise)]
             .filter(Boolean)
             .join(' '),
         );

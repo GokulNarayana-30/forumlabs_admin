@@ -109,12 +109,46 @@ describe('BookingDetailDrawerComponent', () => {
     fixture.detectChanges();
   });
 
+  it('tells the return of an extra payment apart from a refund of the booking (audit M2)', () => {
+    const refunded = { ...mockDetail, refund_status: 'settled', refund_paise: 49_900 } as any;
+    expect(component.refundLines(refunded)).toEqual(['Refunded: ₹499.00']);
+    expect(component.refundLines({ ...refunded, refund_of_extra_payment: true })).toEqual([
+      'Refunded: ₹499.00 of an extra payment',
+    ]);
+    // An API without the amount still says where the refund stands.
+    expect(component.refundLines({ ...refunded, refund_paise: undefined })).toEqual(['Refunded']);
+    expect(component.refundLines(mockDetail as any)).toEqual([]);
+  });
+
+  it('shows each part of a refund with its own state (audit recheck M2)', async () => {
+    mockBookingsService.getOrderDetail.mockResolvedValue({
+      ...mockDetail,
+      payment_status: 'paid',
+      refund_status: 'failed',
+      refund_paise: 10_000,
+      refund_parts: [
+        { status: 'failed', paise: 10_000, extra_payment: false },
+        { status: 'manual_settled', paise: 49_900, extra_payment: true },
+      ],
+    });
+    await component.loadDetail();
+    fixture.detectChanges();
+    const lines = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll(
+        '[data-testid="booking-payment"] p',
+      ),
+    ].map((p) => p.textContent?.trim());
+    expect(lines).toContain('Refund failed: ₹100.00');
+    expect(lines).toContain('Bank refund recorded: ₹499.00 of an extra payment');
+  });
+
   it('shows only approved PayU details and keeps pending visits out of work controls', async () => {
     mockBookingsService.getOrderDetail.mockResolvedValue({
       ...mockDetail,
       payment_status: 'paid',
       payu_transaction_id: 'txn_fixture',
       refund_status: 'failed',
+      refund_paise: 10_000,
       provider_reply: 'private provider detail',
     });
     await component.loadDetail();
@@ -123,7 +157,8 @@ describe('BookingDetailDrawerComponent', () => {
     const payment = el.querySelector('[data-testid="booking-payment"]');
     expect(payment?.textContent).toContain('Paid online (PayU)');
     expect(payment?.textContent).toContain('txn_fixture');
-    expect(payment?.textContent).toContain('Refund failed');
+    expect(payment?.textContent).toContain('Refund failed: ₹100.00');
+    expect(payment?.textContent).not.toContain('extra payment');
     expect(el.textContent).not.toContain('private provider detail');
     expect(payment?.querySelector('button')).toBeNull();
 

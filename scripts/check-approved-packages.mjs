@@ -13,6 +13,8 @@ export const APPROVED_PACKAGES = {
   dependencies: {
     primeicons: '8.0.2',
     '@supabase/supabase-js': '2.117.2',
+    // Draws report PDFs, so that Release knows whether they are on the screen (261221-dje).
+    'pdfjs-dist': '6.5.438',
   },
   devDependencies: {
     tailwindcss: '4.3.3',

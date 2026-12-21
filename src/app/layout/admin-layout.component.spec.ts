@@ -223,7 +223,14 @@ describe('AdminLayoutComponent', () => {
     rolesSignal.set(['pathologist']);
     fixture.detectChanges();
     labels = component.navItems().map((i: { label: string }) => i.label);
-    expect(labels).toEqual(['Lab home', 'Result entry', 'Verify', 'Reports', 'Tests and ranges']);
+    expect(labels).toEqual([
+      'Lab home',
+      'Result entry',
+      'Verify',
+      'My signature',
+      'Reports',
+      'Tests and ranges',
+    ]);
     expect(labels).not.toContain('Samples');
 
     rolesSignal.set(['report_approver']);
@@ -453,6 +460,7 @@ describe('AdminLayoutComponent', () => {
     expect(component.navItems().map((i) => i.label)).toEqual([
       'Results',
       'Verify & sign',
+      'My signature',
       'Normal ranges',
     ]);
   });

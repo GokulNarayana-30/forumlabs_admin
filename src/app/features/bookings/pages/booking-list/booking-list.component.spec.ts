@@ -382,6 +382,26 @@ describe('BookingListComponent', () => {
       expect(component.successMessage()).toContain('record the refund under Finance');
     });
 
+    it.each([
+      [39_900, '₹399.00 of the online payment is refunded automatically'],
+      [0, 'Nothing is refunded automatically: check this booking under Finance, Refunds'],
+    ])(
+      'after cancelling it names the %i paise that the server really sent back (audit M1)',
+      async (refund_paise, text) => {
+        const order = {
+          ...mockOrders[0],
+          status: 'recollection_required',
+          payment_status: 'paid',
+          payu_transaction_id: 'flp1',
+        } as any;
+        mockBookingsService.recordEvent = vi
+          .fn()
+          .mockResolvedValue({ kind: 'event_recorded', refund_paise });
+        await component.cancelBooking(order);
+        expect(component.successMessage()).toContain(text);
+      },
+    );
+
     it('is hidden for a role that may not cancel (for example a phlebotomist)', async () => {
       mockStaffState.hasRole.mockReturnValue(false);
       await show('phlebotomist_assigned');

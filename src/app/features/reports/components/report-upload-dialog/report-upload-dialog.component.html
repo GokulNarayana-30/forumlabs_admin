@@ -88,6 +88,11 @@
         <span>({{ ((selectedFile()?.size || 0) / 1024 / 1024).toFixed(2) }} MB)</span>
       </div>
 
+      <p class="text-xs text-surface-600">
+        Upload the original signed PDF. Forum Labs adds its letterhead to every page of the customer
+        copy. The approver can compare both files before release.
+      </p>
+
       <p *ngIf="fileError()" class="text-xs text-red-600">
         {{ fileError() }}
       </p>

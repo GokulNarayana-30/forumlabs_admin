@@ -3,7 +3,11 @@ import { UiButtonComponent } from '../../../../shared/ui/ui-button.component';
 import { Component, EventEmitter, Input, Output, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ReportsService, AddReportResult } from '../../services/reports.service';
+import {
+  ReportsService,
+  AddReportResult,
+  SAMPLE_CHANGED_TEXT,
+} from '../../services/reports.service';
 import { errorText } from '../../../../core/api/error-text';
 
 export const REG_NO_REGEX = /^[A-Za-z0-9/_ .-]{1,32}$/;
@@ -90,7 +94,11 @@ export class ReportUploadDialogComponent {
       } else {
         // Refusal kind: report_file_rejected, report_not_allowed, patient_not_on_order
         const reason = res.reason ? ` (${res.reason})` : '';
-        this.errorMessage.set(`Report rejected: ${res.kind}${reason}`);
+        this.errorMessage.set(
+          res.reason === 'sample_changed'
+            ? SAMPLE_CHANGED_TEXT
+            : `Report rejected: ${res.kind}${reason}`,
+        );
       }
     } catch (err: unknown) {
       this.errorMessage.set(errorText(err, 'Failed to submit report'));

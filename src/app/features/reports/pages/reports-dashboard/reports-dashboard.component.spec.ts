@@ -44,16 +44,22 @@ describe('ReportsDashboardComponent', () => {
     },
   ];
 
+  const onePage = (
+    items: StaffReportQueueItem[],
+    total = items.length,
+    next_cursor: string | null = null,
+  ) => ({ items, total, next_cursor });
+
   beforeEach(async () => {
     mockReportsService = {
-      getQueues: vi.fn().mockImplementation((stage: string) => {
+      getQueuePage: vi.fn().mockImplementation((stage: string) => {
         if (stage === 'intake') {
-          return Promise.resolve(mockIntakeItems);
+          return Promise.resolve(onePage(mockIntakeItems));
         }
         if (stage === 'approval') {
-          return Promise.resolve(mockApprovalItems);
+          return Promise.resolve(onePage(mockApprovalItems));
         }
-        return Promise.resolve([]);
+        return Promise.resolve(onePage([]));
       }),
       getLabLink: vi.fn().mockResolvedValue({ kind: 'lab_link', enabled: true, problems: [] }),
       getLeftOut: vi.fn().mockResolvedValue([]),
@@ -114,6 +120,100 @@ describe('ReportsDashboardComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('BK-1009');
   });
 
+  describe('what became of the notices (audit D1 and R5, 261220-c4h)', () => {
+    const emailed = (status: string): StaffReportQueueItem => ({
+      ...mockApprovalItems[0],
+      deliveries: [
+        {
+          channel: 'email',
+          status: status as 'sent',
+          reason: status === 'sent' ? null : 'timeout',
+          at: '2026-12-20T08:00:00Z',
+          with_report: true,
+        },
+        {
+          channel: 'push',
+          status: 'skipped',
+          reason: 'no_device',
+          at: '2026-12-20T08:00:00Z',
+          with_report: false,
+        },
+      ],
+    });
+    const serve = (stage: string, items: StaffReportQueueItem[]) =>
+      mockReportsService.getQueuePage.mockImplementation((asked: string) =>
+        Promise.resolve(onePage(asked === stage ? items : [])),
+      );
+    const told = () =>
+      [...fixture.nativeElement.querySelectorAll('[data-testid="customer-told"]')].map((cell) =>
+        ((cell as HTMLElement).textContent ?? '').replace(/\s+/g, ' ').trim(),
+      );
+
+    it('the Released list says it for each version', async () => {
+      const { deliveries: _none, ...old } = emailed('sent');
+      serve('released', [emailed('sent'), { ...old, version: 2 }]);
+      component.selectTab('released');
+      await component.loadQueues();
+      fixture.detectChanges();
+      expect(told()).toEqual([
+        'Email sent with the report App notice not sent (the customer has no phone with the app signed in)',
+        'Not recorded',
+      ]);
+    });
+
+    it('the Withdrawn list also says whether the customer was told about the withdrawal', async () => {
+      const [email, push] = emailed('sent').deliveries!;
+      const withdrawal = [{ ...email, with_report: false }, push];
+      serve('withdrawn', [
+        { ...emailed('sent'), withdrawal_deliveries: withdrawal },
+        // Withdrawn before customers were told, and a row of an older server.
+        { ...emailed('sent'), version: 2, withdrawal_deliveries: [] },
+        { ...emailed('sent'), version: 3 },
+      ]);
+      component.selectTab('withdrawn');
+      await component.loadQueues();
+      fixture.detectChanges();
+      const before =
+        'Email sent with the report App notice not sent (the customer has no phone with the app signed in)';
+      expect(told()).toEqual([
+        `${before} About the withdrawal Email sent App notice not sent (the customer has no phone with the app signed in)`,
+        before,
+        before,
+      ]);
+    });
+
+    it('releasing does not claim that the customer was told', () => {
+      const add = vi.spyOn(TestBed.inject(ToastService), 'add');
+      component.onReleaseSuccess();
+      expect(JSON.stringify(add.mock.calls)).not.toContain('customer notified');
+    });
+
+    it.each([
+      ['sent', 'was already emailed as a PDF'],
+      ['unknown', 'may already have been emailed as a PDF'],
+    ])(
+      'withdrawn after the email (%s): staff are told to call the customer',
+      async (status, text) => {
+        const add = vi.spyOn(TestBed.inject(ToastService), 'add');
+        // The page was loaded before the email left; the list read after the withdrawal knows about it.
+        component.openWithdraw(mockApprovalItems[0]);
+        serve('withdrawn', [emailed(status)]);
+        await component.onWithdrawSuccess();
+        const warning = add.mock.calls.map(([toast]) => toast).find((t) => t.severity === 'warn');
+        expect(warning?.summary).toBe('Call the customer');
+        expect(warning?.detail).toContain(text);
+      },
+    );
+
+    it('withdrawn before any email: no warning', async () => {
+      const add = vi.spyOn(TestBed.inject(ToastService), 'add');
+      component.openWithdraw(mockApprovalItems[0]);
+      serve('withdrawn', [{ ...mockApprovalItems[0], deliveries: [] }]);
+      await component.onWithdrawSuccess();
+      expect(add.mock.calls.map(([toast]) => toast.severity)).toEqual(['success']);
+    });
+  });
+
   it('still shows the queues when the lab link check fails', async () => {
     mockReportsService.getLabLink.mockRejectedValue(new Error('down'));
     component.intakeQueue.set([]);
@@ -123,8 +223,8 @@ describe('ReportsDashboardComponent', () => {
   });
 
   it('loads and displays intake queue and approval queue on init', () => {
-    expect(mockReportsService.getQueues).toHaveBeenCalledWith('intake');
-    expect(mockReportsService.getQueues).toHaveBeenCalledWith('approval');
+    expect(mockReportsService.getQueuePage).toHaveBeenCalledWith('intake', { search: '' });
+    expect(mockReportsService.getQueuePage).toHaveBeenCalledWith('approval', { search: '' });
     expect(component.intakeQueue().length).toBe(1);
     expect(component.approvalQueue().length).toBe(1);
   });
@@ -158,11 +258,129 @@ describe('ReportsDashboardComponent', () => {
   });
 
   it('refresh reloads both queues', async () => {
-    mockReportsService.getQueues.mockClear();
+    mockReportsService.getQueuePage.mockClear();
     await component.loadQueues();
 
-    expect(mockReportsService.getQueues).toHaveBeenCalledWith('intake');
-    expect(mockReportsService.getQueues).toHaveBeenCalledWith('approval');
+    expect(mockReportsService.getQueuePage).toHaveBeenCalledWith('intake', { search: '' });
+    expect(mockReportsService.getQueuePage).toHaveBeenCalledWith('approval', { search: '' });
+  });
+
+  describe('more rows than one page (audit R9, 261220-c4h)', () => {
+    const rows = (from: number, count: number): StaffReportQueueItem[] =>
+      Array.from({ length: count }, (_, i) => ({
+        ...mockApprovalItems[0]!,
+        booking_ref: `BK-${from + i}`,
+        report_id: `rep-${from + i}`,
+      }));
+    const text = (selector = '') =>
+      (
+        (selector
+          ? fixture.nativeElement.querySelector(selector)
+          : (fixture.nativeElement as HTMLElement)
+        )?.textContent ?? ''
+      )
+        .replace(/\s+/g, ' ')
+        .trim();
+    const button = () =>
+      fixture.nativeElement.querySelector(
+        '[data-testid="reports-more"] button',
+      ) as HTMLButtonElement | null;
+    const settle = async () => {
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    /** Three pages of approvals: 100, 100 and 4. */
+    const serve = () =>
+      mockReportsService.getQueuePage.mockImplementation(
+        (stage: string, query: { cursor?: string }) => {
+          if (stage !== 'approval') return Promise.resolve(onePage([]));
+          if (!query.cursor) return Promise.resolve(onePage(rows(1, 100), 204, 'p2'));
+          return Promise.resolve(
+            query.cursor === 'p2'
+              ? onePage(rows(101, 100), 204, 'p3')
+              : onePage(rows(201, 4), 204, null),
+          );
+        },
+      );
+    beforeEach(async () => {
+      serve();
+      component.selectTab('approval');
+      await component.loadQueues();
+      fixture.detectChanges();
+    });
+
+    it('says how many there are and adds the next pages until all are shown', async () => {
+      expect(text()).toContain('Pending Approval 204');
+      expect(text('[data-testid="reports-more"]')).toContain('Showing 100 of 204');
+      button()!.click();
+      await settle();
+      expect(text('[data-testid="reports-more"]')).toContain('Showing 200 of 204');
+      button()!.click();
+      await settle();
+      expect(button()).toBeNull();
+      expect(component.approvalQueue().map((r) => r.booking_ref)).toEqual(
+        rows(1, 204).map((r) => r.booking_ref),
+      );
+    });
+
+    it('a refresh keeps the rows that were loaded, another tab shows nothing more', async () => {
+      await component.loadMore();
+      await component.loadQueues();
+      fixture.detectChanges();
+      expect(component.approvalQueue().length).toBe(200);
+      component.selectTab('released');
+      fixture.detectChanges();
+      expect(button()).toBeNull();
+    });
+
+    it('the search asks the server, once, and an answer to an earlier search is dropped', async () => {
+      vi.useFakeTimers();
+      try {
+        const answers: Record<string, (page: unknown) => void> = {};
+        mockReportsService.getQueuePage.mockClear();
+        mockReportsService.getQueuePage.mockImplementation(
+          (stage: string, query: { search: string }) =>
+            stage === 'approval'
+              ? new Promise((resolve) => (answers[query.search] = resolve))
+              : Promise.resolve(onePage([])),
+        );
+        component.onSearch('as');
+        component.onSearch('asha ');
+        await vi.advanceTimersByTimeAsync(300);
+        expect(Object.keys(answers)).toEqual(['asha']);
+        component.onSearch('ravi');
+        await vi.advanceTimersByTimeAsync(300);
+        answers['ravi']!(onePage(rows(150, 1)));
+        await vi.advanceTimersByTimeAsync(0);
+        answers['asha']!(onePage(rows(7, 1)));
+        await vi.advanceTimersByTimeAsync(0);
+        expect(component.approvalQueue().map((r) => r.booking_ref)).toEqual(['BK-150']);
+        expect(component.loading()).toBe(false);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('a page that arrives after the lists were read again is not added to them', async () => {
+      let late: (page: unknown) => void = () => undefined;
+      mockReportsService.getQueuePage.mockImplementationOnce(
+        () => new Promise((resolve) => (late = resolve)),
+      );
+      const more = component.loadMore();
+      await component.loadQueues();
+      late(onePage(rows(101, 100), 204, 'p3'));
+      await more;
+      expect(component.approvalQueue().length).toBe(100);
+      expect(component.loadingMore()).toBe(false);
+    });
+
+    it('a search without a result says so', async () => {
+      mockReportsService.getQueuePage.mockResolvedValue(onePage([]));
+      component.searchQuery.set('nobody');
+      await component.loadQueues();
+      fixture.detectChanges();
+      expect(text()).toContain('No report matches your search.');
+    });
   });
 
   it('opens upload dialog when addReport is called', () => {
@@ -218,6 +436,40 @@ describe('ReportsDashboardComponent', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
       'Not included in this report: External Scan',
     );
+  });
+
+  // Audit R1 (2026-12-20)
+  it('closes the window only for the report that was released, and names a late failure', () => {
+    const add = vi.spyOn(fixture.debugElement.injector.get(ToastService), 'add');
+    component.openPreview(mockApprovalItems[0]!);
+    component.onReleaseSuccess({
+      kind: 'report_released',
+      report_id: 'rep-other',
+      version: 1,
+      order_status: 'report_ready',
+    });
+    expect(component.previewModalVisible()).toBe(true);
+    expect(component.selectedApprovalItem()).toEqual(mockApprovalItems[0]);
+
+    component.onReleaseFailed({
+      item: mockApprovalItems[0]!,
+      message: 'Release refused: not_draft',
+    });
+    expect(add.mock.calls.at(-1)?.[0]).toMatchObject({
+      severity: 'error',
+      summary: 'Not released: BK-1002, version 1',
+      detail: 'Release refused: not_draft',
+    });
+    expect(component.previewModalVisible()).toBe(true);
+
+    component.onReleaseSuccess({
+      kind: 'report_released',
+      report_id: 'rep-2',
+      version: 1,
+      order_status: 'report_ready',
+    });
+    expect(component.previewModalVisible()).toBe(false);
+    expect(component.selectedApprovalItem()).toBeNull();
   });
 
   describe('paid tests that a released report left out', () => {

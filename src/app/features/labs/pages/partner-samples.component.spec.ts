@@ -117,6 +117,21 @@ describe('PartnerSamplesComponent', () => {
     expect(mockService.rejectSample).toHaveBeenCalledWith('FLT-1001-2001', 'damaged');
   });
 
+  // Audit R2 (2026-12-20)
+  it('tells the lab why an upload during a rejection was refused', async () => {
+    mockService.uploadReport.mockResolvedValue({
+      kind: 'report_not_allowed',
+      reason: 'sample_changed',
+    });
+    component.openUploadModal(receivedItem);
+    component.uploadFile.set(
+      new File(['%PDF-1.4\n%test\n'], 'report.pdf', { type: 'application/pdf' }),
+    );
+    await component.submitUpload();
+    expect(component.modalError()).toContain('rejected a sample of this person');
+    expect(component.uploadModalVisible()).toBe(true);
+  });
+
   it('switches to Received samples, uploads PDF draft without auto-release wording, and previews', async () => {
     component.switchStage('received');
     await fixture.whenStable();

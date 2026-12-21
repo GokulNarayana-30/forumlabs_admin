@@ -12,12 +12,42 @@
       class="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-800 flex items-start gap-2"
     >
       <i class="pi pi-exclamation-triangle text-red-600 mt-0.5"></i>
-      <div>
-        <span class="font-semibold">Irreversible Action:</span>
-        Withdrawing a report marks this version as withdrawn. If previously released, customer
-        access will be immediately revoked.
+      <div class="space-y-1">
+        <p>
+          <span class="font-semibold">This cannot be undone.</span>
+          A released report can no longer be opened in the app or on the website.
+        </p>
+        <p>
+          The customer is told by app notice and email that it was withdrawn and must not be used,
+          but not why. Nothing is sent for a draft, or when a newer version is already out. The
+          Withdrawn list shows what was sent.
+        </p>
+        <p>
+          It does not take back what the customer already has: a report that is open now can stay
+          open for up to 5 minutes, and a copy that was emailed or downloaded stays with them. If
+          that copy is wrong, call the customer as well.
+        </p>
       </div>
     </div>
+
+    @if (emailedCopy(item?.deliveries); as copy) {
+      <div
+        data-testid="already-emailed"
+        class="p-3 bg-amber-50 border border-amber-300 rounded-lg text-xs text-amber-900 flex items-start gap-2"
+      >
+        <i class="pi pi-envelope mt-0.5" aria-hidden="true"></i>
+        <p>
+          <span class="font-semibold">
+            {{
+              copy.certain
+                ? 'This version was already emailed as a PDF'
+                : 'This version may already have been emailed as a PDF'
+            }}
+          </span>
+          ({{ copy.at | date: 'medium' }}). Call the customer after you withdraw it.
+        </p>
+      </div>
+    }
 
     <!-- Target Context -->
     <div

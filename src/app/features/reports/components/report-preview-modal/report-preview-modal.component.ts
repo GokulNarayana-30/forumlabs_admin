@@ -1,5 +1,6 @@
 import { UiDialogComponent } from '../../../../shared/ui/ui-dialog.component';
 import { UiButtonComponent } from '../../../../shared/ui/ui-button.component';
+import { PdfPagesComponent, PdfSource } from '../../../../shared/pdf/pdf-pages.component';
 import {
   Component,
   EventEmitter,
@@ -13,7 +14,6 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import {
   ReportsService,
   StaffReportQueueItem,
@@ -23,46 +23,57 @@ import {
 import { StaffStateService } from '../../../../core/state/staff-state.service';
 import { errorText } from '../../../../core/api/error-text';
 
+/** Which PDF this is: one version of one report. */
+function reportKey(
+  item: Pick<StaffReportQueueItem, 'report_id' | 'version'> | null,
+): string | null {
+  return item?.report_id && item.version !== undefined ? `${item.report_id}:${item.version}` : null;
+}
+
 @Component({
   selector: 'app-report-preview-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule, UiDialogComponent, UiButtonComponent],
+  imports: [CommonModule, FormsModule, UiDialogComponent, UiButtonComponent, PdfPagesComponent],
   templateUrl: './report-preview-modal.component.html',
 })
 export class ReportPreviewModalComponent implements OnChanges {
   private readonly reportsService = inject(ReportsService);
   readonly staffState = inject(StaffStateService);
   readonly reportNumber = reportNumberText;
-  private readonly sanitizer = inject(DomSanitizer);
 
   @Input() visible = false;
   @Input() item: StaffReportQueueItem | null = null;
 
   @Output() visibleChange = new EventEmitter<boolean>();
   @Output() releaseSuccess = new EventEmitter<StaffReportReleased>();
+  /** A release that failed after its window was closed or moved on to another report. */
+  @Output() releaseFailed = new EventEmitter<{ item: StaffReportQueueItem; message: string }>();
   @Output() withdrawRequested = new EventEmitter<StaffReportQueueItem>();
+
+  /**
+   * Goes up whenever the window closes, opens or shows another report. An answer that belongs to an
+   * older number is ignored: the PDF on the screen must be the one that Release sends (audit R1).
+   */
+  private session = 0;
+  /** The report and version that the links below belong to, or null while there are none. */
+  private readonly linkKey = signal<string | null>(null);
+  /** The PDFs of this session whose pages are all on the screen. A link alone proves nothing. */
+  private readonly drawn = signal<readonly PdfSource[]>([]);
 
   readonly loading = signal<boolean>(false);
   readonly releasing = signal<boolean>(false);
   /** Release waits for a second, explicit click (WR-22). */
   readonly confirmingRelease = signal<boolean>(false);
-  readonly previewUrl = signal<string | null>(null);
-  readonly originalPreviewUrl = signal<string | null>(null);
+  /** The PDF that the customer gets, and the uploaded original when that is another file. */
+  readonly customerPdf = signal<PdfSource | null>(null);
+  readonly originalPdf = signal<PdfSource | null>(null);
+  readonly previewUrl = computed(() => this.customerPdf()?.url ?? null);
+  readonly originalPreviewUrl = computed(() => this.originalPdf()?.url ?? null);
   readonly letterheadMinScalePct = signal<number | null>(null);
   readonly requiresMatchConfirmation = signal<boolean>(false);
   readonly matchConfirmed = signal<boolean>(false);
   readonly expiresAt = signal<string | null>(null);
   readonly errorMessage = signal<string>('');
-
-  readonly safePreviewUrl = computed<SafeResourceUrl | null>(() => {
-    const url = this.previewUrl();
-    return url ? this.sanitizer.bypassSecurityTrustResourceUrl(url) : null;
-  });
-
-  readonly safeOriginalPreviewUrl = computed<SafeResourceUrl | null>(() => {
-    const url = this.originalPreviewUrl();
-    return url ? this.sanitizer.bypassSecurityTrustResourceUrl(url) : null;
-  });
 
   readonly hasUnconfirmedPartnerMatch = computed(
     () => this.requiresMatchConfirmation() && !this.matchConfirmed(),
@@ -73,42 +84,77 @@ export class ReportPreviewModalComponent implements OnChanges {
   );
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes['visible'] || changes['item']) {
-      this.confirmingRelease.set(false);
-      this.matchConfirmed.set(false);
-    }
-    if (changes['visible']?.currentValue && this.item) {
-      this.loadPreview();
-    }
+    if (!changes['visible'] && !changes['item']) return;
+    this.reset();
+    if (this.visible && this.item) void this.loadPreview();
   }
 
   async loadPreview(): Promise<void> {
-    if (!this.item?.report_id || this.item.version === undefined) {
-      return;
-    }
+    const item = this.item;
+    if (!item?.report_id || item.version === undefined) return;
 
+    this.reset();
+    const session = this.session;
     this.loading.set(true);
-    this.errorMessage.set('');
-    this.previewUrl.set(null);
-    this.originalPreviewUrl.set(null);
-    this.letterheadMinScalePct.set(null);
-    this.requiresMatchConfirmation.set(false);
-    this.matchConfirmed.set(false);
 
     try {
-      const link = await this.reportsService.getPreviewLink(this.item.report_id, this.item.version);
-      this.previewUrl.set(link.source);
-      this.originalPreviewUrl.set(link.original_source ?? null);
+      const link = await this.reportsService.getPreviewLink(item.report_id, item.version);
+      if (session !== this.session) return;
+      if (link.version !== item.version) {
+        this.errorMessage.set(
+          'The server answered with another version of this report. Close this window and refresh the list.',
+        );
+        return;
+      }
+      this.customerPdf.set({ url: link.source });
+      this.originalPdf.set(link.original_source ? { url: link.original_source } : null);
       this.letterheadMinScalePct.set(link.letterhead_min_scale_pct ?? null);
       this.requiresMatchConfirmation.set(
         Boolean(link.requires_match_confirmation || link.original_source),
       );
       this.expiresAt.set(link.expires_at);
+      // A report on Forum letterhead needs both PDFs for comparison.
+      if (link.requires_match_confirmation && !link.original_source) {
+        this.errorMessage.set('The original PDF did not load. Load the preview again.');
+        return;
+      }
+      this.linkKey.set(reportKey(item));
     } catch (err: unknown) {
+      if (session !== this.session) return;
       this.errorMessage.set(errorText(err, 'Failed to load preview link'));
     } finally {
-      this.loading.set(false);
+      if (session === this.session) this.loading.set(false);
     }
+  }
+
+  /** All pages of a PDF are on the screen. One that was replaced or closed meanwhile does not count. */
+  onPdfShown(source: PdfSource): void {
+    if (this.isCurrent(source)) this.drawn.update((drawn) => [...drawn, source]);
+  }
+
+  onPdfFailed(failure: { source: PdfSource; message: string }): void {
+    if (this.isCurrent(failure.source)) this.errorMessage.set(failure.message);
+  }
+
+  private isCurrent(source: PdfSource): boolean {
+    return source === this.customerPdf() || source === this.originalPdf();
+  }
+
+  /**
+   * The report and version that Release would send is on the screen, every page of it, and so is the
+   * uploaded original when the approver must compare the two.
+   */
+  previewReady(): boolean {
+    const customer = this.customerPdf();
+    const original = this.originalPdf();
+    return (
+      !this.loading() &&
+      this.linkKey() !== null &&
+      this.linkKey() === reportKey(this.item) &&
+      customer !== null &&
+      this.drawn().includes(customer) &&
+      (original === null || this.drawn().includes(original))
+    );
   }
 
   isUploader(): boolean {
@@ -143,6 +189,9 @@ export class ReportPreviewModalComponent implements OnChanges {
     if (this.isSigner()) {
       return 'You signed test results included in this report. A different approver must release it.';
     }
+    if (!this.previewReady()) {
+      return 'The PDF of this report must be on the screen before you can release it.';
+    }
     if (this.hasUnconfirmedPartnerMatch()) {
       return 'Tick "Patient name, tests and signature match" after comparing both PDFs before releasing.';
     }
@@ -150,11 +199,14 @@ export class ReportPreviewModalComponent implements OnChanges {
   }
 
   async release(): Promise<void> {
+    const item = this.item;
     if (
       !this.canRelease() ||
+      !this.previewReady() ||
       this.hasUnconfirmedPartnerMatch() ||
-      !this.item?.report_id ||
-      this.item.version === undefined
+      this.releasing() ||
+      !item?.report_id ||
+      item.version === undefined
     ) {
       return;
     }
@@ -167,25 +219,32 @@ export class ReportPreviewModalComponent implements OnChanges {
     this.confirmingRelease.set(false);
     this.releasing.set(true);
     this.errorMessage.set('');
+    const session = this.session;
 
     try {
       const res = this.requiresMatchConfirmation()
-        ? await this.reportsService.releaseReport(this.item.report_id, this.item.version, {
+        ? await this.reportsService.releaseReport(item.report_id, item.version, {
             match_confirmed: true,
           })
-        : await this.reportsService.releaseReport(this.item.report_id, this.item.version);
+        : await this.reportsService.releaseReport(item.report_id, item.version);
 
       if (res.kind === 'report_released') {
         this.releaseSuccess.emit(res);
-        this.close();
+        // The window may show another report by now: that one stays open.
+        if (session === this.session) this.close();
       } else {
-        this.errorMessage.set(`Release refused: ${res.reason}`);
+        this.showReleaseError(session, item, `Release refused: ${res.reason}`);
       }
     } catch (err: unknown) {
-      this.errorMessage.set(errorText(err, 'Failed to release report'));
+      this.showReleaseError(session, item, errorText(err, 'Failed to release report'));
     } finally {
-      this.releasing.set(false);
+      if (session === this.session) this.releasing.set(false);
     }
+  }
+
+  private showReleaseError(session: number, item: StaffReportQueueItem, message: string): void {
+    if (session === this.session) this.errorMessage.set(message);
+    else this.releaseFailed.emit({ item, message });
   }
 
   requestWithdraw(): void {
@@ -198,9 +257,17 @@ export class ReportPreviewModalComponent implements OnChanges {
   close(): void {
     this.visible = false;
     this.visibleChange.emit(false);
+    this.reset();
+  }
+
+  /** Nothing on the screen, and nothing that is still running may write to it. */
+  private reset(): void {
+    this.session++;
+    this.linkKey.set(null);
+    this.drawn.set([]);
     this.confirmingRelease.set(false);
-    this.previewUrl.set(null);
-    this.originalPreviewUrl.set(null);
+    this.customerPdf.set(null);
+    this.originalPdf.set(null);
     this.letterheadMinScalePct.set(null);
     this.requiresMatchConfirmation.set(false);
     this.matchConfirmed.set(false);

@@ -60,14 +60,18 @@ describe('ReportsService', () => {
     expect(mockApiClient.get).toHaveBeenCalledWith('/staff/lab-link');
   });
 
-  it('getQueues calls GET /staff/reports/queue with stage parameter', async () => {
-    mockApiClient.get.mockReturnValue(of(mockIntakeQueue));
+  it('getQueuePage asks for one page of one list, with the search and the place when there are any', async () => {
+    const page = { items: mockIntakeQueue, total: 140, next_cursor: 'next' };
+    mockApiClient.get.mockReturnValue(of(page));
 
-    const res = await service.getQueues('intake');
-    expect(mockApiClient.get).toHaveBeenCalledWith('/staff/reports/queue', {
+    await expect(service.getQueuePage('intake')).resolves.toEqual(page);
+    expect(mockApiClient.get).toHaveBeenLastCalledWith('/staff/reports/queue/page', {
       params: { stage: 'intake' },
     });
-    expect(res).toEqual(mockIntakeQueue);
+    await service.getQueuePage('released', { search: 'asha', cursor: 'next' });
+    expect(mockApiClient.get).toHaveBeenLastCalledWith('/staff/reports/queue/page', {
+      params: { stage: 'released', search: 'asha', cursor: 'next' },
+    });
   });
 
   it('getOrder calls GET /staff/orders/:order_id', async () => {

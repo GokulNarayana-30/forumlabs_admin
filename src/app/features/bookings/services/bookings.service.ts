@@ -110,6 +110,12 @@ export interface StaffOrderPatientDto {
   test_names: string[];
 }
 
+export interface StaffRefundPart {
+  status: 'pending' | 'failed' | 'settled' | 'manual_settled';
+  paise: number;
+  extra_payment: boolean;
+}
+
 export interface StaffOrderListItemDto {
   order_id: string;
   booking_ref: string;
@@ -118,6 +124,11 @@ export interface StaffOrderListItemDto {
   payment_status: string;
   payu_transaction_id?: string | null;
   refund_status?: 'pending' | 'submitted' | 'failed' | 'settled' | 'manual_settled' | null;
+  refund_paise?: number;
+  /** The refund returns a payment that did not pay for the booking: it came late, or twice. */
+  refund_of_extra_payment?: boolean;
+  /** Only when the refund is more than one thing, each with its own state. */
+  refund_parts?: StaffRefundPart[];
   /** Order total in paise: the exact amount due at collection. */
   total_paise: number;
   slot: {
@@ -284,6 +295,11 @@ export interface StaffOrderView {
   payment_status: string;
   payu_transaction_id?: string | null;
   refund_status?: 'pending' | 'submitted' | 'failed' | 'settled' | 'manual_settled' | null;
+  refund_paise?: number;
+  /** The refund returns a payment that did not pay for the booking: it came late, or twice. */
+  refund_of_extra_payment?: boolean;
+  /** Only when the refund is more than one thing, each with its own state. */
+  refund_parts?: StaffRefundPart[];
   /** Order total in paise: the exact amount due at collection. */
   total_paise: number;
   slot: {
@@ -314,6 +330,8 @@ export interface StaffOrderEventRecordResult {
   payment_status?: string;
   reason?: string;
   expected_paise?: number;
+  /** After cancelling a booking that was paid online: what goes back by itself; 0 means that finance has to check. */
+  refund_paise?: number;
 }
 
 /** One open collection time, from the same list the customer sees (GET /slots). */

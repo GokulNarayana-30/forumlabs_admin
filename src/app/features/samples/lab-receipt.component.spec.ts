@@ -257,6 +257,7 @@ describe('LabReceiptComponent', () => {
 
     expect(component.successMessage()).toContain('recollection_required');
   });
+
   it('invalidates old receive/reject controls immediately while the next scanned tube is loading', async () => {
     mockSamplesService.getTubeByCode.mockResolvedValueOnce({ kind: 'tube', tube: sampleTube });
     const input = fixture.nativeElement.querySelector('input[type="text"]') as HTMLInputElement;

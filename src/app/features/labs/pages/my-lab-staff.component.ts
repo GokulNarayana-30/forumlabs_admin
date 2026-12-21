@@ -371,16 +371,19 @@ import { LabsService } from '../services/labs.service';
                 <label for="partnerCredsTitle" class="block font-medium text-surface-700"
                   >Signature Title</label
                 >
-                <input
+                <textarea
                   id="partnerCredsTitle"
-                  type="text"
+                  rows="2"
                   maxlength="120"
-                  placeholder="e.g. MD Pathology, Consultant Pathologist"
+                  placeholder="MBBS, MD (Pathology)&#10;Consultant Pathologist"
                   [ngModel]="credsTitle()"
                   (ngModelChange)="credsTitle.set($event)"
                   [disabled]="credsSubmitting()"
                   class="mt-1 block w-full rounded-lg border border-surface-300 p-2 text-surface-900"
-                />
+                ></textarea>
+                <p class="mt-1 text-xs text-surface-500">
+                  Enter qualifications on the first line and designation on the second.
+                </p>
               </div>
               <div>
                 <label for="partnerCredsRegNo" class="block font-medium text-surface-700"

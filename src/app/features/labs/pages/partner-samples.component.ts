@@ -12,6 +12,7 @@ import {
   type RejectionReasonOption,
 } from '../../samples/sample-reject-modal.component';
 import type { SampleRejectionReasonCode } from '../../samples/samples.service';
+import { SAMPLE_CHANGED_TEXT } from '../../reports/services/reports.service';
 import {
   PartnerSamplesService,
   type PartnerSampleItem,
@@ -812,7 +813,9 @@ export class PartnerSamplesComponent implements OnInit {
         this.modalError.set(
           res.kind === 'report_file_rejected'
             ? `PDF rejected (${res.reason ?? 'invalid file'}). Please upload a valid non-encrypted PDF.`
-            : `Upload refused (${res.kind}).`,
+            : res.reason === 'sample_changed'
+              ? SAMPLE_CHANGED_TEXT
+              : `Upload refused (${res.kind}).`,
         );
       }
     } catch (err: unknown) {

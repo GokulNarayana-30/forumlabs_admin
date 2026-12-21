@@ -49,6 +49,38 @@ describe('ReportWithdrawDialogComponent', () => {
     expect(codes).not.toContain('clinical_request');
   });
 
+  it('says what a withdrawal cannot take back (audit R5, 261220-c4h)', () => {
+    const text = (document.body.textContent ?? '').replace(/\s+/g, ' ');
+    expect(text).toContain('can no longer be opened in the app or on the website');
+    expect(text).toContain('can stay open for up to 5 minutes');
+    expect(text).toContain('a copy that was emailed or downloaded stays with them');
+    expect(text).not.toContain('immediately revoked');
+  });
+
+  it('says that the customer is told, and when not (owner, 2026-12-20)', () => {
+    const text = (document.body.textContent ?? '').replace(/\s+/g, ' ');
+    expect(text).toContain('The customer is told by app notice and email that it was withdrawn');
+    expect(text).toContain('Nothing is sent for a draft, or when a newer version is already out.');
+    expect(text).toContain('call the customer as well');
+  });
+
+  it.each([
+    ['sent', 'This version was already emailed as a PDF'],
+    ['unknown', 'This version may already have been emailed as a PDF'],
+  ] as const)('an emailed copy (%s) is named before the withdrawal', (status, text) => {
+    expect(document.querySelector('[data-testid="already-emailed"]')).toBeNull();
+    fixture.componentRef.setInput('item', {
+      ...mockItem,
+      deliveries: [
+        { channel: 'email', status, reason: null, at: '2026-12-20T08:00:00Z', with_report: true },
+      ],
+    });
+    fixture.detectChanges();
+    const notice = document.querySelector('[data-testid="already-emailed"]')?.textContent ?? '';
+    expect(notice.replace(/\s+/g, ' ')).toContain(text);
+    expect(notice).toContain('Call the customer');
+  });
+
   it('disables submission when no reason is selected', () => {
     component.selectedReason.set(null);
     expect(component.canSubmit()).toBe(false);

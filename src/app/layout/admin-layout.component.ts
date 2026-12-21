@@ -187,6 +187,13 @@ export class AdminLayoutComponent implements OnInit {
       group: 'Lab',
     },
     {
+      label: 'My signature',
+      path: '/lab/signature',
+      roles: ['pathologist'],
+      icon: 'pi pi-pencil',
+      group: 'Lab',
+    },
+    {
       label: 'Reports',
       path: '/reports',
       roles: ['lab_staff', 'report_approver', 'pathologist', 'super_admin'],
@@ -317,6 +324,12 @@ export class AdminLayoutComponent implements OnInit {
       icon: 'pi pi-check-circle',
     },
     {
+      label: 'My signature',
+      path: '/my-lab/signature',
+      roles: ['pathologist'],
+      icon: 'pi pi-pencil',
+    },
+    {
       label: 'Normal ranges',
       path: '/my-lab/ranges',
       roles: ['lab_admin', 'lab_staff', 'pathologist'],
@@ -343,6 +356,7 @@ export class AdminLayoutComponent implements OnInit {
     }
     const isSuperAdmin = userRoles.includes('super_admin');
     return this.allNavItems.filter((item) => {
+      if (item.path === '/lab/signature') return userRoles.includes('pathologist');
       // Refunds nav requires explicit finance role, even for super_admin
       if (item.path === '/finance/refunds') {
         return userRoles.includes('finance');

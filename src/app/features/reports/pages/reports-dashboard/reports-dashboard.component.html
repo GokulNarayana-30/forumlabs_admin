@@ -11,7 +11,8 @@
       <input
         type="text"
         [value]="searchQuery()"
-        (input)="searchQuery.set($any($event.target).value)"
+        (input)="onSearch($any($event.target).value)"
+        maxlength="80"
         placeholder="Search ref, patient, report number..."
         aria-label="Search reports"
         class="h-10 px-3 rounded-xl border border-surface-300 text-sm text-surface-900 bg-surface-0 w-56 focus:outline-none focus:border-primary-600"
@@ -48,7 +49,7 @@
         [class.bg-surface-100]="activeTab() !== 'intake'"
         [class.text-surface-700]="activeTab() !== 'intake'"
       >
-        {{ intakeQueue().length }}
+        {{ totals().intake }}
       </span>
     </button>
 
@@ -69,7 +70,7 @@
         [class.bg-surface-100]="activeTab() !== 'approval'"
         [class.text-surface-700]="activeTab() !== 'approval'"
       >
-        {{ approvalQueue().length }}
+        {{ totals().approval }}
       </span>
     </button>
 
@@ -113,7 +114,7 @@
         [class.bg-surface-100]="activeTab() !== 'released'"
         [class.text-surface-700]="activeTab() !== 'released'"
       >
-        {{ releasedQueue().length }}
+        {{ totals().released }}
       </span>
     </button>
 
@@ -134,7 +135,7 @@
         [class.bg-surface-100]="activeTab() !== 'withdrawn'"
         [class.text-surface-700]="activeTab() !== 'withdrawn'"
       >
-        {{ withdrawnQueue().length }}
+        {{ totals().withdrawn }}
       </span>
     </button>
   </div>
@@ -175,7 +176,7 @@
               </td>
             </tr>
           } @else {
-            @for (item of filterQueue(intakeQueue()); track $index) {
+            @for (item of intakeQueue(); track $index) {
               <tr role="row" [class]="tableStyles.tr">
                 <td
                   role="cell"
@@ -245,7 +246,7 @@
             @if (intakeQueue().length === 0) {
               <tr role="row">
                 <td role="cell" colspan="7" class="text-center py-8 text-surface-600 text-sm">
-                  No orders pending report intake.
+                  {{ searchQuery().trim() ? noMatch : 'No orders pending report intake.' }}
                 </td>
               </tr>
             }
@@ -279,7 +280,7 @@
               </td>
             </tr>
           } @else {
-            @for (item of filterQueue(approvalQueue()); track $index) {
+            @for (item of approvalQueue(); track $index) {
               <tr role="row" [class]="tableStyles.tr">
                 <td
                   role="cell"
@@ -342,7 +343,7 @@
                     <span
                       class="ml-1 inline-block px-1.5 py-0.5 bg-surface-100 text-surface-700 border border-surface-200 text-[10px] font-medium rounded"
                     >
-                      Partner PDF
+                      Forum letterhead
                     </span>
                   }
                   @if (item.has_letterhead && (item.letterhead_min_scale_pct ?? 100) < 75) {
@@ -394,10 +395,10 @@
                 </td>
               </tr>
             }
-            @if (filterQueue(approvalQueue()).length === 0) {
+            @if (approvalQueue().length === 0) {
               <tr role="row">
                 <td role="cell" colspan="8" class="text-center py-8 text-surface-600 text-sm">
-                  No draft reports awaiting approval.
+                  {{ searchQuery().trim() ? noMatch : 'No draft reports awaiting approval.' }}
                 </td>
               </tr>
             }
@@ -419,6 +420,7 @@
             <th scope="col" [class]="tableStyles.th">Report number</th>
             <th scope="col" [class]="tableStyles.th">Version</th>
             <th scope="col" [class]="tableStyles.th">Uploaded At</th>
+            <th scope="col" [class]="tableStyles.th">Customer told</th>
             <th scope="col" [class]="tableStyles.thRight">Actions</th>
           </tr>
         </thead>
@@ -431,7 +433,7 @@
             </tr>
           } @else {
             @for (
-              item of filterQueue(activeTab() === 'released' ? releasedQueue() : withdrawnQueue());
+              item of activeTab() === 'released' ? releasedQueue() : withdrawnQueue();
               track $index
             ) {
               <tr role="row" [class]="tableStyles.tr">
@@ -485,7 +487,7 @@
                     <span
                       class="ml-1 inline-block px-1.5 py-0.5 bg-surface-100 text-surface-700 border border-surface-200 text-[10px] font-medium rounded"
                     >
-                      Partner PDF
+                      Forum letterhead
                     </span>
                   }
                   @if (item.has_letterhead && (item.letterhead_min_scale_pct ?? 100) < 75) {
@@ -504,6 +506,40 @@
                   [class]="tableStyles.td + ' text-xs text-surface-600'"
                 >
                   {{ item.uploaded_at | date: 'medium' }}
+                </td>
+                <td
+                  role="cell"
+                  data-label="Customer told"
+                  data-testid="customer-told"
+                  [class]="tableStyles.td + ' text-xs'"
+                >
+                  @for (line of deliveryLines(item.deliveries); track line.text) {
+                    <div
+                      [class.text-emerald-800]="line.tone === 'good'"
+                      [class.text-amber-900]="line.tone === 'problem'"
+                      [class.font-medium]="line.tone === 'problem'"
+                      [class.text-surface-600]="line.tone === 'plain'"
+                    >
+                      {{ line.text }}
+                    </div>
+                  } @empty {
+                    <span class="text-surface-600">Not recorded</span>
+                  }
+                  @if (item.withdrawal_deliveries?.length) {
+                    <div data-testid="told-of-withdrawal" class="mt-1">
+                      <div class="font-semibold text-surface-800">About the withdrawal</div>
+                      @for (line of deliveryLines(item.withdrawal_deliveries); track line.text) {
+                        <div
+                          [class.text-emerald-800]="line.tone === 'good'"
+                          [class.text-amber-900]="line.tone === 'problem'"
+                          [class.font-medium]="line.tone === 'problem'"
+                          [class.text-surface-600]="line.tone === 'plain'"
+                        >
+                          {{ line.text }}
+                        </div>
+                      }
+                    </div>
+                  }
                 </td>
                 <td role="cell" data-label="Actions" [class]="tableStyles.tdRight + ' space-x-2'">
                   <div class="admin-row-actions">
@@ -529,16 +565,15 @@
                 </td>
               </tr>
             }
-            @if (
-              filterQueue(activeTab() === 'released' ? releasedQueue() : withdrawnQueue())
-                .length === 0
-            ) {
+            @if ((activeTab() === 'released' ? releasedQueue() : withdrawnQueue()).length === 0) {
               <tr role="row">
-                <td role="cell" colspan="7" class="text-center py-8 text-surface-600 text-sm">
+                <td role="cell" colspan="8" class="text-center py-8 text-surface-600 text-sm">
                   {{
-                    activeTab() === 'released'
-                      ? 'No released reports found.'
-                      : 'No withdrawn reports found.'
+                    searchQuery().trim()
+                      ? noMatch
+                      : activeTab() === 'released'
+                        ? 'No released reports found.'
+                        : 'No withdrawn reports found.'
                   }}
                 </td>
               </tr>
@@ -548,6 +583,24 @@
       </table>
     </div>
   </ui-card>
+
+  @if (more(); as list) {
+    <div
+      class="flex flex-col items-center gap-2"
+      data-testid="reports-more"
+      role="status"
+      aria-live="polite"
+    >
+      <p class="text-sm text-surface-700">Showing {{ list.shown }} of {{ list.total }}</p>
+      <ui-button
+        label="Load more"
+        severity="secondary"
+        [outlined]="true"
+        [loading]="loadingMore()"
+        (onClick)="loadMore()"
+      ></ui-button>
+    </div>
+  }
 
   <!-- Intake Dialog -->
   <app-report-upload-dialog
@@ -570,6 +623,7 @@
     [item]="selectedApprovalItem()"
     (visibleChange)="previewModalVisible.set($event)"
     (releaseSuccess)="onReleaseSuccess($event)"
+    (releaseFailed)="onReleaseFailed($event)"
     (withdrawRequested)="openWithdraw($event)"
   ></app-report-preview-modal>
 

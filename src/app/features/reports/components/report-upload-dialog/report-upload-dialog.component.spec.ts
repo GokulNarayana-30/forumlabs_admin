@@ -152,6 +152,22 @@ describe('ReportUploadDialogComponent', () => {
     expect(component.visible).toBe(true);
   });
 
+  // Audit R2 (2026-12-20)
+  it('says that a sample was rejected meanwhile, and stays open', async () => {
+    const validFile = new File(['%PDF-1.4 sample'], 'report.pdf', { type: 'application/pdf' });
+    component.onFileSelect(validFile);
+    mockReportsService.uploadReport.mockResolvedValue({
+      kind: 'report_not_allowed',
+      reason: 'sample_changed',
+    });
+
+    await component.submit();
+
+    expect(component.errorMessage()).toContain('rejected a sample of this person');
+    expect(component.errorMessage()).toContain('nothing was saved');
+    expect(component.visible).toBe(true);
+  });
+
   it('F7: warns that uploaded PDF must contain ALL patient tests because it replaces open lab draft', () => {
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain("ALL of the patient's tests");
