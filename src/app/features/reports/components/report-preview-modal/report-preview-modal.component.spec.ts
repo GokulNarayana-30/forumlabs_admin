@@ -174,43 +174,50 @@ describe('ReportPreviewModalComponent', () => {
     });
   });
 
-  it('disables release and explains reason when current user signed any test on a lab report (F1)', () => {
-    component.item = {
+  // Owner, 2026-12-21: the pathologist who signs a lab report may release it.
+  it('lets the signer release a lab report that they made, and says that nobody checks after them', () => {
+    fixture.componentRef.setInput('item', {
       ...mockItem,
       source: 'lab',
-      uploaded_by_user_id: 'usr-other-b',
-      signed_by_user_ids: ['usr-signer-a', 'usr-other-b'],
-    };
+      uploaded_by_user_id: 'usr-signer-a',
+      signed_by_user_ids: ['usr-signer-a'],
+    });
     mockStaffStateService.currentUser.set({
       user_id: 'usr-signer-a',
       display_name: 'Dr. Signer A',
       email: 'signera@forumlabs.in',
-      roles: ['pathologist', 'report_approver', 'super_admin'],
+      roles: ['pathologist', 'report_approver'],
     });
     fixture.detectChanges();
 
-    expect(component.isUploader()).toBe(false);
+    const text = () => (fixture.nativeElement as HTMLElement).textContent;
     expect(component.isSigner()).toBe(true);
+    expect(component.canRelease()).toBe(true);
+    expect(text()).toContain('Nobody checks it after you');
+    expect(text()).not.toContain('Two-Person Segregation Policy');
+
+    // The Report approver role is still needed.
+    mockStaffStateService.hasRole.mockReturnValue(false);
+    mockStaffStateService.currentUser.update((user: object) => ({
+      ...user,
+      roles: ['pathologist'],
+    }));
+    fixture.detectChanges();
     expect(component.canRelease()).toBe(false);
-    expect(component.releaseTooltip()).toContain('signed test results');
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-      'You signed test results included in this lab report.',
-    );
+    expect(text()).not.toContain('Nobody checks it after you');
   });
 
-  it('shows server 409 lab_report_own_signature message if release fails due to own signature', async () => {
+  it('shows the message of the server when it refuses a release', async () => {
     mockReportsService.releaseReport.mockRejectedValueOnce(
       new ApiClientError(
         409,
-        'lab_report_own_signature',
-        'A pathologist who signed any test on this patient cannot release this report.',
+        'lab_report_not_releasable',
+        'Only the newest lab report version can be released.',
       ),
     );
     component.confirmingRelease.set(true);
     await component.release();
-    expect(component.errorMessage()).toBe(
-      'A pathologist who signed any test on this patient cannot release this report.',
-    );
+    expect(component.errorMessage()).toBe('Only the newest lab report version can be released.');
   });
 
   it('shows Not included in this report warning to release approver when lab draft excludes tests (F7)', () => {

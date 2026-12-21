@@ -157,15 +157,18 @@ export class ReportPreviewModalComponent implements OnChanges {
     );
   }
 
+  /** Added this file, so someone else must release it. Reports of our lab module follow isSigner(). */
   isUploader(): boolean {
     const curUserId = this.staffState.currentUser()?.user_id;
     return !!(
       curUserId &&
+      this.item?.source !== 'lab' &&
       this.item?.uploaded_by_user_id &&
       curUserId === this.item.uploaded_by_user_id
     );
   }
 
+  /** May release: nobody can sign results that they typed, so two people have seen the report. */
   isSigner(): boolean {
     const curUserId = this.staffState.currentUser()?.user_id;
     return !!(
@@ -176,7 +179,7 @@ export class ReportPreviewModalComponent implements OnChanges {
   }
 
   canRelease(): boolean {
-    if (this.isUploader() || this.isSigner()) {
+    if (this.isUploader()) {
       return false;
     }
     return this.staffState.hasRole('report_approver', 'super_admin');
@@ -185,9 +188,6 @@ export class ReportPreviewModalComponent implements OnChanges {
   releaseTooltip(): string {
     if (this.isUploader()) {
       return 'A different approver must release this report (two-person rule)';
-    }
-    if (this.isSigner()) {
-      return 'You signed test results included in this report. A different approver must release it.';
     }
     if (!this.previewReady()) {
       return 'The PDF of this report must be on the screen before you can release it.';

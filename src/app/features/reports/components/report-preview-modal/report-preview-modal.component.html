@@ -53,20 +53,25 @@
 
     <!-- Two-Person Segregation Notice -->
     <div
-      *ngIf="isUploader() || isSigner()"
+      *ngIf="isUploader()"
       class="p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-800 flex items-start gap-2"
     >
       <i class="pi pi-exclamation-triangle text-amber-600 mt-0.5"></i>
       <div>
         <span class="font-semibold">Two-Person Segregation Policy Enforced:</span>
-        <ng-container *ngIf="isUploader()">
-          You uploaded or generated this draft report version.
-        </ng-container>
-        <ng-container *ngIf="!isUploader() && isSigner()">
-          You signed test results included in this lab report.
-        </ng-container>
-        Under hospital compliance rules (B-04), a different authorized approver must review and
-        release this document.
+        You uploaded this draft report version. Under hospital compliance rules (B-04), a different
+        authorized approver must review and release this document.
+      </div>
+    </div>
+
+    <div
+      *ngIf="isSigner() && canRelease()"
+      class="p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-800 flex items-start gap-2"
+    >
+      <i class="pi pi-info-circle text-amber-600 mt-0.5"></i>
+      <div>
+        You signed results in this report. Nobody checks it after you, so read every page before you
+        release it to the customer.
       </div>
     </div>
 

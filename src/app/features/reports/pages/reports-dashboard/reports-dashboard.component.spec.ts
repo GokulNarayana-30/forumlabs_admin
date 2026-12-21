@@ -389,7 +389,7 @@ describe('ReportsDashboardComponent', () => {
     expect(component.selectedIntakeItem()).toEqual(mockIntakeItems[0]);
   });
 
-  it('shows two-person segregation note on approval row when current user signed a lab test (F1)', () => {
+  it('asks for another approver on an uploaded report only, not on a lab report that the user signed', () => {
     mockStaffStateService.currentUser.set({
       user_id: 'usr-signer-1',
       display_name: 'Dr. Signer',
@@ -400,16 +400,18 @@ describe('ReportsDashboardComponent', () => {
       {
         ...mockApprovalItems[0]!,
         source: 'lab',
-        uploaded_by_user_id: 'usr-other-2',
+        uploaded_by_user_id: 'usr-signer-1',
         signed_by_user_ids: ['usr-signer-1'],
       },
     ]);
     component.selectTab('approval');
     fixture.detectChanges();
+    const text = () => (fixture.nativeElement as HTMLElement).textContent;
+    expect(text()).not.toContain('another approver must release it');
 
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-      'You signed a test in this report — another approver must release it.',
-    );
+    component.approvalQueue.update((items) => [{ ...items[0]!, source: 'upload' }]);
+    fixture.detectChanges();
+    expect(text()).toContain('another approver must release it');
   });
 
   it('shows Not included in this report warning in approval queue row for incomplete lab drafts (F7)', () => {

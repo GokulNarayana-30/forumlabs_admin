@@ -381,12 +381,8 @@ export class ReportsDashboardComponent implements OnInit, OnDestroy {
 
   isUploader(item: StaffReportQueueItem): boolean {
     const curUserId = this.staffState.currentUser()?.user_id;
-    return !!(curUserId && item.uploaded_by_user_id && curUserId === item.uploaded_by_user_id);
-  }
-
-  isSigner(item: StaffReportQueueItem): boolean {
-    const curUserId = this.staffState.currentUser()?.user_id;
-    return !!(curUserId && item.source === 'lab' && item.signed_by_user_ids?.includes(curUserId));
+    // The pathologist who signs a report of our lab module may release it.
+    return !!(curUserId && item.source !== 'lab' && curUserId === item.uploaded_by_user_id);
   }
 
   canIntake(): boolean {

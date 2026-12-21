@@ -156,6 +156,8 @@ describe('LabVerifyDetailComponent (/lab/verify/:orderId/:patientRowId)', () => 
   function setup(opts: {
     worksheet: LabWorksheet;
     isExplicitPathologist?: boolean;
+    isApprover?: boolean;
+    isPartnerLab?: boolean;
     currentUserId?: string;
     serviceOverrides?: Partial<LabResultsService>;
   }) {
@@ -185,6 +187,8 @@ describe('LabVerifyDetailComponent (/lab/verify/:orderId/:patientRowId)', () => 
           useValue: {
             hasExplicitRole: (r: string) =>
               r === 'pathologist' && (opts.isExplicitPathologist ?? true),
+            hasRole: () => opts.isApprover ?? false,
+            isPartnerLab: () => opts.isPartnerLab ?? false,
             currentUserId: () => opts.currentUserId ?? 'path-user',
           },
         },
@@ -195,6 +199,25 @@ describe('LabVerifyDetailComponent (/lab/verify/:orderId/:patientRowId)', () => 
     fixture.detectChanges();
     return { fixture, comp: fixture.componentInstance, service, toast };
   }
+
+  // Owner, 2026-12-21: the pathologist who signs may also release, with the Report approver role.
+  it.each([
+    [{ isApprover: true }, 'Open Reports to check the PDF and release it to the customer.'],
+    [{ isApprover: false }, 'A Report approver releases it in Reports.'],
+    [{ isApprover: false, isPartnerLab: true }, 'A Forum Report approver releases it.'],
+  ])('says who sends a signed draft (%o)', async (who, text) => {
+    const latest_lab_report = {
+      report_id: 'rep-1',
+      version: 1,
+      status: 'draft' as const,
+      source: 'lab' as const,
+      lab_attempt: 1,
+    };
+    const { fixture } = setup({ worksheet: makeWorksheet({ latest_lab_report }), ...who });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain(text);
+  });
 
   it('disables Sign for super_admin without explicit pathologist role and explains why', async () => {
     const ws = makeWorksheet({

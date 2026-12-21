@@ -249,7 +249,7 @@ function flagDisplay(flag: LabResultFlag | null): { text: string; severity: stri
             <span class="font-mono font-semibold">v{{ latestRep.version }}</span>
             (<ui-status-badge [status]="latestRep.status" />)
             @if (latestRep.status === 'draft') {
-              — Waiting for a different Report approver to release in Reports.
+              — {{ releaseNextStep() }}
             }
           </div>
         }
@@ -713,6 +713,13 @@ export class LabVerifyDetailComponent implements OnInit, HasUnsavedChanges {
   );
   readonly isPartnerLab = computed(() => Boolean(this.staffState.isPartnerLab?.()));
   readonly labBasePath = computed(() => (this.isPartnerLab() ? '/my-lab' : '/lab'));
+  /** Who sends the signed draft: Forum for a partner lab, else anyone with the Report approver role, the signer too. */
+  readonly releaseNextStep = computed(() => {
+    if (this.isPartnerLab()) return 'A Forum Report approver releases it.';
+    return this.staffState.hasRole('report_approver', 'super_admin')
+      ? 'Open Reports to check the PDF and release it to the customer.'
+      : 'A Report approver releases it in Reports.';
+  });
   readonly notSetUpTests = computed(() =>
     (this.worksheet()?.tests ?? []).filter((t) => t.not_set_up),
   );
@@ -926,7 +933,7 @@ export class LabVerifyDetailComponent implements OnInit, HasUnsavedChanges {
         this.toast.add({
           severity: 'success',
           summary: 'Signed & draft created',
-          detail: `Draft report v${res.report.version} saved for approver release.`,
+          detail: `Draft report v${res.report.version} saved. ${this.releaseNextStep()}`,
         });
       } else if (res.report_error) {
         this.reportErrorBanner.set(res.report_error.message);
