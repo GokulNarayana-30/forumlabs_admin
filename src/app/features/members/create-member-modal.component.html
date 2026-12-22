@@ -48,7 +48,7 @@
           id="memberName"
           type="text"
           placeholder="e.g. Ramesh Kumar"
-          maxlength="100"
+          maxlength="40"
           [ngModel]="displayName()"
           (ngModelChange)="displayName.set($event)"
           [disabled]="isSubmitting() || pending()"

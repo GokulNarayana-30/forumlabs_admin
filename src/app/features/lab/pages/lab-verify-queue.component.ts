@@ -72,8 +72,15 @@ import { LabResultsService } from '../services/lab-results.service';
             role="alert"
             class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900"
           >
-            <strong>Credentials required:</strong> Your Signature Title and Registration Number must
-            be configured in {{ isPartnerLab() ? 'My lab → Staff' : 'Members' }} before signing.
+            <strong>Details missing:</strong>
+            @if (isPartnerLab()) {
+              Your lab administrator must fill in your signature title and registration number in My
+              lab → Staff before you can sign.
+            } @else {
+              Fill in your qualifications and registration number in
+              <a routerLink="/lab/signature" class="font-semibold underline">My signature</a> before
+              you sign.
+            }
           </div>
         }
       }

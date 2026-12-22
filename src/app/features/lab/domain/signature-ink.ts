@@ -36,6 +36,50 @@ export function previewInk(canvas: HTMLCanvasElement, ink: string | null): void 
   ctx.putImageData(image, 0, 0);
 }
 
+/**
+ * The table or a shadow at the edge of a photo would print as a black bar. It is thick, or it runs into a corner
+ * of the photo. A stroke along the edge is thin and ends before the corner. Clears only the former (1 is ink).
+ */
+export function clearDarkEdges(ink: Uint8Array, width: number, height: number): void {
+  const thick = 0.04 * Math.max(width, height);
+  // Every side is measured on the whole photo: where two dark sides meet, clearing one would hide the other.
+  const photo = ink.slice();
+  const sides: [number, number, (along: number, inwards: number) => number][] = [
+    [width, height, (a, d) => d * width + a],
+    [width, height, (a, d) => (height - 1 - d) * width + a],
+    [height, width, (a, d) => a * width + d],
+    [height, width, (a, d) => a * width + width - 1 - d],
+  ];
+  for (const [length, depth, at] of sides) {
+    const runs = Array.from({ length }, (_, a) => {
+      let d = 0;
+      while (d < depth && photo[at(a, d)]) d++;
+      return d;
+    });
+    if (runs.filter(Boolean).length < length * 0.1) continue;
+    // The usual depth near each position: a stroke that crosses the edge does not count, a slope does.
+    const half = Math.ceil(length * 0.05);
+    const level = runs.map((_, a) => {
+      const near = runs.slice(Math.max(0, a - half), a + half + 1).sort((x, y) => x - y);
+      return near[near.length >> 1];
+    });
+    for (let start = 0; start < length; start++) {
+      let end = start;
+      while (end < length && level[end]) end++;
+      const dark = level.slice(start, end);
+      const corner = start === 0 || end === length;
+      if (dark.length >= length * 0.1 && (corner || Math.max(...dark) >= thick)) {
+        // Half as deep again, because the inner side of a shadow is ragged, and the thin bits next to its ends.
+        for (let a = Math.max(0, start - half); a < Math.min(length, end + half); a++) {
+          const cut = Math.max(level[a] * 1.5, runs[a] < thick ? runs[a] : 0);
+          for (let d = 0; d < Math.min(depth, cut); d++) ink[at(a, d)] = 0;
+        }
+      }
+      start = end;
+    }
+  }
+}
+
 // Preserve proportions and leave a small clear margin around the darkest strokes.
 // Only the browser decodes the original. Transparent backgrounds are treated as white.
 export function cropInk(source: HTMLCanvasElement, threshold = 160): string | null {
@@ -44,6 +88,13 @@ export function cropInk(source: HTMLCanvasElement, threshold = 160): string | nu
   ctx.drawImage(source, 0, 0);
   const image = ctx.getImageData(0, 0, width, height);
   const pixels = image.data;
+  const ink = new Uint8Array(width * height);
+  for (let i = 0; i < ink.length; i++) {
+    const p = 4 * i;
+    const grey = (pixels[p] * 3 + pixels[p + 1] * 6 + pixels[p + 2]) / 10;
+    ink[i] = 255 - ((255 - grey) * pixels[p + 3]) / 255 < threshold ? 1 : 0;
+  }
+  clearDarkEdges(ink, width, height);
   let darkPixels = 0;
   let left = width,
     right = -1,
@@ -51,11 +102,9 @@ export function cropInk(source: HTMLCanvasElement, threshold = 160): string | nu
     bottom = -1;
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
-      const i = (y * width + x) * 4;
-      const grey = (pixels[i] * 3 + pixels[i + 1] * 6 + pixels[i + 2]) / 10;
-      const light = 255 - ((255 - grey) * pixels[i + 3]) / 255;
-      pixels[i + 3] = light < threshold ? 255 : 0;
-      if (!pixels[i + 3]) continue;
+      const i = y * width + x;
+      pixels[4 * i + 3] = ink[i] ? 255 : 0;
+      if (!ink[i]) continue;
       darkPixels++;
       left = Math.min(x, left);
       right = Math.max(x, right);

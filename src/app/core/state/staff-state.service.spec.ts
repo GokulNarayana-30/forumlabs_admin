@@ -66,6 +66,11 @@ describe('StaffStateService (Reactive Role State)', () => {
     expect(service.displayName()).toBe('Desk Operator');
     expect(service.isPartnerLab()).toBe(false);
     expect(service.lab()?.code).toBe('forum_labs');
+
+    // Members who change their own name see it in the header without loading again.
+    service.setDisplayName('New Name');
+    expect(service.displayName()).toBe('New Name');
+    expect(service.currentUserId()).toBe('staff-uuid-1');
   });
 
   it('reads the exact /staff/me wire shape, all eleven roles + lab, and falls back to the email (IN-02)', async () => {

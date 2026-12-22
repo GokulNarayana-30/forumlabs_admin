@@ -244,7 +244,7 @@ describe('LabVerifyDetailComponent (/lab/verify/:orderId/:patientRowId)', () => 
     const r1 = setup({ worksheet: missingCreds });
     await r1.fixture.whenStable();
     expect(r1.comp.signDisabledReason(missingCreds.tests[0]!)).toContain(
-      'Signature Title and Registration No must be set',
+      'Fill in your details in My signature first.',
     );
     r1.fixture.destroy();
     TestBed.resetTestingModule();

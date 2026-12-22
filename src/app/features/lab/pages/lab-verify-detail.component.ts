@@ -149,9 +149,15 @@ function outdatedResultsMessage(codes: readonly string[]): string {
             role="alert"
             class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900"
           >
-            <strong>Credentials missing:</strong> Ask an administrator to set your Signature Title
-            and Registration Number in {{ isPartnerLab() ? 'My lab → Staff' : 'Members' }} before
-            signing.
+            <strong>Details missing:</strong>
+            @if (isPartnerLab()) {
+              Your lab administrator must fill in your signature title and registration number in My
+              lab → Staff before you can sign.
+            } @else {
+              Fill in your qualifications and registration number in
+              <a routerLink="/lab/signature" class="font-semibold underline">My signature</a> before
+              you sign.
+            }
           </div>
         }
 
@@ -799,7 +805,7 @@ export class LabVerifyDetailComponent implements OnInit, HasUnsavedChanges {
     if (ws && !ws.caller_sign_status.has_complete_credentials) {
       return this.isPartnerLab()
         ? 'Signature Title and Registration No must be set in My lab → Staff.'
-        : 'Signature Title and Registration No must be set in Members.';
+        : 'Fill in your details in My signature first.';
     }
     return null;
   }

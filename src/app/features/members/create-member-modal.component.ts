@@ -132,8 +132,8 @@ export class CreateMemberModalComponent implements OnChanges, OnDestroy {
       return;
     }
     const name = this.displayName().trim();
-    if (!name || name.length > 100) {
-      this.errorMessage.set('Display name is required (up to 100 characters)');
+    if (!name || name.length > 40) {
+      this.errorMessage.set('Display name is required (up to 40 characters)');
       return;
     }
 

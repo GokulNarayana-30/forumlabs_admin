@@ -404,7 +404,7 @@ import { mapPointFromLinkField } from '../services/lab-map-link';
                       <input
                         id="initAdminName"
                         type="text"
-                        maxlength="100"
+                        maxlength="40"
                         [ngModel]="adminName()"
                         (ngModelChange)="adminName.set($event)"
                         [disabled]="submitting()"

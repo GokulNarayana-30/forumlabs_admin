@@ -16,14 +16,33 @@ import { StaffStateService } from '../../../core/state/staff-state.service';
 import { UiButtonComponent } from '../../../shared/ui';
 import { cropInk, previewInk, readSignaturePhoto } from '../domain/signature-ink';
 
-interface Profile {
-  user_id: string;
+interface Details {
   display_name: string;
   signature_title: string | null;
   registration_no: string | null;
+}
+
+interface Profile extends Details {
+  user_id: string;
   revision: number;
   ink: string | null;
 }
+
+/** The title is stored as one text: qualifications on the first line, role below. */
+function toForm(details: Details) {
+  const [qualifications = '', ...rest] = (details.signature_title ?? '')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+  return {
+    name: details.display_name,
+    qualifications,
+    role: rest.join(', '),
+    registrationNo: details.registration_no ?? '',
+  };
+}
+type DetailsForm = ReturnType<typeof toForm>;
+const noDetails: Details = { display_name: '', signature_title: null, registration_no: null };
 
 const endpoint = '/staff/me/signature';
 
@@ -61,6 +80,34 @@ export class MySignatureComponent implements OnInit {
   private readonly preview = viewChild<ElementRef<HTMLCanvasElement>>('preview');
   private pointer: number | null = null;
 
+  // Forum's own pathologists fill in these lines. In a partner lab the lab administrator does.
+  readonly fields = [
+    { key: 'name', label: 'Name', example: 'Dr Asha Rao', max: 40 },
+    { key: 'qualifications', label: 'Qualifications', example: 'MBBS, MD (Pathology)', max: 118 },
+    { key: 'role', label: 'Role (optional)', example: 'Consultant Pathologist', max: 118 },
+    { key: 'registrationNo', label: 'Registration number', example: 'KMC 12345', max: 60 },
+  ] as const;
+  private readonly stored = computed(() => toForm(this.profile() ?? noDetails));
+  readonly form = signal(toForm(noDetails));
+  readonly savingDetails = signal(false);
+  readonly detailsSaved = signal(false);
+  readonly detailsError = signal('');
+  private readonly titleChanged = computed(
+    () => this.differs('qualifications') || this.differs('role'),
+  );
+  readonly title = computed(() =>
+    this.titleChanged()
+      ? [this.form().qualifications.trim(), this.form().role.trim()].filter(Boolean).join('\n')
+      : (this.profile()?.signature_title ?? ''),
+  );
+  /** Only the lines that differ from the stored ones, so an older tab never puts back old text. */
+  private readonly changes = computed(() => ({
+    ...(this.differs('name') && { display_name: this.form().name.trim() }),
+    ...(this.titleChanged() && { signature_title: this.title() }),
+    ...(this.differs('registrationNo') && { registration_no: this.form().registrationNo.trim() }),
+  }));
+  readonly detailsChanged = computed(() => Object.keys(this.changes()).length > 0);
+
   ngOnInit(): void {
     void this.load();
   }
@@ -74,11 +121,61 @@ export class MySignatureComponent implements OnInit {
       if (!this.current() || this.destroy.destroyed || profile.user_id !== this.owner) return;
       this.profile.set(profile);
       this.stale.set(false);
+      this.form.set(this.stored());
       this.reset();
     } catch (err) {
       this.error.set(errorText(err, 'Could not load your signature. Try again.'));
     } finally {
       this.loading.set(false);
+    }
+  }
+
+  private differs(key: keyof DetailsForm): boolean {
+    return this.form()[key].trim() !== this.stored()[key];
+  }
+
+  edit(key: keyof DetailsForm, value: string): void {
+    this.form.update((form) => ({ ...form, [key]: value }));
+    this.detailsSaved.set(false);
+    this.detailsError.set('');
+  }
+
+  private detailsProblem(): string {
+    const { name, qualifications, registrationNo } = this.form();
+    if (!name.trim()) return 'Enter your name.';
+    if (!qualifications.trim()) return 'Enter your qualifications.';
+    if (this.title().length > 120)
+      return 'Qualifications and role can have 120 characters together.';
+    if (!registrationNo.trim()) return 'Enter your registration number.';
+    if (!/^[A-Za-z0-9 ./-]+$/.test(registrationNo))
+      return 'The registration number can have letters, numbers, spaces, dots, slashes and hyphens.';
+    return '';
+  }
+
+  async saveDetails(): Promise<void> {
+    const profile = this.profile();
+    if (!this.current() || !profile || !this.detailsChanged() || this.savingDetails()) return;
+    this.detailsSaved.set(false);
+    this.detailsError.set(this.detailsProblem());
+    if (this.detailsError()) return;
+    this.savingDetails.set(true);
+    try {
+      const details = await firstValueFrom(
+        this.api.patch<Details>(
+          endpoint,
+          { expected_user_id: profile.user_id, ...this.changes() },
+          { idempotent: true },
+        ),
+      );
+      if (this.destroy.destroyed || !this.current()) return;
+      this.profile.update((now) => now && { ...now, ...details });
+      this.form.set(this.stored());
+      this.staff.setDisplayName(details.display_name);
+      this.detailsSaved.set(true);
+    } catch (err) {
+      this.detailsError.set(errorText(err, 'Could not save your details. Try again.'));
+    } finally {
+      this.savingDetails.set(false);
     }
   }
 
@@ -208,7 +305,7 @@ export class MySignatureComponent implements OnInit {
         ),
       );
       if (this.destroy.destroyed || !this.current()) return;
-      this.profile.set({ ...profile, revision, ink });
+      this.profile.update((now) => now && { ...now, revision, ink });
       this.reset();
       this.saved.set(true);
     } catch (err) {

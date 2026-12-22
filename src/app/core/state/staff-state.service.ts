@@ -88,6 +88,11 @@ export class StaffStateService {
     }
   }
 
+  /** After members change their own name, so the header does not keep the old one. */
+  setDisplayName(name: string): void {
+    this._currentUser.update((user) => user && { ...user, display_name: name });
+  }
+
   clear(): void {
     this._currentUser.set(null);
     this._roles.set([]);

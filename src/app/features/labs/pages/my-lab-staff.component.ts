@@ -211,6 +211,7 @@ import { LabsService } from '../services/labs.service';
                 <input
                   id="workerName"
                   type="text"
+                  maxlength="40"
                   [ngModel]="formName()"
                   (ngModelChange)="formName.set($event)"
                   class="mt-1 block w-full rounded-lg border border-surface-300 p-2 text-surface-900"
@@ -360,7 +361,7 @@ import { LabsService } from '../services/labs.service';
                 <input
                   id="partnerCredsDisplayName"
                   type="text"
-                  maxlength="100"
+                  maxlength="40"
                   [ngModel]="credsDisplayName()"
                   (ngModelChange)="credsDisplayName.set($event)"
                   [disabled]="credsSubmitting()"
@@ -651,8 +652,8 @@ export class MyLabStaffComponent implements OnInit, OnDestroy {
     const cleanTitle = this.credsTitle().trim();
     const cleanRegNo = this.credsRegNo().trim();
 
-    if (!cleanName || cleanName.length > 100) {
-      this.credsError.set('Display name must be between 1 and 100 characters.');
+    if (!cleanName || cleanName.length > 40) {
+      this.credsError.set('Display name must be between 1 and 40 characters.');
       return;
     }
     if (cleanTitle.length > 120) {
