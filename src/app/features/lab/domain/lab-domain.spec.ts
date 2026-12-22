@@ -6,8 +6,10 @@ import {
   defaultRangeText,
   evaluateResultFlag,
   formatAgeBand,
-  formatPatientAge,
+  isUnreadableNumber,
+  parseResultValue,
   patientAgeDaysIst,
+  patientAgeText,
   rangeCoverageGaps,
   rangeSetSignature,
   selectReferenceRange,
@@ -138,12 +140,12 @@ describe('Admin lab-domain', () => {
     // Midnight IST birthday boundary + "other" gender matching only "any"
     expect(patientAgeDaysIst('2026-12-01', '2026-12-10T18:29:59Z')).toBe(9);
     expect(patientAgeDaysIst('2026-12-01', '2026-12-10T18:30:01Z')).toBe(10);
-    expect(formatPatientAge(0)).toBe('0 D');
-    expect(formatPatientAge(29)).toBe('29 D');
-    expect(formatPatientAge(30)).toBe('1 M');
-    expect(formatPatientAge(180)).toBe('6 M');
-    expect(formatPatientAge(365)).toBe('1 Y');
-    expect(formatPatientAge(12692)).toBe('34 Y');
+    // 21,900 days are 60 blocks of 365 days, but the 60th birthday comes 15 days later.
+    expect(patientAgeText({ patient_age: '59 Y', age_days: 21900 })).toBe('59 Y');
+    expect(patientAgeText({ age_days: 0 })).toBe('0 D');
+    expect(patientAgeText({ age_days: 29 })).toBe('29 D');
+    expect(patientAgeText({ age_days: 180 })).toBe('6 M');
+    expect(patientAgeText({ age_days: 12692 })).toBe('34 Y');
 
     const anyOnly = selectReferenceRange(
       [
@@ -178,5 +180,20 @@ describe('Admin lab-domain', () => {
       { ageYears: 30, gender: 'male' },
     );
     expect(calculated.get('b')).toBe('25');
+  });
+
+  // Same cases as the API's lab-domain.spec.ts: the screen and the server must read a number alike.
+  it('reads a comma as a thousands mark only, and names the numbers it cannot read', () => {
+    expect(parseResultValue('1,250')).toEqual({ kind: 'number', value: 1250 });
+    expect(parseResultValue('1,20,000')).toEqual({ kind: 'number', value: 120000 });
+    expect(parseResultValue('< 1,250')).toEqual({ kind: 'less', value: 1250 });
+    expect(parseResultValue('1,000 - 1,500')).toEqual({ kind: 'between', low: 1000, high: 1500 });
+    expect(parseResultValue('12,5')).toEqual({ kind: 'text' });
+    for (const text of ['12,5', '0,125', '12..5', '1 250', '<12,5', '3 - 4,5', '- 5', '01,250']) {
+      expect(isUnreadableNumber(text), text).toBe(true);
+    }
+    for (const text of ['12.5', '1,250', '2-3', '2+', '1:80', 'Nil', '12.5 mg', '-', '']) {
+      expect(isUnreadableNumber(text), text).toBe(false);
+    }
   });
 });

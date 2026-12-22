@@ -28,8 +28,9 @@ import {
   DAYS_PER_YEAR,
   computeFormulaResults,
   evaluateResultFlag,
-  formatPatientAge,
   formatReferenceText,
+  isUnreadableNumber,
+  patientAgeText,
   selectReferenceRange,
   type LabPatientGender,
   type LabResultFlag,
@@ -55,6 +56,21 @@ function splitOptions(raw: string | null): string[] {
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
+}
+
+/** A typed result of an open test that was saved in another unit: the number means something else now. */
+function savedInOtherUnit(
+  test: LabWorksheetTest,
+  param: LabParameter,
+  saved: LabWorksheetResult | undefined,
+): boolean {
+  return (
+    test.status !== 'signed' &&
+    param.active &&
+    param.formula === null &&
+    saved?.source === 'manual' &&
+    saved.unit !== param.unit
+  );
 }
 
 function snapshotState(values: Record<string, string>, comments: Record<string, string>): string {
@@ -121,8 +137,8 @@ function flagDisplay(flag: LabResultFlag | null): { text: string; severity: stri
               }
             </h1>
             <p class="text-sm text-surface-600">
-              {{ ws.patient.name }} · {{ ws.patient.patient_code }} ·
-              {{ formatAge(ws.patient.age_days) }} / {{ ws.patient.gender }}
+              {{ ws.patient.name }} · {{ ws.patient.patient_code }} · {{ ageText(ws.patient) }} /
+              {{ ws.patient.gender }}
             </p>
           } @else {
             <h1 class="font-bold text-surface-900">Result entry</h1>
@@ -157,7 +173,7 @@ function flagDisplay(flag: LabResultFlag | null): { text: string; severity: stri
                 icon="pi pi-save"
                 severity="primary"
                 [loading]="saving()"
-                [disabled]="!dirty() || saving() || !hasEditableTests()"
+                [disabled]="!canSave()"
                 (onClick)="save()"
               />
             </span>
@@ -318,6 +334,14 @@ function flagDisplay(flag: LabResultFlag | null): { text: string; severity: stri
                     }
                     . Values are locked and cannot be edited here.
                   </p>
+                } @else if (view.recalculate) {
+                  <p
+                    role="status"
+                    class="border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-900"
+                  >
+                    The setup of this test changed after its results were saved. Check the values
+                    below and save, so that calculated results and flags are worked out again.
+                  </p>
                 }
 
                 <div [class]="tableStyles.wrap">
@@ -362,6 +386,9 @@ function flagDisplay(flag: LabResultFlag | null): { text: string; severity: stri
                               @if (row.isCalculated) {
                                 <ui-status-badge status="calculated" />
                               }
+                              @if (!row.param.active) {
+                                <ui-status-badge status="draft" label="Switched off" />
+                              }
                               @if (row.existing?.entered_by_name) {
                                 <span>Entered by {{ row.existing?.entered_by_name }}</span>
                               }
@@ -377,6 +404,35 @@ function flagDisplay(flag: LabResultFlag | null): { text: string; severity: stri
                                 placeholder="Calculated automatically"
                                 class="h-9 w-40 rounded-lg border border-primary-200 bg-primary-50/40 px-2.5 font-mono text-sm text-primary-900"
                               />
+                            } @else if (!row.param.active) {
+                              <div class="flex items-center gap-2">
+                                <input
+                                  type="text"
+                                  readonly
+                                  [attr.aria-label]="row.param.name + ' (switched off)'"
+                                  [ngModel]="row.displayValue"
+                                  placeholder="Removed when you save"
+                                  class="h-9 w-40 rounded-lg border border-surface-300 bg-surface-100 px-2.5 font-mono text-sm text-surface-900"
+                                />
+                                @if (!view.readOnly && row.displayValue) {
+                                  <ui-button
+                                    label="Remove"
+                                    size="small"
+                                    severity="secondary"
+                                    [text]="true"
+                                    [ariaLabel]="'Remove the result of ' + row.param.name"
+                                    (onClick)="
+                                      setValue(view.test.catalog_item_id, row.param.id, '')
+                                    "
+                                  />
+                                }
+                              </div>
+                              @if (!view.readOnly && row.displayValue) {
+                                <p class="mt-1 max-w-56 text-xs text-surface-600">
+                                  Switched off in Test setup, but this saved result is still printed
+                                  on the report.
+                                </p>
+                              }
                             } @else if (
                               row.param.data_type === 'select' && row.options.length > 0
                             ) {
@@ -414,15 +470,37 @@ function flagDisplay(flag: LabResultFlag | null): { text: string; severity: stri
                                 [placeholder]="
                                   row.param.data_type === 'numeric' ? '0.00' : 'Enter result'
                                 "
+                                [attr.aria-invalid]="row.unreadable ? 'true' : null"
+                                [attr.aria-describedby]="
+                                  row.unreadable || row.typeAgain ? 'hint-' + row.param.id : null
+                                "
                                 [class]="
                                   (row.param.data_type === 'text' ? 'w-48 ' : 'w-36 font-mono ') +
-                                  'h-9 rounded-lg border border-surface-300 bg-surface-0 px-2.5 text-sm text-surface-900 focus:border-primary-600 focus:outline-none disabled:bg-surface-100'
+                                  (row.unreadable ? 'border-red-600 ' : 'border-surface-300 ') +
+                                  'h-9 rounded-lg border bg-surface-0 px-2.5 text-sm text-surface-900 focus:border-primary-600 focus:outline-none disabled:bg-surface-100'
                                 "
                               />
                             }
+                            @if (row.unreadable) {
+                              <p
+                                [id]="'hint-' + row.param.id"
+                                class="mt-1 max-w-56 text-xs font-medium text-red-700"
+                              >
+                                This number cannot be read. Use a point for decimals, such as 12.5.
+                              </p>
+                            } @else if (row.typeAgain) {
+                              <p
+                                [id]="'hint-' + row.param.id"
+                                class="mt-1 max-w-56 text-xs font-medium text-amber-900"
+                              >
+                                Saved as {{ row.existing?.value_text }}
+                                {{ row.existing?.unit ?? '(no unit)' }}. The unit changed: type the
+                                result again{{ row.param.unit ? ' in ' + row.param.unit : '' }}.
+                              </p>
+                            }
                           </td>
                           <td [class]="tableTdMid + ' text-xs text-surface-700'">
-                            {{ row.param.unit || '—' }}
+                            {{ row.unit || '—' }}
                           </td>
                           <td [class]="tableTdMid + ' whitespace-nowrap'">
                             @if (row.displayValue.trim()) {
@@ -435,9 +513,9 @@ function flagDisplay(flag: LabResultFlag | null): { text: string; severity: stri
                             }
                           </td>
                           <td [class]="tableTdMid + ' text-xs text-surface-700'">
-                            @if (row.range) {
+                            @if (row.referenceText) {
                               {{ row.referenceText }}
-                            } @else if (row.param.ranges.length > 0) {
+                            } @else if (!row.asSaved && row.param.ranges.length > 0) {
                               <span class="text-amber-800">No interval for this age/sex</span>
                             } @else {
                               —
@@ -448,7 +526,7 @@ function flagDisplay(flag: LabResultFlag | null): { text: string; severity: stri
                               type="text"
                               maxlength="1000"
                               [attr.aria-label]="row.param.name + ' comment'"
-                              [disabled]="view.readOnly || row.isCalculated"
+                              [disabled]="view.readOnly || row.isCalculated || row.noComment"
                               [ngModel]="
                                 comments()[keyOf(view.test.catalog_item_id, row.param.id)] ?? ''
                               "
@@ -504,8 +582,16 @@ function flagDisplay(flag: LabResultFlag | null): { text: string; severity: stri
           class="sticky bottom-3 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-surface-200 bg-surface-0/95 px-4 py-3 shadow-md backdrop-blur"
         >
           <div class="text-xs text-surface-700">
-            @if (dirty()) {
+            @if (hasUnreadableNumber()) {
+              <span class="font-semibold text-red-700">
+                Correct the number marked in red, then save.
+              </span>
+            } @else if (dirty()) {
               <span class="font-semibold text-primary-800">Unsaved edits ready to save.</span>
+            } @else if (canSave()) {
+              <span class="font-semibold text-amber-900">
+                Save to work out the results of a changed test again.
+              </span>
             } @else if (!hasEditableTests()) {
               <span>Worksheet is currently read-only.</span>
             } @else {
@@ -528,7 +614,7 @@ function flagDisplay(flag: LabResultFlag | null): { text: string; severity: stri
                 icon="pi pi-save"
                 severity="primary"
                 [loading]="saving()"
-                [disabled]="!dirty() || saving() || !hasEditableTests()"
+                [disabled]="!canSave()"
                 (onClick)="save()"
               />
             </span>
@@ -541,6 +627,7 @@ function flagDisplay(flag: LabResultFlag | null): { text: string; severity: stri
 export class LabResultEntryComponent implements OnInit, HasUnsavedChanges {
   private readonly hostEl = inject(ElementRef<HTMLElement>);
   readonly tableStyles = UI_TABLE_STYLES;
+  readonly ageText = patientAgeText;
   readonly tableTdMid = UI_TABLE_STYLES.td.replace('align-top', 'align-middle');
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -579,14 +666,15 @@ export class LabResultEntryComponent implements OnInit, HasUnsavedChanges {
       );
 
       const manualMap = new Map<string, string>();
-      for (const p of test.parameters) {
+      const active = test.parameters.filter((p) => p.active);
+      for (const p of active) {
         if (p.formula === null) {
           const val = vals[this.keyOf(test.catalog_item_id, p.id)] ?? '';
           if (val.trim()) manualMap.set(p.id, val.trim());
         }
       }
       const computedMap = computeFormulaResults(
-        test.parameters.map((p) => ({ id: p.id, code: p.code, formula: p.formula })),
+        active.map((p) => ({ id: p.id, code: p.code, formula: p.formula })),
         manualMap,
         { ageYears: ageDays / DAYS_PER_YEAR, gender },
       );
@@ -598,10 +686,17 @@ export class LabResultEntryComponent implements OnInit, HasUnsavedChanges {
         if (param.section) lastSection = param.section;
 
         const isCalculated = param.formula !== null;
-        const displayValue = isCalculated
-          ? (computedMap.get(param.id) ?? '')
-          : (vals[this.keyOf(test.catalog_item_id, param.id)] ?? '');
         const existing = resultMap.get(param.id);
+        const isSigned = test.status === 'signed';
+        // What was signed, or saved before a switch-off, stays as it was, whatever the setup says now.
+        const asSaved = isSigned || !param.active;
+        const displayValue = isSigned
+          ? (existing?.value_text ?? '')
+          : isCalculated
+            ? (computedMap.get(param.id) ?? '')
+            : (vals[this.keyOf(test.catalog_item_id, param.id)] ?? '');
+        const isNumber = param.active && !isCalculated && param.data_type === 'numeric';
+        const typeAgain = savedInOtherUnit(test, param, existing);
 
         const mappedRanges = param.ranges.map((r) => ({
           gender: r.gender,
@@ -614,14 +709,10 @@ export class LabResultEntryComponent implements OnInit, HasUnsavedChanges {
           textRange: r.text_range,
         }));
         const range = selectReferenceRange(mappedRanges, gender, ageDays);
-        const evaluated = evaluateResultFlag(
-          displayValue,
-          range,
-          param.data_type,
-          param.select_options,
-        );
-        const badge = flagDisplay(evaluated.flag);
-        const isCritical = evaluated.flag === 'critical_low' || evaluated.flag === 'critical_high';
+        const savedText = existing?.reference_text ?? '-';
+        const flag = asSaved
+          ? (existing?.flag ?? null)
+          : evaluateResultFlag(displayValue, range, param.data_type, param.select_options).flag;
 
         return {
           param,
@@ -630,19 +721,45 @@ export class LabResultEntryComponent implements OnInit, HasUnsavedChanges {
           displayValue,
           existing,
           options: splitOptions(param.select_options),
-          range,
-          referenceText: range ? formatReferenceText(range) : '—',
-          flag: evaluated.flag,
-          badge,
-          isCritical,
+          asSaved,
+          unit: asSaved && existing ? existing.unit : param.unit,
+          referenceText: asSaved
+            ? savedText === '-'
+              ? null
+              : savedText
+            : range && formatReferenceText(range),
+          flag,
+          badge: flagDisplay(flag),
+          isCritical: flag === 'critical_low' || flag === 'critical_high',
+          typeAgain,
+          unreadable: !readOnly && isNumber && isUnreadableNumber(displayValue),
+          // A comment alone is never sent for these: it would go with an empty value and remove the result.
+          noComment: !param.active || (typeAgain && !displayValue.trim()),
+          savedIsUnusable:
+            typeAgain || (isNumber && isUnreadableNumber(existing?.value_text ?? '')),
         };
       });
 
-      return { test, tubeReceived, readOnly, rows };
+      // These the lab types again itself. Any other outdated result is put right by saving.
+      const typedAgain = new Set(rows.filter((r) => r.savedIsUnusable).map((r) => r.param.code));
+      const recalculate =
+        !readOnly && (test.outdated_parameter_codes ?? []).some((code) => !typedAgain.has(code));
+
+      return { test, tubeReceived, readOnly, rows, recalculate };
     });
   });
 
   readonly hasEditableTests = computed(() => this.testViews().some((v) => !v.readOnly));
+  readonly hasUnreadableNumber = computed(() =>
+    this.testViews().some((v) => v.rows.some((r) => r.unreadable)),
+  );
+  readonly canSave = computed(
+    () =>
+      !this.saving() &&
+      this.hasEditableTests() &&
+      !this.hasUnreadableNumber() &&
+      (this.dirty() || this.testViews().some((v) => v.recalculate)),
+  );
   readonly uncoveredOrderLineNames = computed(() => {
     const lines = this.worksheet()?.uncovered_order_lines ?? [];
     return lines.length > 0 ? lines.map((l) => l.item_name).join(', ') : null;
@@ -676,10 +793,6 @@ export class LabResultEntryComponent implements OnInit, HasUnsavedChanges {
 
   keyOf(catalogItemId: string, parameterId: string): string {
     return `${catalogItemId}:${parameterId}`;
-  }
-
-  formatAge(ageDays: number): string {
-    return formatPatientAge(ageDays);
   }
 
   formatTimestamp(iso: string): string {
@@ -769,10 +882,13 @@ export class LabResultEntryComponent implements OnInit, HasUnsavedChanges {
     const nextValues: Record<string, string> = {};
     const nextComments: Record<string, string> = {};
     for (const test of ws.tests) {
+      const paramById = new Map(test.parameters.map((p) => [p.id, p]));
       for (const r of test.results) {
         if (r.source === 'calculated') continue;
         const key = this.keyOf(test.catalog_item_id, r.parameter_id);
-        nextValues[key] = r.value_text;
+        const param = paramById.get(r.parameter_id);
+        // The box stays empty: the old number must not be saved under the new unit by accident.
+        if (!param || !savedInOtherUnit(test, param, r)) nextValues[key] = r.value_text;
         if (r.comment) nextComments[key] = r.comment;
       }
     }
@@ -797,7 +913,7 @@ export class LabResultEntryComponent implements OnInit, HasUnsavedChanges {
 
   async save(): Promise<void> {
     const ws = this.worksheet();
-    if (!ws || this.saving()) return;
+    if (!ws || !this.canSave()) return;
 
     const vals = this.values();
     const cmts = this.comments();
@@ -808,7 +924,6 @@ export class LabResultEntryComponent implements OnInit, HasUnsavedChanges {
       const test = view.test;
       const resultMap = new Map(test.results.map((r) => [r.parameter_id, r]));
       const entries: SaveLabResultsRequest['items'][number]['entries'] = [];
-      let testChanged = false;
 
       for (const row of view.rows) {
         if (row.isCalculated) continue;
@@ -816,11 +931,13 @@ export class LabResultEntryComponent implements OnInit, HasUnsavedChanges {
         const curVal = (vals[key] ?? '').trim();
         const curComment = (cmts[key] ?? '').trim();
         const prev = resultMap.get(row.param.id);
-        const prevVal = prev && prev.source === 'manual' ? prev.value_text.trim() : '';
+        const prevVal =
+          prev && prev.source === 'manual' && !row.typeAgain ? prev.value_text.trim() : '';
         const prevComment = (prev?.comment ?? '').trim();
+        // Not typed again yet: the saved result stays, and the test cannot be signed until it is.
+        if (row.typeAgain && !curVal) continue;
 
         if (curVal !== prevVal || curComment !== prevComment) {
-          testChanged = true;
           entries.push({
             parameter_id: row.param.id,
             value_text: curVal || null,
@@ -829,7 +946,8 @@ export class LabResultEntryComponent implements OnInit, HasUnsavedChanges {
         }
       }
 
-      if (testChanged && entries.length > 0) {
+      // With no entries the API only works out the calculated results and flags again.
+      if (entries.length > 0 || view.recalculate) {
         items.push({
           catalog_item_id: test.catalog_item_id,
           expected_revision: test.revision,

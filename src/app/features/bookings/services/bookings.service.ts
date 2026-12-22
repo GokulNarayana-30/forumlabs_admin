@@ -44,8 +44,14 @@ export interface GetStaffOrdersOptions {
   to?: string;
   status?: string;
   search?: string;
+  /** Search in every date instead of the chosen ones: the newest bookings first, at most SEARCH_ALL_DATES_LIMIT. */
+  allDates?: boolean;
   assignedToMe?: boolean;
 }
+
+/** What the server answers at most for a search in every date, and the fewest letters it takes. */
+export const SEARCH_ALL_DATES_LIMIT = 100;
+export const SEARCH_ALL_DATES_MIN_LENGTH = 3;
 
 /** The canonical order statuses (apps/api/src/orders/rules/order-status.ts, OrderStatus). */
 export const ORDER_STATUS_LABELS = {
@@ -414,7 +420,10 @@ export class BookingsService {
         : { date: dateOrOptions, status, assignedToMe };
 
     const params: Record<string, string> = {};
-    if (opts.from && opts.to) {
+    const trimmedSearch = opts.search?.trim().slice(0, 80);
+    if (opts.allDates && trimmedSearch) {
+      // No date: the server then looks at every booking.
+    } else if (opts.from && opts.to) {
       params['from'] = opts.from;
       params['to'] = opts.to;
     } else {
@@ -423,7 +432,6 @@ export class BookingsService {
     if (opts.status && opts.status !== 'all') {
       params['status'] = opts.status;
     }
-    const trimmedSearch = opts.search?.trim().slice(0, 80);
     if (trimmedSearch) {
       params['search'] = trimmedSearch;
     }

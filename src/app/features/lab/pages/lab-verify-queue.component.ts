@@ -14,7 +14,7 @@ import {
   UiPatientCellComponent,
   UiStatusBadgeComponent,
 } from '../../../shared/ui';
-import { formatPatientAge } from '../domain/lab-domain';
+import { patientAgeText } from '../domain/lab-domain';
 import type {
   LabCallerSignStatus,
   LabVerifyQueueEntry,
@@ -212,7 +212,7 @@ import { LabResultsService } from '../services/lab-results.service';
                       <td data-label="Patient" [class]="tableStyles.td">
                         <ui-patient-cell
                           [name]="item.patient_name"
-                          [ageLabel]="formatAge(item.age_days)"
+                          [ageLabel]="ageText(item)"
                           [gender]="item.gender"
                           [patientCode]="item.patient_code"
                         />
@@ -326,6 +326,7 @@ import { LabResultsService } from '../services/lab-results.service';
 })
 export class LabVerifyQueueComponent implements OnInit {
   readonly tableStyles = UI_TABLE_STYLES;
+  readonly ageText = patientAgeText;
   private readonly resultsService = inject(LabResultsService);
   private readonly route = inject(ActivatedRoute, { optional: true });
   readonly staffState = inject(StaffStateService);
@@ -458,10 +459,6 @@ export class LabVerifyQueueComponent implements OnInit {
         this.loadingMore.set(false);
       }
     }
-  }
-
-  formatAge(ageDays: number): string {
-    return formatPatientAge(ageDays);
   }
 
   statusLabel(status: VerifyQueueStatus): string {

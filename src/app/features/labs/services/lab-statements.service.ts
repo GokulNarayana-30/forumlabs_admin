@@ -257,7 +257,7 @@ export class LabStatementsService {
 
   async respondToMyLabStatement(
     statementId: string,
-    input: { action: 'accept' | 'query'; note?: string },
+    input: { action: 'accept' | 'query'; note?: string; sent_at?: string },
   ): Promise<LabStatementDetailResult> {
     return firstValueFrom(
       this.api.post<LabStatementDetailResult>(

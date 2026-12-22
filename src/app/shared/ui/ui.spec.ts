@@ -229,7 +229,7 @@ describe('toast', () => {
               <td [class]="tableStyles.td">
                 <ui-patient-cell
                   name="Asha Nair"
-                  [ageDays]="12410"
+                  ageLabel="34 Y"
                   gender="female"
                   patientCode="PAT-101"
                 ></ui-patient-cell>

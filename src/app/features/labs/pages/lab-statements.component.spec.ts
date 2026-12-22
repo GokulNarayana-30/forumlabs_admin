@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { describe, expect, it, vi } from 'vitest';
+import { ApiClientError } from '../../../core/api/api-client.service';
 import { StaffStateService } from '../../../core/state/staff-state.service';
 import { LabStatementsService } from '../services/lab-statements.service';
 import { LabStatementsComponent } from './lab-statements.component';
@@ -208,7 +209,104 @@ describe('LabStatementsComponent (Round 4 Part B)', () => {
     expect(statementsServiceMock.respondToMyLabStatement).toHaveBeenCalledWith('stmt-1', {
       action: 'accept',
       note: undefined,
+      sent_at: sentStmt.sent_at,
     });
+  });
+
+  it('shows a partner lab what changed when its answer was for an older version (A4)', async () => {
+    const seen = makeSummary({ status: 'sent', closing_balance_paise: 100000 });
+    const now = makeSummary({
+      status: 'sent',
+      closing_balance_paise: 90000,
+      sent_at: '2026-12-02T09:00:00.000Z',
+    });
+    const detail = (statement: unknown) => ({
+      kind: 'lab_statement_detail',
+      statement,
+      lines: [],
+      adjustments: [],
+    });
+    const service = {
+      listMyLabStatements: vi
+        .fn()
+        .mockResolvedValue({ kind: 'lab_statements_list', labs: [seen.lab], statements: [seen] }),
+      getMyLabStatement: vi.fn().mockResolvedValue(detail(seen)),
+      respondToMyLabStatement: vi
+        .fn()
+        .mockRejectedValue(
+          new ApiClientError(
+            409,
+            'statement_changed',
+            'This statement was changed and sent again.',
+          ),
+        ),
+    };
+    await TestBed.configureTestingModule({
+      imports: [LabStatementsComponent],
+      providers: [
+        provideRouter([]),
+        { provide: LabStatementsService, useValue: service },
+        {
+          provide: StaffStateService,
+          useValue: { isPartnerLab: signal(true), currentUserId: signal('partner-admin-1') },
+        },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(LabStatementsComponent);
+    const component = fixture.componentInstance;
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await component.selectStatement('stmt-1');
+    service.getMyLabStatement.mockResolvedValue(detail(now));
+    component.partnerNoteInput = 'Agreed';
+    await component.respondAsPartner('accept');
+    fixture.detectChanges();
+    const text = () => (fixture.nativeElement as HTMLElement).textContent;
+    expect(text()).toContain('This statement was changed and sent again.');
+    expect(text()).toContain('900.00');
+    expect(component.partnerNoteInput).toBe('Agreed');
+
+    // Taken back and not sent again yet.
+    service.respondToMyLabStatement.mockRejectedValue(
+      new ApiClientError(404, 'not_found', 'Not found'),
+    );
+    service.getMyLabStatement.mockRejectedValue(new ApiClientError(404, 'not_found', 'Not found'));
+    await component.respondAsPartner('accept');
+    fixture.detectChanges();
+    expect(text()).toContain('Forum is changing this statement.');
+    expect(component.selectedDetail()).toBeNull();
+    expect(component.statements()).toEqual([]);
+  });
+
+  it('tells Finance that a change takes a statement back from the lab (A4)', async () => {
+    const service = { listStatements: vi.fn(), getStatement: vi.fn() };
+    await TestBed.configureTestingModule({
+      imports: [LabStatementsComponent],
+      providers: [
+        provideRouter([]),
+        { provide: LabStatementsService, useValue: service },
+        {
+          provide: StaffStateService,
+          useValue: { isPartnerLab: signal(false), currentUserId: signal('fin-1') },
+        },
+      ],
+    }).compileComponents();
+    service.listStatements.mockResolvedValue({ labs: [], statements: [] });
+    const fixture = TestBed.createComponent(LabStatementsComponent);
+    const shown: string[] = [];
+    for (const status of ['draft', 'sent', 'accepted', 'queried', 'approved', 'paid']) {
+      service.getStatement.mockResolvedValue({
+        kind: 'lab_statement_detail',
+        statement: makeSummary({ status }),
+        lines: [],
+        adjustments: [],
+      });
+      await fixture.componentInstance.selectStatement('stmt-1');
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+      if (el.querySelector('[data-testid="change-returns-to-draft"]')) shown.push(status);
+    }
+    expect(shown).toEqual(['sent', 'accepted']);
   });
 
   it('validates bank last 4 digits only on pay and displays masked ****4321 when paid', async () => {

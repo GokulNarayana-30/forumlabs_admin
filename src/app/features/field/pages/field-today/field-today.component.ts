@@ -195,7 +195,9 @@ export class FieldTodayComponent implements OnInit {
 
   canMarkOnTheWay(visit: FieldVisit): boolean {
     return (
-      Boolean(visit.accepted_at) && ['confirmed', 'phlebotomist_assigned'].includes(visit.status)
+      Boolean(visit.accepted_at) &&
+      (['confirmed', 'phlebotomist_assigned'].includes(visit.status) ||
+        visit.arrival_time_needed === true)
     );
   }
 

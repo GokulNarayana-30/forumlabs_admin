@@ -14,6 +14,7 @@ import {
   UiStatusBadgeComponent,
   UiTestNamesComponent,
 } from '../../../shared/ui';
+import { patientAgeText } from '../domain/lab-domain';
 import type { LabHomeResponse, LabWorklistEntry } from '../models/lab-results.models';
 import { LabResultsService } from '../services/lab-results.service';
 
@@ -198,7 +199,7 @@ import { LabResultsService } from '../services/lab-results.service';
                       <td data-label="Patient" [class]="tableStyles.td">
                         <ui-patient-cell
                           [name]="row.patient_name"
-                          [ageDays]="row.age_days"
+                          [ageLabel]="ageText(row)"
                           [gender]="row.gender"
                           [patientCode]="row.patient_code"
                         />
@@ -257,6 +258,7 @@ export class LabHomeComponent implements OnInit {
   private requestSeq = 0;
 
   readonly tableStyles = UI_TABLE_STYLES;
+  readonly ageText = patientAgeText;
   readonly loading = signal(true);
   readonly errorMessage = signal<string | null>(null);
   readonly home = signal<LabHomeResponse | null>(null);

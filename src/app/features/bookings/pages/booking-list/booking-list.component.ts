@@ -23,6 +23,8 @@ import {
   shiftDate,
   ORDER_STATUS_LABELS,
   OrderStatus,
+  SEARCH_ALL_DATES_LIMIT,
+  SEARCH_ALL_DATES_MIN_LENGTH,
   eventRefusalText,
   isRecorded,
   orderStatusLabel,
@@ -69,6 +71,13 @@ const SLOT_TIME = new Intl.DateTimeFormat('en-US', {
   timeZone: 'Asia/Kolkata',
 });
 
+const SLOT_DAY = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'short',
+  year: '2-digit',
+  timeZone: 'Asia/Kolkata',
+});
+
 @Component({
   selector: 'app-booking-list',
   standalone: true,
@@ -95,6 +104,16 @@ export class BookingListComponent implements OnInit {
   readonly fromDate = signal<string>(getIstTodayString());
   readonly toDate = signal<string>(getIstTodayString());
   readonly searchQuery = signal<string>('');
+  /** The search looks at every date, not only the chosen ones. */
+  readonly allDates = signal<boolean>(false);
+  /** The rows on the screen are not all of one day, so each one names its day. */
+  readonly showsDays = signal<boolean>(false);
+  /** The rows on the screen come from a search in every date. */
+  readonly showsAllDates = signal<boolean>(false);
+  /** The server gave as many rows as it ever does: older matches can be missing. */
+  readonly mayHaveMore = computed(
+    () => this.showsAllDates() && this.orders().length >= SEARCH_ALL_DATES_LIMIT,
+  );
   readonly selectedStatus = signal<string>('all');
   readonly orders = signal<StaffOrderListItemDto[]>([]);
   readonly isLoading = signal<boolean>(false);
@@ -145,7 +164,13 @@ export class BookingListComponent implements OnInit {
   }
 
   async loadOrders(): Promise<void> {
-    if (this.useDateRange()) {
+    const query = this.searchQuery().trim();
+    const everyDate = this.allDates() && query.length > 0;
+    if (everyDate && query.length < SEARCH_ALL_DATES_MIN_LENGTH) {
+      this.errorMessage.set('Type at least 3 letters or digits to search in all dates.');
+      return;
+    }
+    if (this.useDateRange() && !everyDate) {
       const from = this.fromDate();
       const to = this.toDate();
       if (!from || !to) {
@@ -168,9 +193,13 @@ export class BookingListComponent implements OnInit {
     this.isLoading.set(true);
     this.errorMessage.set('');
     try {
-      const query = this.searchQuery().trim();
-      const data =
-        this.useDateRange() || query.length > 0
+      const data = everyDate
+        ? await this.bookingsService.getOrders({
+            allDates: true,
+            status: this.selectedStatus(),
+            search: query,
+          })
+        : this.useDateRange() || query.length > 0
           ? await this.bookingsService.getOrders({
               date: this.useDateRange() ? undefined : this.selectedDate(),
               from: this.useDateRange() ? this.fromDate() : undefined,
@@ -180,6 +209,8 @@ export class BookingListComponent implements OnInit {
             })
           : await this.bookingsService.getOrders(this.selectedDate(), this.selectedStatus());
       this.orders.set(data);
+      this.showsAllDates.set(everyDate);
+      this.showsDays.set(everyDate || this.useDateRange());
     } catch (err: unknown) {
       const message = errorText(err, 'Failed to load bookings');
       this.errorMessage.set(message);
@@ -188,7 +219,14 @@ export class BookingListComponent implements OnInit {
     }
   }
 
+  async setAllDates(on: boolean): Promise<void> {
+    this.allDates.set(on);
+    // Without a search text the page keeps showing the chosen dates, so there is nothing new to load.
+    if (this.searchQuery().trim()) await this.loadOrders();
+  }
+
   async toggleDateRange(): Promise<void> {
+    this.allDates.set(false);
     const next = !this.useDateRange();
     this.useDateRange.set(next);
     if (next) {
@@ -270,26 +308,31 @@ export class BookingListComponent implements OnInit {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    const label = this.useDateRange()
-      ? `${this.fromDate()}_to_${this.toDate()}`
-      : this.selectedDate();
+    const label = this.showsAllDates()
+      ? 'search'
+      : this.useDateRange()
+        ? `${this.fromDate()}_to_${this.toDate()}`
+        : this.selectedDate();
     link.download = `forum-bookings-${label}.csv`;
     link.click();
     URL.revokeObjectURL(url);
   }
 
   async previousDay(): Promise<void> {
+    this.allDates.set(false);
     this.selectedDate.set(shiftDate(this.selectedDate(), -1));
     await this.loadOrders();
   }
 
   async nextDay(): Promise<void> {
+    this.allDates.set(false);
     this.selectedDate.set(shiftDate(this.selectedDate(), 1));
     await this.loadOrders();
   }
 
   async onDateChange(newDate: string): Promise<void> {
     if (newDate) {
+      this.allDates.set(false);
       this.selectedDate.set(newDate);
       await this.loadOrders();
     }
@@ -309,6 +352,11 @@ export class BookingListComponent implements OnInit {
     return from.half === to.half
       ? `${from.time} – ${to.time} ${to.half}`
       : `${from.time} ${from.half} – ${to.time} ${to.half}`;
+  }
+
+  /** The India day of the slot: "3 Nov 26". */
+  slotDay(slot: StaffOrderListItemDto['slot']): string {
+    return SLOT_DAY.format(new Date(slot.starts_at));
   }
 
   /** Whole rupees without ".00". */

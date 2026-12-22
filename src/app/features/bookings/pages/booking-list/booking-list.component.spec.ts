@@ -640,6 +640,68 @@ describe('BookingListComponent', () => {
     });
   });
 
+  describe('search in all dates (audit M11)', () => {
+    const find = (testId: string) => host().querySelector<HTMLElement>(`[data-testid="${testId}"]`);
+    const lastCall = () => mockBookingsService.getOrders.mock.calls.at(-1)![0];
+    const settle = async () => {
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+
+    beforeEach(settle);
+
+    it('offers all dates when the chosen day has no match, and then names the day of each booking', async () => {
+      expect(find('booking-day')).toBeNull();
+      mockBookingsService.getOrders.mockResolvedValue([]);
+      component.searchQuery.set('98765 43210');
+      await component.applyFilters();
+      fixture.detectChanges();
+      expect(lastCall()).toMatchObject({ date: component.selectedDate(), search: '98765 43210' });
+
+      mockBookingsService.getOrders.mockResolvedValue(mockOrders);
+      find('widen-search')!.click();
+      await settle();
+      expect(lastCall()).toEqual({ allDates: true, status: 'all', search: '98765 43210' });
+      expect(find('booking-day')!.textContent).toContain('19 Oct 26');
+      expect(find('all-dates-note')!.textContent).toContain('newest first');
+      expect(find('all-dates-note')!.textContent).not.toContain('Only the newest');
+    });
+
+    it('says when older matches can be missing, and when nothing matches on any date', async () => {
+      component.searchQuery.set('Asha');
+      mockBookingsService.getOrders.mockResolvedValue(
+        Array.from({ length: 100 }, (_, n) => ({ ...mockOrders[0], order_id: `order-${n}` })),
+      );
+      await component.setAllDates(true);
+      fixture.detectChanges();
+      expect(find('all-dates-note')!.textContent).toContain('Only the newest 100 are shown');
+
+      mockBookingsService.getOrders.mockResolvedValue([]);
+      await component.applyFilters();
+      fixture.detectChanges();
+      expect(host().textContent).toContain('No booking matches this search on any date.');
+      expect(find('widen-search')).toBeNull();
+    });
+
+    it('asks for more than two letters before it looks everywhere', async () => {
+      mockBookingsService.getOrders.mockClear();
+      component.searchQuery.set('As');
+      await component.setAllDates(true);
+      expect(mockBookingsService.getOrders).not.toHaveBeenCalled();
+      expect(component.errorMessage()).toContain('at least 3');
+    });
+
+    it('goes back to the day that staff choose', async () => {
+      component.searchQuery.set('Asha');
+      await component.setAllDates(true);
+      await component.nextDay();
+      expect(component.allDates()).toBe(false);
+      expect(lastCall()).toMatchObject({ date: component.selectedDate(), search: 'Asha' });
+      fixture.detectChanges();
+      expect(find('booking-day')).toBeNull();
+    });
+  });
+
   it('lets only dispatch assign a phlebotomist: support staff may look', () => {
     const open = { ...mockOrders[0]!, status: 'confirmed' };
     mockStaffState.hasRole.mockImplementation((...roles: string[]) =>

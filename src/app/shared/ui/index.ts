@@ -1,11 +1,7 @@
 export { UiButtonComponent } from './ui-button.component';
 export { UiCardComponent, UiCardHeaderComponent } from './ui-card.component';
 export { UiDialogComponent } from './ui-dialog.component';
-export {
-  UiPatientCellComponent,
-  formatShortAge,
-  formatShortGender,
-} from './ui-patient-cell.component';
+export { UiPatientCellComponent, formatShortGender } from './ui-patient-cell.component';
 export { UiStatCardComponent } from './ui-stat-card.component';
 export type { StatCardTone } from './ui-stat-card.component';
 export { UiStatusBadgeComponent, resolveStatusAppearance } from './ui-status-badge.component';

@@ -5,7 +5,12 @@ import { BehaviorSubject, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiClientError } from '../../../core/api/api-client.service';
 import { ToastService } from '../../../shared/ui/toast.service';
-import type { LabWorksheet } from '../models/lab-results.models';
+import type {
+  LabWorksheet,
+  LabWorksheetResult,
+  LabWorksheetTest,
+} from '../models/lab-results.models';
+import type { LabParameter } from '../models/lab-setup.models';
 import { LabResultsService } from '../services/lab-results.service';
 import { LabResultEntryComponent } from './lab-result-entry.component';
 
@@ -487,5 +492,190 @@ describe('LabResultEntryComponent (/lab/results/:orderId/:patientRowId)', () => 
     manualInputs[0]!.dispatchEvent(enterEv);
     expect(enterEv.defaultPrevented).toBe(true);
     expect(focusSpy).toHaveBeenCalledTimes(1);
+  });
+
+  describe('results against the setup of their test (audit 22 December, A1 and A2)', () => {
+    const [hb, doubled] = sampleWorksheet.tests[0]!.parameters as [LabParameter, LabParameter];
+    const tlc: LabParameter = { ...hb, id: 'p-tlc', code: 'CBC.TLC', name: 'TLC', ranges: [] };
+    const saved = (
+      parameter_id: string,
+      extra: Partial<LabWorksheetResult>,
+    ): LabWorksheetResult => ({
+      id: `r-${parameter_id}`,
+      parameter_id,
+      value_text: '13.5',
+      value_numeric: 13.5,
+      unit: 'g/dL',
+      flag: null,
+      reference_text: '-',
+      comment: null,
+      source: 'manual',
+      entered_by: 'lab-user-1',
+      entered_by_name: 'Lab Tech',
+      entered_at: '2026-12-10T06:00:00Z',
+      ...extra,
+    });
+
+    async function open(test: Partial<LabWorksheetTest>) {
+      const worksheet = structuredClone(sampleWorksheet);
+      worksheet.tests = [
+        { ...worksheet.tests[0]!, work_item_id: 'wi-1', status: 'entered', revision: 2, ...test },
+      ];
+      const saveResults = vi.fn().mockReturnValue(of({ kind: 'lab_results_saved', worksheet }));
+      const getWorksheet = vi.fn().mockReturnValue(of({ kind: 'lab_worksheet', worksheet }));
+      const paramMap = convertToParamMap({ orderId: 'ord-1', patientRowId: 'pat-1' });
+      await TestBed.configureTestingModule({
+        imports: [LabResultEntryComponent],
+        providers: [
+          provideRouter([]),
+          { provide: ActivatedRoute, useValue: { paramMap: of(paramMap), snapshot: { paramMap } } },
+          { provide: LabResultsService, useValue: { getWorksheet, saveResults } },
+          { provide: ToastService, useValue: { add: vi.fn(), items: signal([]) } },
+        ],
+      }).compileComponents();
+      const fixture = TestBed.createComponent(LabResultEntryComponent);
+      const settle = async () => {
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+      };
+      await settle();
+      const page = fixture.nativeElement as HTMLElement;
+      return {
+        cmp: fixture.componentInstance,
+        page,
+        settle,
+        saveResults,
+        saveButton: () =>
+          page.querySelector<HTMLButtonElement>('[data-testid="top-save-wrap"] button')!,
+        sentEntries: () => saveResults.mock.calls.at(-1)![2].items[0].entries,
+      };
+    }
+
+    it('says that a decimal comma cannot be read, and saves only the corrected number', async () => {
+      const t = await open({ parameters: [hb, doubled] });
+      t.cmp.setValue('test-cbc', 'p-hb', '13,5');
+      await t.settle();
+      expect(t.page.textContent).toContain('Use a point for decimals, such as 12.5.');
+      expect(t.page.querySelector('[aria-invalid="true"]')?.getAttribute('aria-label')).toBe(
+        'Haemoglobin',
+      );
+      expect(t.cmp.testViews()[0]!.rows[1]!.displayValue).toBe('');
+      expect(t.saveButton().disabled).toBe(true);
+      await t.cmp.save();
+      expect(t.saveResults).not.toHaveBeenCalled();
+
+      t.cmp.setValue('test-cbc', 'p-hb', '13.5');
+      await t.settle();
+      expect(t.page.textContent).not.toContain('Use a point for decimals');
+      expect(t.saveButton().disabled).toBe(false);
+      await t.cmp.save();
+      expect(t.sentEntries()).toEqual([
+        { parameter_id: 'p-hb', value_text: '13.5', comment: null },
+      ]);
+    });
+
+    it('offers to save a test again when its setup changed, without any typing', async () => {
+      const results = [
+        saved('p-hb', { flag: 'normal' }),
+        saved('p-calc', { value_text: '99', source: 'calculated' }),
+      ];
+      const same = await open({ parameters: [hb, doubled], results });
+      expect(same.saveButton().disabled).toBe(true);
+      expect(same.page.textContent).not.toContain('The setup of this test changed');
+      TestBed.resetTestingModule();
+
+      const t = await open({
+        parameters: [hb, doubled],
+        results,
+        outdated_parameter_codes: ['CBC.DOUBLE_HB'],
+      });
+      expect(t.page.textContent).toContain('The setup of this test changed');
+      expect(t.cmp.testViews()[0]!.rows[1]!.displayValue).toBe('27');
+      expect(t.cmp.canDeactivate()).toBe(true);
+      expect(t.saveButton().disabled).toBe(false);
+      await t.cmp.save();
+      expect(t.saveResults).toHaveBeenCalledWith('ord-1', 'pat-1', {
+        items: [{ catalog_item_id: 'test-cbc', expected_revision: 2, entries: [] }],
+      });
+    });
+
+    it('asks to type a result again when its unit changed, and never clears it by itself', async () => {
+      const t = await open({
+        parameters: [{ ...hb, unit: 'g/L' }, tlc],
+        results: [
+          saved('p-hb', { comment: 'Repeated' }),
+          saved('p-tlc', { value_text: '7000', value_numeric: 7000 }),
+        ],
+        outdated_parameter_codes: ['CBC.HB'],
+      });
+      const box = t.page.querySelector<HTMLInputElement>('input[aria-label="Haemoglobin"]')!;
+      const comment = () =>
+        t.page.querySelector<HTMLInputElement>('input[aria-label="Haemoglobin comment"]')!;
+      expect(box.value).toBe('');
+      expect(t.page.textContent?.replace(/\s+/g, ' ')).toContain(
+        'Saved as 13.5 g/dL. The unit changed: type the result again in g/L.',
+      );
+      expect(comment().disabled).toBe(true);
+      expect(t.saveButton().disabled).toBe(true);
+
+      // Another result of the same test can be saved in the meantime.
+      t.cmp.setValue('test-cbc', 'p-tlc', '7100');
+      await t.cmp.save();
+      expect(t.sentEntries()).toEqual([
+        { parameter_id: 'p-tlc', value_text: '7100', comment: null },
+      ]);
+
+      // The same digits count as a new result, because the unit is another one.
+      await t.settle();
+      t.cmp.setValue('test-cbc', 'p-hb', '13.5');
+      await t.settle();
+      expect(comment().disabled).toBe(false);
+      await t.cmp.save();
+      expect(t.sentEntries()).toEqual([
+        { parameter_id: 'p-hb', value_text: '13.5', comment: 'Repeated' },
+      ]);
+    });
+
+    it('shows a signed test as it was signed, whatever the setup says now', async () => {
+      const t = await open({
+        status: 'signed',
+        parameters: [hb, { ...doubled, formula: '{HB} * 5' }],
+        results: [
+          saved('p-hb', { value_text: '11', flag: 'normal', reference_text: '10 - 14 g/dL' }),
+          saved('p-calc', { value_text: '22', source: 'calculated', unit: 'old unit' }),
+        ],
+      });
+      const [first, second] = t.cmp.testViews()[0]!.rows;
+      expect(first).toMatchObject({
+        displayValue: '11',
+        flag: 'normal',
+        referenceText: '10 - 14 g/dL',
+      });
+      expect(second).toMatchObject({ displayValue: '22', unit: 'old unit', referenceText: null });
+      expect(t.page.textContent).not.toContain('The unit changed');
+      expect(t.saveButton().disabled).toBe(true);
+    });
+
+    it('shows a switched-off result that will be printed, and lets the lab only remove it', async () => {
+      const t = await open({
+        parameters: [{ ...hb, active: false }, tlc],
+        results: [saved('p-hb', { flag: 'low' }), saved('p-tlc', { value_text: '7000' })],
+      });
+      const box = t.page.querySelector<HTMLInputElement>(
+        'input[aria-label="Haemoglobin (switched off)"]',
+      )!;
+      expect(box.value).toBe('13.5');
+      expect(box.readOnly).toBe(true);
+      expect(t.page.textContent).toContain('this saved result is still printed');
+      expect(t.cmp.testViews()[0]!.rows[0]!.flag).toBe('low');
+
+      t.page
+        .querySelector<HTMLButtonElement>('button[aria-label="Remove the result of Haemoglobin"]')!
+        .click();
+      await t.settle();
+      await t.cmp.save();
+      expect(t.sentEntries()).toEqual([{ parameter_id: 'p-hb', value_text: null, comment: null }]);
+    });
   });
 });

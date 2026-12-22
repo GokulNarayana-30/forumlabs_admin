@@ -96,6 +96,9 @@ export class FieldSummaryComponent implements OnInit {
       );
       await this.loadSummary();
     } catch (err: unknown) {
+      // The list may have changed since it was loaded: show what can still be handed over.
+      this.showConfirmHandover.set(false);
+      await this.loadSummary();
       this.errorMessage.set(errorText(err, 'Failed to handover sample tubes'));
     } finally {
       this.isSubmitting.set(false);

@@ -75,6 +75,16 @@ describe('BookingsService', () => {
       expect(calledParams?.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(calledParams?.status).toBeUndefined(); // 'all' omits status filter
     });
+
+    it('sends no date for a search in all dates, and today when there is nothing to search for (audit M11)', async () => {
+      mockApiClient.get.mockReturnValue(of([]));
+      const params = async (search: string) => {
+        await service.getOrders({ allDates: true, date: '2026-10-19', search, status: 'all' });
+        return mockApiClient.get.mock.calls.at(-1)![1].params;
+      };
+      expect(await params(' 98765 43210 ')).toEqual({ search: '98765 43210' });
+      expect(await params('  ')).toEqual({ date: '2026-10-19' });
+    });
   });
 
   describe('getOrderDetail', () => {

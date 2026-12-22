@@ -64,6 +64,8 @@ export interface FieldVisit {
   tests: FieldVisitTest[];
   attempt: number;
   accepted_at: string | null;
+  /** The visit was taken over on the way: this phlebotomist has not sent an arrival time yet. */
+  arrival_time_needed?: boolean;
   tubes: StaffTube[];
 }
 

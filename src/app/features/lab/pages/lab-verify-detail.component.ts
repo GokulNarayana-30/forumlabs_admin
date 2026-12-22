@@ -23,7 +23,7 @@ import {
   UiDialogComponent,
   UiStatusBadgeComponent,
 } from '../../../shared/ui';
-import { formatPatientAge, type LabResultFlag } from '../domain/lab-domain';
+import { patientAgeText, type LabResultFlag } from '../domain/lab-domain';
 import type { HasUnsavedChanges } from '../guards/unsaved-ranges.guard';
 import type {
   LabWorksheet,
@@ -53,6 +53,12 @@ function flagDisplay(flag: LabResultFlag | null): { text: string; severity: stri
   }
 }
 
+/** The setup of the test changed after these results were saved, so they are not signed as they are. */
+function outdatedResultsMessage(codes: readonly string[]): string {
+  const which = codes.length > 0 ? ` (${codes.join(', ')})` : '';
+  return `Some results do not match the current setup of the test${which}. Open Result entry, check them and save them again.`;
+}
+
 @Component({
   selector: 'app-lab-verify-detail',
   standalone: true,
@@ -79,7 +85,7 @@ function flagDisplay(flag: LabResultFlag | null): { text: string; severity: stri
           @if (worksheet(); as ws) {
             <h1 class="font-bold text-surface-900">{{ ws.patient.name }} · {{ ws.booking_ref }}</h1>
             <p class="mt-1 font-mono text-xs text-surface-600">
-              {{ ws.patient.patient_code }} · {{ formatAge(ws.patient.age_days) }} ·
+              {{ ws.patient.patient_code }} · {{ ageText(ws.patient) }} ·
               {{ ws.patient.gender }}
               @if (ws.current_attempt > 1) {
                 <span> · Attempt {{ ws.current_attempt }}</span>
@@ -436,6 +442,12 @@ function flagDisplay(flag: LabResultFlag | null): { text: string; severity: stri
                             @if (param.formula !== null) {
                               <ui-status-badge status="calculated" />
                             }
+                            @if (!param.active && test.status !== 'signed') {
+                              <ui-status-badge status="draft" label="Switched off" />
+                              <span class="text-xs text-surface-600"
+                                >Its saved result is still printed on the report.</span
+                              >
+                            }
                           </div>
                         </td>
                         <td [class]="tableStyles.td + ' font-mono text-sm text-surface-900'">
@@ -684,6 +696,7 @@ export class LabVerifyDetailComponent implements OnInit, HasUnsavedChanges {
   private readonly toast = inject(ToastService);
   readonly staffState = inject(StaffStateService);
   readonly tableStyles = UI_TABLE_STYLES;
+  readonly ageText = patientAgeText;
 
   readonly loading = signal(true);
   readonly loadError = signal<string | null>(null);
@@ -833,6 +846,8 @@ export class LabVerifyDetailComponent implements OnInit, HasUnsavedChanges {
     if (test.results.some((r) => r.source === 'manual' && r.entered_by === this.currentUserId())) {
       return 'You entered manual results on this test (four-eyes rule).';
     }
+    const outdated = test.outdated_parameter_codes ?? [];
+    if (outdated.length > 0) return outdatedResultsMessage(outdated);
     return null;
   }
 
@@ -986,6 +1001,9 @@ export class LabVerifyDetailComponent implements OnInit, HasUnsavedChanges {
             ? `Unapproved parameters cannot be signed: ${codes}`
             : 'All parameters must have approved ranges before signing.',
         );
+      } else if (err instanceof ApiClientError && err.code === 'results_outdated') {
+        const codes = err.details?.['parameter_codes'];
+        this.actionError.set(outdatedResultsMessage(Array.isArray(codes) ? codes : []));
       } else if (err instanceof ApiClientError && err.code === 'unsupported_pdf_text') {
         const field = typeof err.details?.['field'] === 'string' ? err.details['field'] : '';
         this.actionError.set(
@@ -1087,10 +1105,6 @@ export class LabVerifyDetailComponent implements OnInit, HasUnsavedChanges {
 
   flagInfo(flag: LabResultFlag | null): { text: string; severity: string } {
     return flagDisplay(flag);
-  }
-
-  formatAge(ageDays: number): string {
-    return formatPatientAge(ageDays);
   }
 
   private currentUserId(): string | null {

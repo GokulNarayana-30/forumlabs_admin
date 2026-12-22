@@ -15,7 +15,7 @@ import {
   UiStatusBadgeComponent,
   UiTestNamesComponent,
 } from '../../../shared/ui';
-import { formatPatientAge } from '../domain/lab-domain';
+import { patientAgeText } from '../domain/lab-domain';
 import type {
   LabWorklistEntry,
   WorklistFilterStatus,
@@ -163,7 +163,7 @@ import { LabResultsService } from '../services/lab-results.service';
                       <td data-label="Patient" [class]="tableStyles.td">
                         <ui-patient-cell
                           [name]="item.patient_name"
-                          [ageLabel]="formatAge(item.age_days)"
+                          [ageLabel]="ageText(item)"
                           [gender]="item.gender"
                           [patientCode]="item.patient_code"
                         />
@@ -250,6 +250,7 @@ import { LabResultsService } from '../services/lab-results.service';
 })
 export class LabResultsQueueComponent implements OnInit {
   readonly tableStyles = UI_TABLE_STYLES;
+  readonly ageText = patientAgeText;
   private readonly resultsService = inject(LabResultsService);
   private readonly staffState = inject(StaffStateService, { optional: true });
   private readonly route = inject(ActivatedRoute, { optional: true });
@@ -356,10 +357,6 @@ export class LabResultsQueueComponent implements OnInit {
   displayTestNames(item: LabWorklistEntry): string[] {
     const names = item.test_names ?? [];
     return names.length > 0 ? names : (item.not_set_up_test_names ?? []);
-  }
-
-  formatAge(ageDays: number): string {
-    return formatPatientAge(ageDays);
   }
 
   statusLabel(status: WorklistStatus): string {

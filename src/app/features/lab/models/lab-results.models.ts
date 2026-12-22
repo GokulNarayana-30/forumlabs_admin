@@ -14,6 +14,7 @@ export interface LabWorklistEntry {
   patient_name: string;
   gender: string;
   date_of_birth?: string | null;
+  /** An older API sends it to partner labs only. */
   patient_age?: string;
   age_days: number;
   current_attempt: number;
@@ -104,8 +105,11 @@ export interface LabWorksheetTest {
   signed_report_id: string | null;
   signed_report_version: number | null;
   corrections: LabWorkItemCorrection[];
+  /** The active parameters, and any switched-off one that still has a saved result (it is printed). */
   parameters: LabParameter[];
   results: LabWorksheetResult[];
+  /** Unsigned results that no longer match the setup of the test. An older API does not send it. */
+  outdated_parameter_codes?: string[];
 }
 
 export interface LabMissingItemLine {
@@ -213,6 +217,7 @@ export interface LabVerifyQueueEntry {
   patient_name: string;
   gender: string;
   date_of_birth?: string | null;
+  /** An older API sends it to partner labs only. */
   patient_age?: string;
   age_days: number;
   current_attempt: number;

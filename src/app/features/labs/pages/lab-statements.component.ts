@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ApiClientError } from '../../../core/api/api-client.service';
 import { errorText } from '../../../core/api/error-text';
 import { StaffStateService } from '../../../core/state/staff-state.service';
 import { UiStatCardComponent } from '../../../shared/ui';
@@ -802,6 +803,12 @@ export function parseSignedRupeesInputToPaise(raw: string): number | null {
                 <div class="text-xs font-semibold text-surface-800">
                   Manual adjustments ({{ d.adjustments.length }})
                 </div>
+                @if (!isPartnerScope() && isWithLab(d.statement)) {
+                  <p data-testid="change-returns-to-draft" class="text-[11px] text-amber-800">
+                    The lab already has this statement. If you change an amount, it becomes a draft
+                    again: send it again so that the lab can accept the new total.
+                  </p>
+                }
 
                 @if (d.adjustments.length > 0) {
                   <div class="divide-y divide-surface-200 rounded-xl border border-surface-200">
@@ -942,6 +949,11 @@ export class LabStatementsComponent implements OnInit, OnDestroy {
 
   canEditDraft(s: LabStatementSummaryDto): boolean {
     return s.status !== 'approved' && s.status !== 'paid';
+  }
+
+  /** Changing it now takes it back from the lab. */
+  isWithLab(s: LabStatementSummaryDto): boolean {
+    return s.status === 'sent' || s.status === 'accepted';
   }
 
   canOverrideSentStatement(s: LabStatementSummaryDto): boolean {
@@ -1218,17 +1230,34 @@ export class LabStatementsComponent implements OnInit, OnDestroy {
   }
 
   async respondAsPartner(action: 'accept' | 'query'): Promise<void> {
-    const id = this.selectedDetail()?.statement?.id;
-    if (!id) return;
-    await this.runMutation(
+    const s = this.selectedDetail()?.statement;
+    if (!s) return;
+    const answered = await this.runMutation(
       () =>
-        this.statementsService.respondToMyLabStatement(id, {
+        this.statementsService.respondToMyLabStatement(s.id, {
           action,
           note: this.partnerNoteInput.trim() || undefined,
+          sent_at: s.sent_at ?? undefined,
         }),
       'Failed to submit response',
     );
-    this.partnerNoteInput = '';
+    if (answered) this.partnerNoteInput = '';
+    else await this.showCurrentStatement(s.id);
+  }
+
+  /** After a refused answer: what the lab has now, under the reason. A statement Forum took back is gone until resent. */
+  private async showCurrentStatement(statementId: string): Promise<void> {
+    try {
+      const detail = await this.statementsService.getMyLabStatement(statementId);
+      if (!this.destroyed) this.applyDetail(detail);
+    } catch (err: unknown) {
+      if (this.destroyed || !(err instanceof ApiClientError) || err.status !== 404) return;
+      this.selectedDetail.set(null);
+      this.statements.update((rows) => rows.filter((r) => r.id !== statementId));
+      this.errorMessage.set(
+        'Forum is changing this statement. It comes back here when it is sent again.',
+      );
+    }
   }
 
   async downloadFile(kind: 'pdf' | 'xlsx'): Promise<void> {
@@ -1263,14 +1292,16 @@ export class LabStatementsComponent implements OnInit, OnDestroy {
   private async runMutation(
     fn: () => Promise<LabStatementDetailResult>,
     fallback: string,
-  ): Promise<void> {
+  ): Promise<boolean> {
     this.submitting.set(true);
     this.errorMessage.set('');
     try {
       const detail = await fn();
       if (!this.destroyed) this.applyDetail(detail);
+      return true;
     } catch (err: unknown) {
       if (!this.destroyed) this.errorMessage.set(errorText(err, fallback));
+      return false;
     } finally {
       if (!this.destroyed) this.submitting.set(false);
     }

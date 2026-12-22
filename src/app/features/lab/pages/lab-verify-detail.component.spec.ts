@@ -663,4 +663,51 @@ describe('LabVerifyDetailComponent (/lab/verify/:orderId/:patientRowId)', () => 
 
     expect(rows[1]!.textContent).toContain('Calculated');
   });
+
+  it('A1: does not sign results that no longer match the setup, and says what to do', async () => {
+    const outdated = makeWorksheet();
+    outdated.tests[0]!.outdated_parameter_codes = ['CBC.HB'];
+    const { fixture, comp } = setup({ worksheet: outdated });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(comp.signDisabledReason(outdated.tests[0]!)).toContain('(CBC.HB). Open Result entry');
+    expect(comp.canSignAll()).toBe(false);
+    expect(fixture.nativeElement.textContent).toContain(
+      'do not match the current setup of the test (CBC.HB)',
+    );
+  });
+
+  it('A1: explains it when the setup changed while the page was open', async () => {
+    const signResults = vi.fn().mockReturnValue(
+      throwError(
+        () =>
+          new ApiClientError(409, 'results_outdated', 'Some results do not match.', {
+            parameter_codes: ['CBC.HB'],
+          }),
+      ),
+    );
+    const { fixture, comp } = setup({
+      worksheet: makeWorksheet(),
+      serviceOverrides: { signResults },
+    });
+    await fixture.whenStable();
+    await comp.signTests(comp.eligibleTests());
+    fixture.detectChanges();
+    expect(signResults).toHaveBeenCalledTimes(1);
+    expect(comp.actionError()).toContain('(CBC.HB). Open Result entry, check them and save them');
+    expect(fixture.nativeElement.textContent).toContain('Reload worksheet');
+  });
+
+  it('shows a switched-off result to the signer, because it is printed on the report', async () => {
+    const ws = makeWorksheet();
+    ws.tests[0]!.parameters[0]!.active = false;
+    ws.tests[0]!.parameters[0]!.ranges_status = 'unverified';
+    const { fixture, comp } = setup({ worksheet: ws });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('13.2');
+    expect(text).toContain('Its saved result is still printed on the report.');
+    expect(comp.signDisabledReason(ws.tests[0]!)).toBeNull();
+  });
 });

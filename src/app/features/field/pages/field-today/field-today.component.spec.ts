@@ -432,6 +432,15 @@ describe('FieldTodayComponent', () => {
     });
   });
 
+  it('offers "on the way" again to a phlebotomist who took the visit over under way', () => {
+    const visit: FieldVisit = { ...mockVisits[0], status: 'on_the_way' };
+    expect(component.canMarkOnTheWay(visit)).toBe(false);
+    expect(component.canMarkOnTheWay({ ...visit, arrival_time_needed: true })).toBe(true);
+    expect(
+      component.canMarkOnTheWay({ ...visit, arrival_time_needed: true, accepted_at: null }),
+    ).toBe(false);
+  });
+
   describe('FieldSummaryComponent', () => {
     it('renders daily summary metrics and performs handover confirmation and submission', async () => {
       mockFieldService.handoverTubes.mockResolvedValue({
@@ -472,6 +481,26 @@ describe('FieldTodayComponent', () => {
       await summaryComp.submitHandover();
       expect(mockFieldService.handoverTubes).toHaveBeenCalledWith(['FLT-1111-2222']);
       expect(summaryComp.successMessage()).toContain('handed over 1 tube(s)');
+    });
+
+    it('loads the list again after a refused handover and keeps the reason on the screen', async () => {
+      const reason = 'This tube cannot be handed over now: FLT-1111-2222. Load the list again.';
+      mockFieldService.handoverTubes.mockRejectedValue(
+        new ApiClientError(409, 'tube_state_conflict', reason),
+      );
+      const { FieldSummaryComponent } = await import('../../field-summary.component');
+      const summaryFixture = TestBed.createComponent(FieldSummaryComponent);
+      const summaryComp = summaryFixture.componentInstance;
+      summaryFixture.detectChanges();
+      await summaryFixture.whenStable();
+      const loads = mockFieldService.getFieldSummary.mock.calls.length;
+
+      summaryComp.confirmHandover();
+      await summaryComp.submitHandover();
+      summaryFixture.detectChanges();
+      expect(mockFieldService.getFieldSummary).toHaveBeenCalledTimes(loads + 1);
+      expect(summaryComp.showConfirmHandover()).toBe(false);
+      expect((summaryFixture.nativeElement as HTMLElement).textContent).toContain(reason);
     });
   });
 });

@@ -61,7 +61,9 @@ export type ParsedResultValue =
   | { kind: 'greater'; value: number }
   | { kind: 'text' };
 
-const NUM = String.raw`(?:\d+(?:\.\d*)?|\.\d+)`;
+/** A comma is a thousands mark only: 1,250 or 1,234,567, or the Indian 1,20,000. */
+const GROUPED = String.raw`(?:[1-9]\d{0,2}(?:,\d{3})+|[1-9]\d?(?:,\d{2})+,\d{3})`;
+const NUM = String.raw`(?:(?:${GROUPED}|\d+)(?:\.\d*)?|\.\d+)`;
 const PLAIN_NUMBER = new RegExp(`^[-+]?${NUM}$`);
 const COMPARATOR = new RegExp(`^(<=|>=|≤|≥|<|>)\\s*(${NUM})$`);
 const BETWEEN = new RegExp(`^(${NUM})\\s*(?:-|–|—|to)\\s*(${NUM})$`, 'i');
@@ -76,26 +78,41 @@ const TOO_MANY = new Set([
   'too numerous to count',
 ]);
 
+/** The number of a text that matched NUM. */
+function toNumber(text: string): number {
+  return Number(text.replace(/,/g, ''));
+}
+
+/** Reads a typed result. A decimal comma is not a number: "12,5" is `text`, never 125. */
 export function parseResultValue(valueText: string): ParsedResultValue {
-  const text = valueText.trim().replace(/(\d),(?=\d)/g, '$1');
-  if (PLAIN_NUMBER.test(text)) return { kind: 'number', value: Number(text) };
+  const text = valueText.trim();
+  if (PLAIN_NUMBER.test(text)) return { kind: 'number', value: toNumber(text) };
   const comparator = text.match(COMPARATOR);
   if (comparator) {
-    const value = Number(comparator[2]);
+    const value = toNumber(comparator[2]!);
     return comparator[1]!.includes('<') || comparator[1] === '≤'
       ? { kind: 'less', value }
       : { kind: 'greater', value };
   }
   const between = text.match(BETWEEN);
   if (between) {
-    const a = Number(between[1]);
-    const b = Number(between[2]);
+    const a = toNumber(between[1]!);
+    const b = toNumber(between[2]!);
     return { kind: 'between', low: Math.min(a, b), high: Math.max(a, b) };
   }
   const word = text.toLowerCase();
   if (NONE_SEEN.has(word)) return { kind: 'number', value: 0 };
   if (TOO_MANY.has(word)) return { kind: 'greater', value: Number.POSITIVE_INFINITY };
   return { kind: 'text' };
+}
+
+/** Only digits, dots, commas and spaces, with a sign or comparator before them or a second number after a dash. */
+const NUMBER_LIKE = /^[-+<>=≤≥]*[\d.,\s]+(?:(?:-|–|—|to)[\d.,\s]*)?$/i;
+
+/** A number typed in a way that cannot be read, such as "12,5" or "12..5". The API refuses it. */
+export function isUnreadableNumber(valueText: string): boolean {
+  const text = valueText.trim();
+  return /\d/.test(text) && NUMBER_LIKE.test(text) && parseResultValue(text).kind === 'text';
 }
 
 function hasNumericLimits(range: ReferenceRangeInput): boolean {
@@ -371,7 +388,13 @@ export function patientAgeDaysIst(dateOfBirth: string, at: string | Date): numbe
   return Math.max(0, Math.round((atUtcMs - dobUtcMs) / DAY_MS));
 }
 
-export function formatPatientAge(ageDays: number): string {
+/** The age that the API counted from the birthday, as printed on the report. */
+export function patientAgeText(patient: { patient_age?: string; age_days: number }): string {
+  return patient.patient_age ?? roughAge(patient.age_days);
+}
+
+/** Only for an older API that sends no `patient_age`: it can be a year too high in the last two weeks before a birthday. */
+function roughAge(ageDays: number): string {
   if (ageDays < 30) return `${Math.max(0, ageDays)} D`;
   if (ageDays < 365) return `${Math.max(1, Math.floor(ageDays / 30))} M`;
   return `${Math.floor(ageDays / 365)} Y`;
