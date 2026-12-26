@@ -8,21 +8,7 @@
       </p>
     </div>
     <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Period">
-      @for (p of periods; track p.id) {
-        <button
-          type="button"
-          (click)="choose(p.id)"
-          [attr.aria-pressed]="period() === p.id"
-          [class]="
-            'inline-flex items-center rounded-full border px-4 py-2 text-xs font-medium ' +
-            (period() === p.id
-              ? 'border-primary-600 bg-primary-50 text-primary-800'
-              : 'border-surface-300 bg-surface-0 text-surface-700 hover:bg-surface-50')
-          "
-        >
-          {{ p.label }}
-        </button>
-      }
+      <app-work-period-buttons [period]="period()" (chosen)="choose($event)" />
       <button
         type="button"
         (click)="load()"
@@ -52,18 +38,15 @@
   }
 
   @if (work(); as w) {
-    @if (!w.lab_place_known) {
+    @if (!w.lab_place_known && canSetUp()) {
       <div
         data-testid="lab-place-missing"
-        class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"
+        class="rounded-xl border border-surface-200 bg-surface-0 p-4 text-sm text-surface-700"
       >
-        The lab has no place on the map, so nobody can start duty there by themselves. Every start
-        and end comes here as a request.
-        @if (canSetUp()) {
-          <a routerLink="/labs" class="font-semibold underline">Add its Google Maps link</a>
-        } @else {
-          A super admin can set it under Labs.
-        }
+        The lab has no place on the map, so nobody sees how far from it duty starts and ends.
+        <a routerLink="/labs" class="font-semibold text-primary-700 underline"
+          >Add its Google Maps link</a
+        >
       </div>
     }
 
@@ -86,7 +69,9 @@
                   {{ r.at | date: 'EEE d MMM, h:mm a' : '+0530' }}
                 </div>
                 <div class="text-xs text-surface-600">{{ placeText(r) }}</div>
-                <div class="text-xs text-surface-600">{{ reasonText(r) }}</div>
+                @if (reasonText(r); as reason) {
+                  <div class="text-xs text-surface-600">{{ reason }}</div>
+                }
                 @if (r.is_mocked) {
                   <ui-tag class="mt-1" severity="danger" value="Made-up location on the phone" />
                 }
@@ -189,7 +174,7 @@
                       >
                       @if (money.own_upi_paise > 0) {
                         <span class="block text-surface-600"
-                          >{{ inr(money.own_upi_paise) }} on the own UPI</span
+                          >{{ inr(money.own_upi_paise) }} on their own UPI</span
                         >
                       }
                     } @else {
@@ -212,7 +197,7 @@
                   </td>
                 </tr>
                 @if (open) {
-                  <tr role="row" data-testid="work-days">
+                  <tr role="row" data-testid="work-days" class="col-span-full">
                     <td role="cell" colspan="8" class="col-span-full bg-surface-50 px-4 py-3">
                       <h3 class="mb-2 font-semibold text-surface-900">
                         Duty times of {{ p.member.display_name }}
@@ -236,6 +221,13 @@
                                 <span class="text-surface-600">no accepted start</span>
                               }
                             </div>
+                            <div class="mt-1 text-surface-700">
+                              @if (day.first_visit_at) {
+                                First visit {{ day.first_visit_at | date: 'h:mm a' : '+0530' }}
+                              } @else {
+                                No visit recorded
+                              }
+                            </div>
                             @for (mark of day.marks; track mark.mark_id) {
                               <div
                                 class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-surface-700"
@@ -243,7 +235,7 @@
                                 <span
                                   >{{ mark.kind === 'start' ? 'Start' : 'End' }}
                                   {{ mark.at | date: 'h:mm a' : '+0530' }}: {{ placeText(mark)
-                                  }}{{ mark.ask_reason ? '. ' + reasonText(mark) : '' }}</span
+                                  }}{{ reasonText(mark) ? '. ' + reasonText(mark) : '' }}</span
                                 >
                                 @if (mark.is_mocked) {
                                   <ui-tag severity="danger" value="Made-up location on the phone" />
@@ -265,7 +257,7 @@
                                     />
                                   }
                                 }
-                                @if (canDecide() && mark.state !== 'at_lab') {
+                                @if (canDecide() && mark.ask_reason) {
                                   @if (mark.state !== 'approved') {
                                     <button
                                       type="button"
@@ -308,19 +300,6 @@
         class="space-y-4 rounded-2xl border border-surface-200 bg-surface-0 p-4 shadow-sm"
       >
         <h2 class="text-xs font-semibold uppercase tracking-wider text-surface-700">Settings</h2>
-        <label class="block text-xs font-medium text-surface-700">
-          Duty starts and ends within this many metres of the lab
-          <input
-            type="number"
-            name="radius"
-            min="50"
-            max="2000"
-            step="10"
-            [ngModel]="radius()"
-            (ngModelChange)="radius.set($event)"
-            class="mt-1 block w-32 rounded-lg border border-surface-300 bg-surface-0 px-3 py-2 text-sm text-surface-900"
-          />
-        </label>
         <label class="block text-xs font-medium text-surface-700">
           Warn the office when somebody has more than this many rupees to hand in
           <input

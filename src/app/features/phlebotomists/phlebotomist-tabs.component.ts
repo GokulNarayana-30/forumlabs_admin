@@ -2,7 +2,7 @@ import { Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { StaffStateService } from '../../core/state/staff-state.service';
 
-/** The two pages about phlebotomists. Only finance has the second one, so nobody else sees tabs. */
+/** The pages about phlebotomists. Only finance has more than the first, so nobody else sees tabs. */
 @Component({
   selector: 'app-phlebotomist-tabs',
   standalone: true,
@@ -29,6 +29,7 @@ export class PhlebotomistTabsComponent {
   protected readonly staff = inject(StaffStateService);
   protected readonly tabs = [
     { path: '/phlebotomists', label: 'Work and duty' },
+    { path: '/phlebotomists/settlement', label: 'Settlement' },
     { path: '/phlebotomists/pay', label: 'Extra pay' },
   ];
 }

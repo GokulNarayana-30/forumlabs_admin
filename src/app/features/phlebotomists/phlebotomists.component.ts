@@ -15,22 +15,29 @@ import {
   PhlebotomistsService,
 } from './phlebotomists.service';
 import { typedPaise } from './typed-paise';
-import { WORK_PERIODS, WorkPeriod, periodRange } from './work-period';
+import { WorkPeriod, periodRange } from './work-period';
+import { WorkPeriodButtonsComponent } from './work-period-buttons.component';
 
 const UPI_ID = /^[A-Za-z0-9._-]{2,64}@[A-Za-z][A-Za-z0-9.]{1,31}$/;
 
-/** What the phlebotomists did, who is on duty, who has money to hand in, and who asked about duty away from the lab. */
+/** What the phlebotomists did, who is on duty, who has money to hand in, and which starts and ends wait for the office. */
 @Component({
   selector: 'app-phlebotomists',
   standalone: true,
-  imports: [DatePipe, FormsModule, PhlebotomistTabsComponent, RouterLink, UiTagComponent],
+  imports: [
+    DatePipe,
+    FormsModule,
+    PhlebotomistTabsComponent,
+    RouterLink,
+    UiTagComponent,
+    WorkPeriodButtonsComponent,
+  ],
   templateUrl: './phlebotomists.component.html',
 })
 export class PhlebotomistsComponent implements OnInit {
   private readonly service = inject(PhlebotomistsService);
   private readonly staff = inject(StaffStateService);
 
-  readonly periods = WORK_PERIODS;
   readonly period = signal<WorkPeriod>('today');
   readonly work = signal<PhlebotomistWorkResult | null>(null);
   readonly isLoading = signal(false);
@@ -40,7 +47,6 @@ export class PhlebotomistsComponent implements OnInit {
   readonly openMember = signal<string | null>(null);
   readonly isSaving = signal(false);
   /** The settings as they are typed. */
-  readonly radius = signal<number | null>(null);
   readonly cashLimit = signal('');
   readonly upiId = signal('');
 
@@ -66,7 +72,6 @@ export class PhlebotomistsComponent implements OnInit {
       const work = await this.service.getWork(from, to);
       if (generation !== this.generation) return;
       this.work.set(work);
-      this.radius.set(work.duty_radius_m);
       this.cashLimit.set(work.cash_limit_paise === null ? '' : String(work.cash_limit_paise / 100));
       this.upiId.set(work.forum_upi_id ?? '');
     } catch (err: unknown) {
@@ -110,7 +115,6 @@ export class PhlebotomistsComponent implements OnInit {
     }
     // Only what is new, so the log says what somebody changed.
     const change: Partial<PhlebotomistSettings> = {
-      ...(typed.duty_radius_m !== saved.duty_radius_m && { duty_radius_m: typed.duty_radius_m }),
       ...(typed.cash_limit_paise !== saved.cash_limit_paise && {
         cash_limit_paise: typed.cash_limit_paise,
       }),
@@ -128,16 +132,13 @@ export class PhlebotomistsComponent implements OnInit {
 
   /** What the form says, or what is wrong with it. The server has the same limits. */
   private typedSettings(): PhlebotomistSettings | string {
-    const metres = Number(this.radius());
     const limit = this.cashLimit().trim() === '' ? null : typedPaise(this.cashLimit());
     const upiId = this.upiId().trim() || null;
-    if (!Number.isInteger(metres) || metres < 50 || metres > 2000)
-      return 'Enter a distance from 50 to 2000 metres.';
     if (limit !== null && !(limit >= 10_000 && limit <= 100_000_000))
       return 'Enter a limit from 100 to 10,00,000 rupees. Leave it empty for no warning.';
     if (upiId !== null && !UPI_ID.test(upiId))
       return "Enter Forum's UPI ID as it is in the UPI app, for example name@bank.";
-    return { duty_radius_m: metres, cash_limit_paise: limit, forum_upi_id: upiId };
+    return { cash_limit_paise: limit, forum_upi_id: upiId };
   }
 
   private async save(action: () => Promise<void>, failed: string): Promise<void> {

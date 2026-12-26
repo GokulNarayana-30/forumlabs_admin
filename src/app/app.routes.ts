@@ -78,6 +78,15 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'phlebotomists/settlement',
+        canActivate: [roleGuard],
+        data: { roles: ['finance'] },
+        loadComponent: () =>
+          import('./features/phlebotomists/phlebotomist-settlement.component').then(
+            (m) => m.PhlebotomistSettlementComponent,
+          ),
+      },
+      {
         path: 'phlebotomists/pay',
         canActivate: [roleGuard],
         data: { roles: ['finance'] },

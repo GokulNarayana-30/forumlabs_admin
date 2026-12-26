@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 import {
   CashCloseDailyComponent,
@@ -21,6 +22,8 @@ describe('CashCloseDailyComponent', () => {
   let component: CashCloseDailyComponent;
   let fixture: ComponentFixture<CashCloseDailyComponent>;
   let mockCashCloseService: any;
+  /** What stands after the ? in the address. */
+  let address: Record<string, string>;
 
   const phleboA = {
     member_id: 'mem-1',
@@ -104,6 +107,7 @@ describe('CashCloseDailyComponent', () => {
   };
 
   beforeEach(async () => {
+    address = {};
     mockCashCloseService = {
       getOpen: vi.fn().mockResolvedValue(nothingOpen),
       getDailySummary: vi.fn().mockResolvedValue({
@@ -119,7 +123,19 @@ describe('CashCloseDailyComponent', () => {
 
     await TestBed.configureTestingModule({
       imports: [CashCloseDailyComponent],
-      providers: [{ provide: CashCloseService, useValue: mockCashCloseService }],
+      providers: [
+        { provide: CashCloseService, useValue: mockCashCloseService },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              get queryParamMap() {
+                return convertToParamMap(address);
+              },
+            },
+          },
+        },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(CashCloseDailyComponent);
@@ -246,6 +262,19 @@ describe('CashCloseDailyComponent', () => {
       date: getTodayIstYmd(),
     });
     expect(button('Today').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it.each([
+    ['2026-10-17', '2026-10-17'],
+    ['2999-01-01', getYesterdayIstYmd()],
+    ['soon', getYesterdayIstYmd()],
+  ])('opens the day that the settlement links to: %s', async (date, opened) => {
+    address = { date };
+    const linked = TestBed.createComponent(CashCloseDailyComponent);
+    linked.detectChanges();
+    await linked.whenStable();
+    expect(linked.componentInstance.selectedDate()).toBe(opened);
+    expect(mockCashCloseService.getDailySummary).toHaveBeenLastCalledWith({ date: opened });
   });
 
   it('keeps the newest selected date when summary responses arrive in reverse order', async () => {
@@ -390,9 +419,9 @@ describe('CashCloseDailyComponent', () => {
     it('lists each person with the days, and marks who is over the limit', async () => {
       await refresh(withMoney);
       const [pooja, vikram] = Array.from(card()!.querySelectorAll('li'));
-      expect(text(pooja!)).toContain('₹5200.00 cash and ₹450.00 on the own UPI');
+      expect(text(pooja!)).toContain('₹5200.00 cash and ₹450.00 on their own UPI');
       expect(text(pooja!)).toContain('Over the limit of ₹5000.00');
-      expect(text(vikram!)).toContain('₹300.00 on the own UPI');
+      expect(text(vikram!)).toContain('₹300.00 on their own UPI');
       expect(text(vikram!)).not.toContain('Over the limit');
       expect(Array.from(pooja!.querySelectorAll('button')).map(text)).toEqual([
         '17 Oct 2026: ₹5000.00',

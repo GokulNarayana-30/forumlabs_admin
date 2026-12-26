@@ -9,15 +9,19 @@ export interface DutyMark {
   mark_id: string;
   kind: 'start' | 'end';
   at: string;
-  /** `at_lab` needs no decision. The others were taken somewhere else, and the office was asked. */
-  state: 'at_lab' | 'waiting' | 'approved' | 'refused';
+  /** `at_lab` and `elsewhere` count at once. The office was asked about the others. */
+  state: 'at_lab' | 'elsewhere' | 'waiting' | 'approved' | 'refused';
   /** The lab that was measured to; null when the phone gave no place or the lab has none on the map. */
   lab_name: string | null;
   distance_m: number | null;
+  /** Null when Google did not say, and when the office was asked. */
+  pincode: string | null;
+  area: string | null;
   /** How far off the phone can be, as it says itself. */
   accuracy_m: number | null;
   /** Android says that an app made the place up. */
   is_mocked: boolean;
+  /** Only when the office was asked. */
   ask_reason: DutyAskReason | null;
   decided_by: string | null;
   decided_at: string | null;
@@ -37,8 +41,19 @@ export interface DutyRequest extends DutyMark {
 export interface DutyDay {
   date: string;
   on_duty: boolean;
+  /** When they arrived at the first home, or recorded that visit. */
+  first_visit_at: string | null;
   shifts: { started_at: string; ended_at: string | null }[];
   marks: DutyMark[];
+}
+
+/** Money of Forum that somebody has now, whatever days are on the screen. */
+export interface MoneyToHandIn {
+  cash_paise: number;
+  own_upi_paise: number;
+  /** The oldest day it is from; null when there is none. */
+  since: string | null;
+  over_limit: boolean;
 }
 
 export interface PhlebotomistWork {
@@ -49,20 +64,12 @@ export interface PhlebotomistWork {
   cash_collected_paise: number;
   /** Also what was paid to the own UPI. */
   upi_collected_paise: number;
-  /** Money of Forum this person has now, whatever days are on the screen. */
-  to_hand_in: {
-    cash_paise: number;
-    own_upi_paise: number;
-    /** The oldest day it is from; null when there is none. */
-    since: string | null;
-    over_limit: boolean;
-  };
+  to_hand_in: MoneyToHandIn;
   /** The newest first; only days on which duty was started or ended. */
   days: DutyDay[];
 }
 
 export interface PhlebotomistSettings {
-  duty_radius_m: number;
   /** The office is warned about someone with more than this to hand in. Null: about nobody. */
   cash_limit_paise: number | null;
   /** Null: not set. */
@@ -81,6 +88,46 @@ export interface PhlebotomistWorkResult extends PhlebotomistSettings {
 export type DutyDecisionResult =
   | { kind: 'duty_decided'; mark_id: string; state: 'approved' | 'refused' }
   | { kind: 'own_request' };
+
+/** Collected + extra = handed in + short + left. */
+export interface SettledMoney {
+  cash_collected_paise: number;
+  /** Paid to the phlebotomist's own UPI. What went straight to Forum by UPI is not in the settlement. */
+  own_upi_collected_paise: number;
+  cash_handed_in_paise: number;
+  own_upi_handed_in_paise: number;
+  /** Missing on days that Finance closed. */
+  short_paise: number;
+  /** Handed in beyond what was collected on that day. */
+  extra_paise: number;
+  /** Still to hand in from these days. */
+  left_paise: number;
+}
+
+/** One day of one person, with what Finance wrote down last in Cash Close. */
+export interface SettlementDay extends SettledMoney {
+  date: string;
+  state: 'open' | 'handover_recorded' | 'reconciled' | 'reopened';
+  note: string | null;
+  recorded_by: string | null;
+  recorded_at: string | null;
+}
+
+export interface PhlebotomistSettlement extends SettledMoney {
+  member: WorkMember;
+  to_hand_in: MoneyToHandIn;
+  /** The newest first; only days with money taken or handed in. */
+  days: SettlementDay[];
+}
+
+export interface PhlebotomistSettlementResult {
+  kind: 'phlebotomist_settlement';
+  from: string;
+  to: string;
+  total: SettledMoney;
+  /** Whoever took or handed in money on these days, or has some now. */
+  people: PhlebotomistSettlement[];
+}
 
 /** What a visit is worth from a day on, until the next one. */
 export interface PayRate {
@@ -159,6 +206,15 @@ export class PhlebotomistsService {
   getWork(from: string, to: string): Promise<PhlebotomistWorkResult> {
     return firstValueFrom(
       this.api.get<PhlebotomistWorkResult>('/staff/phlebotomists/work', { params: { from, to } }),
+    );
+  }
+
+  /** Both days are included; 31 days at most. */
+  getSettlement(from: string, to: string): Promise<PhlebotomistSettlementResult> {
+    return firstValueFrom(
+      this.api.get<PhlebotomistSettlementResult>('/staff/phlebotomists/settlement', {
+        params: { from, to },
+      }),
     );
   }
 

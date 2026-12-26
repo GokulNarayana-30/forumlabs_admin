@@ -17,6 +17,8 @@ const mark = (change: Partial<DutyMark> = {}): DutyMark => ({
   state: 'at_lab',
   lab_name: 'Forum Labs',
   distance_m: 12,
+  pincode: '560062',
+  area: 'Narayana Nagara',
   accuracy_m: 15,
   is_mocked: false,
   ask_reason: null,
@@ -28,14 +30,16 @@ const asked = mark({
   mark_id: 'mark-2',
   state: 'waiting',
   distance_m: 2224,
-  ask_reason: 'away_for_work',
+  pincode: null,
+  area: null,
+  accuracy_m: 900,
+  ask_reason: 'wrong_place',
 });
 
 const work = (change: Partial<PhlebotomistWorkResult> = {}): PhlebotomistWorkResult => ({
   kind: 'phlebotomist_work',
   from: '2026-12-25',
   to: '2026-12-25',
-  duty_radius_m: 150,
   cash_limit_paise: null,
   forum_upi_id: null,
   lab_place_known: true,
@@ -53,6 +57,7 @@ const work = (change: Partial<PhlebotomistWorkResult> = {}): PhlebotomistWorkRes
         {
           date: '2026-12-25',
           on_duty: true,
+          first_visit_at: null,
           shifts: [{ started_at: '2026-12-25T01:10:00.000Z', ended_at: null }],
           marks: [mark()],
         },
@@ -150,7 +155,7 @@ describe('PhlebotomistsComponent', () => {
       }),
     );
     const cells = Array.from(el.querySelectorAll('[data-label="To hand in now"]')).map(text);
-    for (const part of ['₹5,250.50', 'Over the limit', 'since 23 Dec', '₹450.50 on the own UPI'])
+    for (const part of ['₹5,250.50', 'Over the limit', 'since 23 Dec', '₹450.50 on their own UPI'])
       expect(cells[0]).toContain(part);
     expect(cells.slice(1)).toEqual(['₹900since 25 Dec', 'Nothing']);
     const marked = Array.from(el.querySelectorAll('[data-testid="work-row"]')).map(
@@ -184,17 +189,13 @@ describe('PhlebotomistsComponent', () => {
     expect(text(el)).toContain('Mon 21 Dec to Fri 25 Dec');
   });
 
-  it('a request says who, when, how far and why, and is accepted with one press', async () => {
-    const el = await open(
-      work({ requests: [{ ...asked, is_mocked: true, date: '2026-12-25', member: RAVI }] }),
-    );
+  it('a request says who, when and what the phone said, and is accepted with one press', async () => {
+    const el = await open(work({ requests: [{ ...asked, date: '2026-12-25', member: RAVI }] }));
     const requests = el.querySelector('[data-testid="duty-requests"]')!;
     for (const part of [
       'Waiting for the office (1)',
       'Ravi Kumar: start of duty, Fri 25 Dec, 6:40 AM',
-      '2.2 km from Forum Labs',
-      'Says: starts or ends work somewhere else that day',
-      'Made-up location',
+      '2.2 km from Forum Labs, but the phone can be off by 900 m',
     ]) {
       expect(text(requests)).toContain(part);
     }
@@ -228,6 +229,7 @@ describe('PhlebotomistsComponent', () => {
     const el = await open(work({ requests: [{ ...asked, date: '2026-12-25', member: RAVI }] }));
     expect(Array.from(el.querySelectorAll('nav a')).map((a) => a.getAttribute('href'))).toEqual([
       '/phlebotomists',
+      '/phlebotomists/settlement',
       '/phlebotomists/pay',
     ]);
     const buttons = Array.from(el.querySelectorAll('button')).map(text);
@@ -235,13 +237,21 @@ describe('PhlebotomistsComponent', () => {
     expect(el.querySelector('form')).toBeNull();
   });
 
-  it('the times of a day: a missing end, a decision and who made it, which can be changed', async () => {
+  it('the times of a day: where it started, the first visit, a missing end, and a decision that can be changed', async () => {
     const [person] = work().phlebotomists;
+    const fromHome = mark({
+      state: 'elsewhere',
+      pincode: '560041',
+      area: 'Jayanagar',
+      distance_m: 4612,
+    });
     const refused = mark({
       mark_id: 'mark-3',
       kind: 'end',
       state: 'refused',
       distance_m: null,
+      pincode: null,
+      area: null,
       accuracy_m: null,
       ask_reason: 'no_place',
       decided_by: 'Asha Office',
@@ -255,8 +265,9 @@ describe('PhlebotomistsComponent', () => {
               {
                 date: '2026-12-24',
                 on_duty: false,
+                first_visit_at: '2026-12-24T02:15:00.000Z',
                 shifts: [{ started_at: '2026-12-24T01:10:00.000Z', ended_at: null }],
-                marks: [mark(), refused],
+                marks: [fromHome, refused],
               },
             ],
           },
@@ -267,52 +278,28 @@ describe('PhlebotomistsComponent', () => {
     await press(el, 'Show');
     const days = el.querySelector('[data-testid="work-days"]')!;
     for (const part of [
-      'Thu 24 Dec: 6:40 AM (end not recorded)',
-      'Start 6:40 AM: 12 m from Forum Labs',
-      'No place from the phone. Says: was at the lab, but the phone did not say where it was',
+      'Thu 24 Dec: 6:40 AM (end not recorded) First visit 7:45 AM',
+      'Start 6:40 AM: 560041 Jayanagar, 4.6 km from Forum Labs',
+      'End 6:40 AM: No location from the phone',
       'Refused by Asha Office',
     ]) {
       expect(text(days)).toContain(part);
     }
-    // The one from the lab needs no decision, and the refused one can only be accepted.
+    // The start needs no decision, and the refused end can only be accepted.
     expect(Array.from(days.querySelectorAll('button')).map(text)).toEqual(['Accept']);
     await press(el, 'Hide');
     expect(el.querySelector('[data-testid="work-days"]')).toBeNull();
   });
 
-  it('says why nobody can start at the lab when it has no place on the map', async () => {
-    const el = await open(work({ lab_place_known: false }));
-    const notice = el.querySelector('[data-testid="lab-place-missing"]')!;
-    expect(text(notice)).toContain('A super admin can set it under Labs.');
-    expect(notice.querySelector('a')).toBeNull();
-  });
-
-  it('a super admin sets the distance, within the limits of the server', async () => {
+  it('tells a super admin, and nobody else, that the lab has no place on the map', async () => {
+    const missing = '[data-testid="lab-place-missing"]';
+    expect((await open(work({ lab_place_known: false }))).querySelector(missing)).toBeNull();
+    TestBed.resetTestingModule();
     roles = ['super_admin'];
-    const el = await open(work({ lab_place_known: false }));
-    const link = el.querySelector('[data-testid="lab-place-missing"] a')!;
+    const link = (await open()).querySelector(`${missing} a`)!;
     expect(link.getAttribute('href')).toBe('/labs');
     // The page of the lab takes a link, not two numbers.
     expect(text(link)).toBe('Add its Google Maps link');
-    fixture.componentInstance.radius.set(20);
-    await settle();
-    await press(el, 'Save settings');
-    expect(text(el)).toContain('Enter a distance from 50 to 2000 metres.');
-    expect(api.patch).not.toHaveBeenCalled();
-
-    api.patch.mockReturnValue(of(work({ duty_radius_m: 300 })));
-    api.get.mockReturnValue(of(work({ duty_radius_m: 300 })));
-    fixture.componentInstance.radius.set(300);
-    await settle();
-    await press(el, 'Save settings');
-    // Only what is new is sent.
-    expect(api.patch).toHaveBeenCalledExactlyOnceWith(
-      '/staff/phlebotomists/settings',
-      { duty_radius_m: 300 },
-      { idempotent: true },
-    );
-    expect(text(el)).toContain('The settings are saved.');
-    expect(fixture.componentInstance.work()?.duty_radius_m).toBe(300);
   });
 
   describe('the settings about money', () => {
@@ -325,6 +312,22 @@ describe('PhlebotomistsComponent', () => {
       await settle();
     }
     beforeEach(() => (roles = ['super_admin']));
+
+    it('send only what is new', async () => {
+      const saved = work({ cash_limit_paise: 300000, forum_upi_id: 'forumlabs@okbank' });
+      const el = await open(work({ forum_upi_id: 'forumlabs@okbank' }));
+      api.patch.mockReturnValue(of(saved));
+      api.get.mockReturnValue(of(saved));
+      await type(el, 'cashLimit', '3000');
+      await press(el, 'Save settings');
+      expect(api.patch).toHaveBeenCalledExactlyOnceWith(
+        '/staff/phlebotomists/settings',
+        { cash_limit_paise: 300000 },
+        { idempotent: true },
+      );
+      expect(text(el)).toContain('The settings are saved.');
+      expect(field(el, 'cashLimit').value).toBe('3000');
+    });
 
     it('show what is saved, and take an empty field as none', async () => {
       const saved = work({ cash_limit_paise: 500000, forum_upi_id: 'forumlabs@okbank' });

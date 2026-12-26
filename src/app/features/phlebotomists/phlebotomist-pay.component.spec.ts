@@ -137,6 +137,7 @@ describe('PhlebotomistPayComponent', () => {
     const tabs = Array.from(el.querySelectorAll('nav a'));
     expect(tabs.map((tab) => [text(tab), tab.ariaCurrent])).toEqual([
       ['Work and duty', null],
+      ['Settlement', null],
       ['Extra pay', 'page'],
     ]);
   });

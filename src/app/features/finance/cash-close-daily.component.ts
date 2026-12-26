@@ -1,6 +1,7 @@
 import { Component, ElementRef, OnInit, OnDestroy, inject, signal, viewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import {
   CashCloseOpenResult,
   CashCloseService,
@@ -55,6 +56,7 @@ export class CashCloseDailyComponent implements OnInit, OnDestroy {
   }
 
   private readonly cashCloseService = inject(CashCloseService);
+  private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly dayCard = viewChild<ElementRef<HTMLElement>>('dayCard');
 
   readonly todayIst = signal<string>(getTodayIstYmd());
@@ -90,6 +92,9 @@ export class CashCloseDailyComponent implements OnInit, OnDestroy {
   readonly reopenError = signal<string>('');
 
   async ngOnInit(): Promise<void> {
+    // The settlement of the phlebotomists links to one day.
+    const asked = this.route?.snapshot.queryParamMap.get('date') ?? '';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(asked) && asked <= this.todayIst()) this.selectedDate.set(asked);
     await this.refresh();
   }
 
@@ -224,11 +229,11 @@ export class CashCloseDailyComponent implements OnInit, OnDestroy {
     return paiseToRupees(paise);
   }
 
-  /** '₹900.00 cash and ₹450.00 on the own UPI', or only the one there is. */
+  /** '₹900.00 cash and ₹450.00 on their own UPI', or only the one there is. */
   moneyText(money: Pick<MoneyWithPerson, 'cash_paise' | 'own_upi_paise'>): string {
     return [
       money.cash_paise > 0 ? `₹${paiseToRupees(money.cash_paise)} cash` : '',
-      money.own_upi_paise > 0 ? `₹${paiseToRupees(money.own_upi_paise)} on the own UPI` : '',
+      money.own_upi_paise > 0 ? `₹${paiseToRupees(money.own_upi_paise)} on their own UPI` : '',
     ]
       .filter(Boolean)
       .join(' and ');
