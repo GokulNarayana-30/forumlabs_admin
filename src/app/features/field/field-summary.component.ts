@@ -105,6 +105,8 @@ export class FieldSummaryComponent implements OnInit {
     }
   }
 
+  readonly formatDate = formatFieldDate;
+
   formatRupees(paise: number): string {
     return (paise / 100).toFixed(2);
   }

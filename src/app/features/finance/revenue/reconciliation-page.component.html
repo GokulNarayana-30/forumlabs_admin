@@ -204,8 +204,10 @@
               <th scope="col" class="px-3 py-3">Recorder</th>
               <th scope="col" class="px-3 py-3 text-right">Cash Coll.</th>
               <th scope="col" class="px-3 py-3 text-right">UPI Coll.</th>
+              <th scope="col" class="px-3 py-3 text-right">Own UPI Coll.</th>
               <th scope="col" class="px-3 py-3 text-right">Handed Cash</th>
               <th scope="col" class="px-3 py-3 text-right">Cash Diff</th>
+              <th scope="col" class="px-3 py-3 text-right">Own UPI Diff</th>
               <th scope="col" class="px-3 py-3 text-center">Status</th>
               <th scope="col" class="px-4 py-3">Mismatches / Notes</th>
             </tr>
@@ -233,6 +235,9 @@
                 <td role="cell" data-label="UPI Coll." class="px-3 py-2.5 text-right font-mono">
                   {{ formatInr(row.upi_collected_paise) }}
                 </td>
+                <td role="cell" data-label="Own UPI Coll." class="px-3 py-2.5 text-right font-mono">
+                  {{ formatInr(row.own_upi_collected_paise) }}
+                </td>
                 <td role="cell" data-label="Handed Cash" class="px-3 py-2.5 text-right font-mono">
                   {{ formatInr(row.cash_handed_over_paise) }}
                 </td>
@@ -245,6 +250,16 @@
                   "
                 >
                   {{ formatInr(row.cash_difference_paise) }}
+                </td>
+                <td
+                  role="cell"
+                  data-label="Own UPI Diff"
+                  class="px-3 py-2.5 text-right font-mono font-semibold"
+                  [class.text-red-600]="
+                    row.own_upi_difference_paise !== null && row.own_upi_difference_paise !== 0
+                  "
+                >
+                  {{ formatInr(row.own_upi_difference_paise) }}
                 </td>
                 <td role="cell" data-label="Status" class="px-3 py-2.5 text-center">
                   <ui-tag [value]="row.status" [severity]="statusSeverity(row.status)" />
@@ -272,11 +287,17 @@
               <td role="cell" data-label="UPI Coll." class="px-3 py-3 text-right font-mono">
                 {{ formatInr(d.totals.upi_collected_paise) }}
               </td>
+              <td role="cell" data-label="Own UPI Coll." class="px-3 py-3 text-right font-mono">
+                {{ formatInr(d.totals.own_upi_collected_paise) }}
+              </td>
               <td role="cell" data-label="Handed Cash" class="px-3 py-3 text-right font-mono">
                 {{ formatInr(d.totals.cash_handed_over_paise) }}
               </td>
               <td role="cell" data-label="Cash Diff" class="px-3 py-3 text-right font-mono">
                 {{ formatInr(d.totals.cash_difference_paise) }}
+              </td>
+              <td role="cell" data-label="Own UPI Diff" class="px-3 py-3 text-right font-mono">
+                {{ formatInr(d.totals.own_upi_difference_paise) }}
               </td>
               <td role="cell" colspan="2" class="admin-empty-cell"></td>
             </tr>

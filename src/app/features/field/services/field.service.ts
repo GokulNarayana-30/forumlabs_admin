@@ -21,7 +21,28 @@ export interface FieldVisitPatient {
   patient_row_id: string;
   patient_code: string;
   first_name: string;
+  /** The full name; an older server does not send it. */
+  name?: string;
   relation: string;
+  /** On the day of the visit; to check the right person is in front of the phlebotomist. */
+  age_years?: number;
+  gender?: string | null;
+}
+
+/** '34 y, female': lets the phlebotomist check the person before taking blood. */
+export function ageAndSex(patient: FieldVisitPatient): string {
+  return [patient.age_years === undefined ? null : `${patient.age_years} y`, patient.gender]
+    .filter(Boolean)
+    .join(', ');
+}
+
+/**
+ * 'K. Ramesh (FRM-1, 45 y, male)'. Two brothers can share the first word of their names, so the patient ID, age and sex
+ * always stand beside the full name (audit STAFF-1).
+ */
+export function patientIdentity(patient: FieldVisitPatient): string {
+  const details = [patient.patient_code, ageAndSex(patient)].filter(Boolean).join(', ');
+  return `${patient.name || patient.first_name}${details ? ` (${details})` : ''}`;
 }
 
 export interface FieldVisitTest {
@@ -90,9 +111,20 @@ export interface FieldSummaryResult {
   assigned_count: number;
   accepted_count: number;
   cash_collected_paise: number;
+  /** Also what was paid to the own UPI. */
   upi_collected_paise: number;
   pending_handover_count: number;
   pending_tube_codes: string[];
+  /** Money of Forum that the phlebotomist has now, from any day; only for today. */
+  to_hand_in?: {
+    cash_paise: number;
+    own_upi_paise: number;
+    /** The oldest day it is from; null when there is none. */
+    since: string | null;
+    limit_paise: number | null;
+    /** Where the money of the own UPI is sent; null when the office has not set it. */
+    forum_upi_id: string | null;
+  };
 }
 
 export interface StaffTubesGenResult {

@@ -51,6 +51,9 @@ describe('RefundsListComponent and RecordRefundModalComponent', () => {
       } as RefundsListResult),
       lookupOrder: vi.fn().mockResolvedValue(mockOrder),
       recordRefund: vi.fn(),
+      listMoneyToGiveBack: vi
+        .fn()
+        .mockResolvedValue({ kind: 'money_to_give_back', total_count: 0, bookings: [] }),
     };
 
     await TestBed.configureTestingModule({
@@ -73,6 +76,60 @@ describe('RefundsListComponent and RecordRefundModalComponent', () => {
     const modalDebugEl = fixture.debugElement.query(By.directive(RecordRefundModalComponent));
     return modalDebugEl.componentInstance as RecordRefundModalComponent;
   }
+
+  it('lists cancelled bookings with money to give back, opens one, and asks again after a refund (audit JRN-3)', async () => {
+    const card = () => fixture.nativeElement.querySelector('[data-testid="to-give-back"]');
+    expect(card()).toBeNull();
+    mockRefundsService.listMoneyToGiveBack.mockResolvedValue({
+      kind: 'money_to_give_back',
+      total_count: 1,
+      bookings: [
+        {
+          order_id: mockOrder.order_id,
+          booking_ref: mockOrder.booking_ref,
+          slot_starts_at: '2026-10-19T02:30:00Z',
+          cancelled_at: '2026-10-18T10:30:00Z',
+          payment_method: 'cash',
+          paid_paise: 150000,
+          to_give_back_paise: 100000,
+        },
+      ],
+    });
+    await component.loadToGiveBack();
+    fixture.detectChanges();
+    const text = card().textContent.replace(/\s+/g, ' ');
+    expect(text).toContain('Cancelled bookings with money to give back (1)');
+    expect(text).toContain('FL-20261018-0042');
+    expect(text).toContain('₹1000.00 of ₹1500.00 · Cash');
+
+    card().querySelector('button').click();
+    await fixture.whenStable();
+    expect(mockRefundsService.lookupOrder).toHaveBeenCalledWith('FL-20261018-0042');
+    expect(component.currentOrder()?.order_id).toBe(mockOrder.order_id);
+
+    mockRefundsService.listMoneyToGiveBack.mockResolvedValue({
+      kind: 'money_to_give_back',
+      total_count: 0,
+      bookings: [],
+    });
+    component.onRefundRecorded({
+      ...mockRefund1,
+      refund_id: 'ref-2',
+      order_id: mockOrder.order_id,
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(card()).toBeNull();
+  });
+
+  it('says so when the list of money to give back cannot be read', async () => {
+    mockRefundsService.listMoneyToGiveBack.mockRejectedValue(new Error('offline'));
+    await component.loadToGiveBack();
+    fixture.detectChanges();
+    const alert = fixture.nativeElement.querySelector('[role="alert"]');
+    expect(alert.textContent).toContain('money to give back');
+    expect(alert.textContent).toContain('Try again');
+  });
 
   it('reserves an online refund without allowing cash or entering provider data', async () => {
     component.currentOrder.set({ ...mockOrder, payment_method: 'payu' });

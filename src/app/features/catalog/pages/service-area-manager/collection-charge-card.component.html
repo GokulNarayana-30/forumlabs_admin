@@ -1,0 +1,120 @@
+<section
+  class="p-5 bg-white rounded-2xl border border-surface-200 shadow-xs space-y-4"
+  aria-labelledby="collection-charge-title"
+>
+  <div class="flex items-start justify-between gap-3">
+    <div>
+      <h2 id="collection-charge-title" class="text-sm font-bold text-surface-900">
+        Free home collection limit
+      </h2>
+      <p class="text-xs text-surface-500 mt-1">
+        One rule for every served pincode. The amount of the tests is compared before any coupon.
+      </p>
+    </div>
+    @if (saved()) {
+      <span
+        data-testid="collection-charge-state"
+        class="px-2.5 py-0.5 rounded-full text-xs font-semibold border"
+        [class.bg-emerald-50]="isOn()"
+        [class.text-emerald-700]="isOn()"
+        [class.border-emerald-200]="isOn()"
+        [class.bg-surface-100]="!isOn()"
+        [class.text-surface-600]="!isOn()"
+        [class.border-surface-200]="!isOn()"
+      >
+        {{ isOn() ? 'On' : 'Off' }}
+      </span>
+    }
+  </div>
+
+  @if (errorMessage()) {
+    <p class="p-3 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700" role="alert">
+      {{ errorMessage() }}
+    </p>
+  }
+  @if (successMessage()) {
+    <p
+      class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-700"
+      role="status"
+    >
+      {{ successMessage() }}
+    </p>
+  }
+
+  @if (saved()) {
+    <p class="text-sm text-surface-800" data-testid="collection-charge-rule">
+      {{ savedRule() || "The limit is off. Each pincode's own fee applies." }}
+    </p>
+
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+      <div>
+        <label for="free-from-rupees" class="block text-xs font-medium text-surface-700 mb-1">
+          Free for orders from (₹)
+        </label>
+        <input
+          id="free-from-rupees"
+          type="number"
+          min="1"
+          step="1"
+          [ngModel]="freeFromRupees()"
+          (ngModelChange)="freeFromRupees.set($event)"
+          placeholder="e.g. 350"
+          class="w-full px-3 py-2 rounded-xl border border-surface-300 text-sm text-surface-900"
+        />
+      </div>
+      <div>
+        <label for="charge-rupees" class="block text-xs font-medium text-surface-700 mb-1">
+          Charge below that (₹)
+        </label>
+        <input
+          id="charge-rupees"
+          type="number"
+          min="1"
+          step="1"
+          [ngModel]="chargeRupees()"
+          (ngModelChange)="chargeRupees.set($event)"
+          placeholder="e.g. 50"
+          class="w-full px-3 py-2 rounded-xl border border-surface-300 text-sm text-surface-900"
+        />
+      </div>
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          data-testid="save-collection-charge"
+          [disabled]="isBusy()"
+          (click)="save()"
+          class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-50 transition-colors"
+        >
+          {{ isOn() ? 'Save' : 'Turn on' }}
+        </button>
+        @if (isOn()) {
+          <button
+            type="button"
+            data-testid="turn-off-collection-charge"
+            [disabled]="isBusy()"
+            (click)="turnOff()"
+            class="px-4 py-2 rounded-xl text-xs font-semibold text-surface-700 bg-surface-100 hover:bg-surface-200 disabled:opacity-50 transition-colors"
+          >
+            Turn off
+          </button>
+        }
+      </div>
+    </div>
+
+    @if (typedRule()) {
+      <p class="text-xs text-surface-600" data-testid="collection-charge-typed">
+        Not saved yet: {{ typedRule() }}
+      </p>
+    }
+  } @else if (isBusy()) {
+    <p class="text-sm text-surface-500">Loading…</p>
+  } @else {
+    <button
+      type="button"
+      (click)="load()"
+      class="px-4 py-2 rounded-xl text-xs font-semibold text-surface-700 bg-surface-100 hover:bg-surface-200 transition-colors"
+    >
+      Try again
+    </button>
+  }
+</section>

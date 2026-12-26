@@ -1,0 +1,35 @@
+import { todayIstDayKey } from '../../shared/utils/ist-date';
+
+export type WorkPeriod = 'today' | 'week' | 'month' | 'last_month';
+
+export const WORK_PERIODS: readonly { id: WorkPeriod; label: string }[] = [
+  { id: 'today', label: 'Today' },
+  { id: 'week', label: 'This week' },
+  { id: 'month', label: 'This month' },
+  { id: 'last_month', label: 'Last month' },
+];
+
+const addDays = (day: string, days: number): string =>
+  new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+
+/** The days of a period in India, both included. A week starts on Monday, as in the phlebotomist app. */
+export function periodRange(
+  period: WorkPeriod,
+  today = todayIstDayKey(),
+): { from: string; to: string } {
+  const firstOfMonth = `${today.slice(0, 8)}01`;
+  switch (period) {
+    case 'today':
+      return { from: today, to: today };
+    case 'week': {
+      const sinceMonday = (new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7;
+      return { from: addDays(today, -sinceMonday), to: today };
+    }
+    case 'month':
+      return { from: firstOfMonth, to: today };
+    case 'last_month': {
+      const to = addDays(firstOfMonth, -1);
+      return { from: `${to.slice(0, 8)}01`, to };
+    }
+  }
+}

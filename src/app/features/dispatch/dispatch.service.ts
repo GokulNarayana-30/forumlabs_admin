@@ -88,6 +88,11 @@ export interface DispatchTodayResult {
     inactive_lab?: number;
     tomorrow?: number;
     tomorrow_unassigned?: number;
+    /** Phlebotomists on duty now, and starts and ends of duty that wait for the office; missing from an older server. */
+    on_duty?: number;
+    duty_requests?: number;
+    /** People with more of Forum's money than the limit; missing from an older server. */
+    over_cash_limit?: number;
   };
 }
 
@@ -95,6 +100,8 @@ export interface DispatchPhlebotomistRosterItem {
   member: DispatchMemberLabel;
   is_available: boolean;
   active_workload: number;
+  /** Null when not on duty now; missing for another day than today, and from an older server. */
+  duty?: { since: string; waiting: boolean } | null;
 }
 
 export interface DispatchPhlebotomistsResult {

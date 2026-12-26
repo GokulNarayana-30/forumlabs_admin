@@ -5,7 +5,8 @@
       <h2 class="text-xl font-bold text-surface-900">Cash Close & Daily Reconciliation</h2>
       <p class="text-xs text-surface-500">
         Reconcile cash and UPI collections from field phlebotomists against system ledger
-        expectations.
+        expectations. Own UPI is money a customer paid to the phlebotomist's own UPI: it is handed
+        in like cash.
       </p>
     </div>
 
@@ -51,7 +52,7 @@
 
       <button
         type="button"
-        (click)="loadDaySummary()"
+        (click)="refresh()"
         [disabled]="isLoading()"
         class="inline-flex items-center gap-1.5 rounded-full bg-primary-600 px-4 py-2 text-xs font-medium text-surface-0 hover:bg-primary-700 disabled:opacity-50"
       >
@@ -83,8 +84,73 @@
     </button>
   </div>
 
+  <!-- Who still has money, whatever day it is from -->
+  @if (openError()) {
+    <div class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700" role="alert">
+      {{ openError() }}
+    </div>
+  }
+  @if (open(); as o) {
+    <section
+      data-testid="money-with"
+      class="overflow-hidden rounded-2xl border border-surface-200 bg-surface-0 shadow-sm"
+    >
+      <div class="border-b border-surface-200 p-4">
+        <h3 class="text-xs font-semibold uppercase tracking-wider text-surface-700">
+          Not handed in yet
+        </h3>
+        <p class="mt-1 text-xs text-surface-500">
+          Press a day to open it below and record what was handed in.
+        </p>
+      </div>
+      @if (o.people.length === 0) {
+        <p class="p-4 text-xs text-surface-500">Everything is handed in.</p>
+      } @else {
+        <ul class="divide-y divide-surface-200">
+          @for (person of o.people; track person.recorder.member_id) {
+            <li class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs">
+              <div>
+                <span class="font-medium text-surface-900">{{ person.recorder.display_name }}</span>
+                @if (person.over_limit) {
+                  <ui-tag
+                    class="ml-2"
+                    severity="danger"
+                    [value]="'Over the limit of ₹' + formatPaise(o.limit_paise ?? 0)"
+                  />
+                }
+                <span class="mt-0.5 block text-surface-700">{{ moneyText(person) }}</span>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                @for (day of person.days; track day.date) {
+                  <button
+                    type="button"
+                    (click)="openDay(day.date)"
+                    [attr.aria-pressed]="selectedDate() === day.date"
+                    [class]="
+                      'rounded-full border px-3 py-1 text-xs font-medium ' +
+                      (selectedDate() === day.date
+                        ? 'border-primary-600 bg-primary-50 text-primary-800'
+                        : 'border-surface-300 bg-surface-0 text-surface-700 hover:bg-surface-50')
+                    "
+                  >
+                    {{ day.date | date: 'd MMM y' }}: ₹{{
+                      formatPaise(day.cash_paise + day.own_upi_paise)
+                    }}
+                  </button>
+                }
+              </div>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  }
+
   <!-- Summary Table Card -->
-  <div class="overflow-hidden rounded-2xl border border-surface-200 bg-surface-0 shadow-sm">
+  <div
+    #dayCard
+    class="overflow-hidden rounded-2xl border border-surface-200 bg-surface-0 shadow-sm"
+  >
     <div class="p-4 border-b border-surface-200 flex items-center justify-between">
       <h3 class="text-xs font-semibold text-surface-700 uppercase tracking-wider">
         Phlebotomist Collections for {{ selectedDate() }}
@@ -155,12 +221,23 @@
                 UPI:
                 <strong class="text-surface-900">₹{{ formatPaise(day.upi_expected_paise) }}</strong>
               </div>
+              @if (hasOwnUpi(day)) {
+                <div>
+                  Own UPI:
+                  <strong class="text-surface-900"
+                    >₹{{ formatPaise(day.own_upi_expected_paise) }}</strong
+                  >
+                </div>
+              }
             </td>
 
             <td role="cell" data-label="Handed Over" class="px-4 py-3 text-surface-700">
               <div *ngIf="day.latest_entry">
                 <div>Cash: ₹{{ formatPaise(day.latest_entry.cash_handed_over_paise) }}</div>
                 <div>UPI: ₹{{ formatPaise(day.latest_entry.upi_confirmed_paise) }}</div>
+                @if (hasOwnUpi(day)) {
+                  <div>Own UPI: ₹{{ formatPaise(day.latest_entry.own_upi_received_paise) }}</div>
+                }
               </div>
               <span *ngIf="!day.latest_entry" class="text-surface-400 italic">None recorded</span>
             </td>
@@ -189,6 +266,19 @@
                     formatPaise(day.latest_entry.upi_difference_paise)
                   }}
                 </span>
+                @if (hasOwnUpi(day)) {
+                  <span
+                    class="font-medium block"
+                    [ngClass]="{
+                      'text-green-700': day.latest_entry.own_upi_difference_paise === 0,
+                      'text-red-700': day.latest_entry.own_upi_difference_paise !== 0,
+                    }"
+                  >
+                    Own UPI: {{ day.latest_entry.own_upi_difference_paise >= 0 ? '+' : '' }}₹{{
+                      formatPaise(day.latest_entry.own_upi_difference_paise)
+                    }}
+                  </span>
+                }
               </div>
               <span *ngIf="!day.latest_entry" class="text-surface-400">—</span>
             </td>

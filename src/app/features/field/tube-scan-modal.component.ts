@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { FieldService, FieldVisit, StaffTube } from './services/field.service';
+import { FieldService, FieldVisit, StaffTube, patientIdentity } from './services/field.service';
 import { errorText } from '../../core/api/error-text';
 
 export function normalizeInputTubeCode(input: string): string | null {
@@ -169,8 +169,21 @@ export class TubeScanModalComponent implements OnChanges, OnDestroy {
 
   /** The patient and test of a tube, as shown to the collector. */
   tubeLabel(tube: StaffTube): string {
-    const who = [tube.patient_label, tube.test_name].filter(Boolean).join(' · ');
-    return who || `Test #${tube.test_ordinal + 1}`;
+    return [this.patientOf(tube), this.testOf(tube)].filter(Boolean).join(' · ');
+  }
+
+  /** From the visit, which knows the full name; the label of the tube itself has only the first word of it. */
+  private patientOf(tube: StaffTube): string | undefined {
+    const patient = this.visit?.patients?.find((p) => p.patient_row_id === tube.patient_row_id);
+    return patient ? patientIdentity(patient) : tube.patient_label;
+  }
+
+  /** The tubes of a visit come without the name of their test: a tube holds the booking line at its `test_ordinal`. */
+  private testOf(tube: StaffTube): string {
+    const line = this.visit?.tests?.find(
+      (t) => t.position === tube.test_ordinal && t.patient_row_id === tube.patient_row_id,
+    );
+    return tube.test_name ?? line?.item_name ?? `Test #${tube.test_ordinal + 1}`;
   }
 
   /** 'Yes, link bottle': the only path that links a bottle barcode to a tube. */
@@ -254,10 +267,9 @@ export class TubeScanModalComponent implements OnChanges, OnDestroy {
       // No auto-advance: the collector taps the next patient's tube.
       this.activeTubeForBarcode.set(null);
       this.tubesUpdated.emit();
-      const who = [res.tube.patient_label, res.tube.test_name].filter(Boolean).join(' · ');
       this.successMessage.set(
         barcode
-          ? `Bottle ${res.tube.bottle_barcode ?? barcode} linked${who ? ` to ${who}` : ''}.`
+          ? `Bottle ${res.tube.bottle_barcode ?? barcode} linked to ${this.tubeLabel(res.tube)}.`
           : `Tube ${res.tube.tube_code} scanned and confirmed.`,
       );
       this.manualCodeInput.set('');

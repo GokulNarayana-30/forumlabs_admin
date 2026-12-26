@@ -7,6 +7,7 @@ import {
   CashEntry,
   CashCloseDaysResult,
   CashCloseDetailResult,
+  CashCloseOpenResult,
   CashCloseHandoverResult,
   CashCloseReconciledResult,
   CashCloseReopenedResult,
@@ -35,10 +36,13 @@ describe('CashCloseService', () => {
     entry_kind: 'handover_recorded',
     cash_expected_paise: 500000,
     upi_expected_paise: 300000,
+    own_upi_expected_paise: 45000,
     cash_handed_over_paise: 500000,
     upi_confirmed_paise: 300000,
+    own_upi_received_paise: 45000,
     cash_difference_paise: 0,
     upi_difference_paise: 0,
+    own_upi_difference_paise: 0,
     note: null,
     recorded_at: '2026-10-20T18:00:00Z',
     recorded_by: 'usr-fin-1',
@@ -49,6 +53,7 @@ describe('CashCloseService', () => {
     date: '2026-10-19',
     cash_expected_paise: 500000,
     upi_expected_paise: 300000,
+    own_upi_expected_paise: 45000,
     refunds_paid_out_paise: 0,
     state: 'handover_recorded',
     latest_entry: sampleEntry,
@@ -116,6 +121,25 @@ describe('CashCloseService', () => {
     });
   });
 
+  it('getOpen asks who still has money to hand in', async () => {
+    const open: CashCloseOpenResult = {
+      kind: 'cash_close_open',
+      limit_paise: 500000,
+      people: [
+        {
+          recorder: sampleMember,
+          cash_paise: 90000,
+          own_upi_paise: 0,
+          over_limit: false,
+          days: [{ date: '2026-10-19', cash_paise: 90000, own_upi_paise: 0, state: 'open' }],
+        },
+      ],
+    };
+    mockApiClient.get.mockReturnValue(of(open));
+    expect(await service.getOpen()).toEqual(open);
+    expect(mockApiClient.get).toHaveBeenCalledExactlyOnceWith('/staff/finance/cash-close/open');
+  });
+
   describe('getDetail', () => {
     it('calls GET /staff/finance/cash-close/:phlebotomist_id/:date', async () => {
       const mockResult: CashCloseDetailResult = {
@@ -146,6 +170,7 @@ describe('CashCloseService', () => {
       const result = await service.recordHandover('mem-100', '2026-10-19', {
         cash_handed_over_paise: 500000,
         upi_confirmed_paise: 300000,
+        own_upi_received_paise: 45000,
         note: null,
       });
 
@@ -154,6 +179,7 @@ describe('CashCloseService', () => {
       expect(path).toBe('/staff/finance/cash-close/mem-100/2026-10-19/handover');
       expect(body.cash_handed_over_paise).toBe(500000);
       expect(body.upi_confirmed_paise).toBe(300000);
+      expect(body.own_upi_received_paise).toBe(45000);
       expect(body.attempt_id).toMatch(
         /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
       );
@@ -169,6 +195,7 @@ describe('CashCloseService', () => {
         service.recordHandover('mem-100', '2026-10-19', {
           cash_handed_over_paise: 500000,
           upi_confirmed_paise: 300000,
+          own_upi_received_paise: 45000,
           note: null,
         }),
       ).rejects.toThrow(error500);
@@ -182,6 +209,7 @@ describe('CashCloseService', () => {
       await service.recordHandover('mem-100', '2026-10-19', {
         cash_handed_over_paise: 500000,
         upi_confirmed_paise: 300000,
+        own_upi_received_paise: 45000,
         note: null,
       });
 

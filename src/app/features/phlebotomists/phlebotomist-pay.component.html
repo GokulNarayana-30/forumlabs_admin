@@ -1,0 +1,310 @@
+<div class="admin-page admin-phlebotomists space-y-6">
+  <div class="admin-page-header flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div>
+      <h1 class="text-2xl font-bold text-surface-900 tracking-tight">Phlebotomists</h1>
+      <p class="text-xs text-surface-500">
+        What visits pay on top of the salary. Approve each person's month when it is over, and pay
+        it with the salary.
+      </p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Month">
+      <button
+        type="button"
+        aria-label="Month before"
+        (click)="showMonth(-1)"
+        class="rounded-full border border-surface-300 bg-surface-0 px-4 py-2 text-xs font-medium text-surface-700 hover:bg-surface-50"
+      >
+        &larr;
+      </button>
+      <span
+        data-testid="pay-month"
+        aria-live="polite"
+        class="min-w-36 text-center text-sm font-semibold text-surface-900"
+        >{{ monthLabel(month()) }}</span
+      >
+      <button
+        type="button"
+        aria-label="Month after"
+        [disabled]="month() === thisMonth"
+        (click)="showMonth(1)"
+        class="rounded-full border border-surface-300 bg-surface-0 px-4 py-2 text-xs font-medium text-surface-700 hover:bg-surface-50 disabled:opacity-50"
+      >
+        &rarr;
+      </button>
+      <button
+        type="button"
+        (click)="load()"
+        [disabled]="isLoading()"
+        class="inline-flex items-center gap-1.5 rounded-full bg-primary-600 px-4 py-2 text-xs font-medium text-surface-0 hover:bg-primary-700 disabled:opacity-50"
+      >
+        <i class="pi pi-refresh" [class.pi-spin]="isLoading()" aria-hidden="true"></i>
+        <span>Refresh</span>
+      </button>
+    </div>
+  </div>
+
+  <app-phlebotomist-tabs />
+
+  @if (errorMessage()) {
+    <div class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700" role="alert">
+      {{ errorMessage() }}
+    </div>
+  }
+  @if (successMessage()) {
+    <div
+      class="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700"
+      role="status"
+    >
+      {{ successMessage() }}
+    </div>
+  }
+
+  @if (pay(); as p) {
+    <section class="overflow-hidden rounded-2xl border border-surface-200 bg-surface-0 shadow-sm">
+      <h2
+        class="border-b border-surface-200 px-4 py-3 text-xs font-semibold uppercase tracking-wider text-surface-700"
+      >
+        {{ monthLabel(p.month) }}{{ p.month_over ? '' : ' so far' }}
+      </h2>
+      @if (sheets().length === 0) {
+        <p class="p-8 text-center text-sm text-surface-500">
+          No visits with extra pay in this month.
+        </p>
+      } @else {
+        <div class="overflow-x-auto">
+          <table
+            role="table"
+            class="admin-responsive-table min-w-full divide-y divide-surface-200 text-left text-xs"
+          >
+            <thead class="bg-surface-50 font-semibold text-surface-700">
+              <tr role="row">
+                <th scope="col" class="px-4 py-3">Phlebotomist</th>
+                <th scope="col" class="px-4 py-3">Paid visits</th>
+                <th scope="col" class="px-4 py-3">Paid, nobody home</th>
+                <th scope="col" class="px-4 py-3">Waiting for the lab</th>
+                <th scope="col" class="px-4 py-3">Taken again</th>
+                <th scope="col" class="px-4 py-3">Extra pay</th>
+                <th scope="col" class="px-4 py-3">Days</th>
+                <th scope="col" class="px-4 py-3 text-right">Approval</th>
+              </tr>
+            </thead>
+            <tbody role="rowgroup" class="divide-y divide-surface-200 bg-surface-0">
+              @for (s of sheets(); track s.member.member_id) {
+                @let open = openMember() === s.member.member_id;
+                <tr role="row" data-testid="pay-row">
+                  <td role="cell" data-label="Phlebotomist" class="px-4 py-3">
+                    <span class="block font-medium text-surface-900">{{
+                      s.member.display_name
+                    }}</span>
+                    @if (s.member.status === 'disabled') {
+                      <ui-tag value="Not active any more" />
+                    }
+                  </td>
+                  <td role="cell" data-label="Paid visits" class="px-4 py-3">
+                    {{ s.paid_visits }}
+                  </td>
+                  <td role="cell" data-label="Paid, nobody home" class="px-4 py-3">
+                    {{ s.paid_nobody_home }}
+                  </td>
+                  <td
+                    role="cell"
+                    data-label="Waiting for the lab"
+                    class="px-4 py-3"
+                    [class]="s.waiting_for_lab > 0 ? 'font-semibold text-amber-800' : ''"
+                  >
+                    {{ s.waiting_for_lab }}
+                  </td>
+                  <td role="cell" data-label="Taken again" class="px-4 py-3">
+                    {{ s.taken_again }}
+                  </td>
+                  <td role="cell" data-label="Extra pay" class="px-4 py-3">
+                    <span class="font-semibold">{{ inr(s.total_paise) }}</span>
+                    @if (s.total_now_paise !== null) {
+                      <span class="block text-amber-800"
+                        >{{ inr(s.total_now_paise) }} by now: something changed after the
+                        approval</span
+                      >
+                    }
+                  </td>
+                  <td role="cell" data-label="Days" class="px-4 py-3">
+                    @if (s.days.length > 0) {
+                      <button
+                        type="button"
+                        (click)="toggleDays(s.member.member_id)"
+                        [attr.aria-expanded]="open"
+                        class="rounded-full border border-surface-300 bg-surface-0 px-3 py-1 text-xs font-medium text-surface-700 hover:bg-surface-50"
+                      >
+                        {{ open ? 'Hide' : 'Show' }}
+                      </button>
+                    }
+                  </td>
+                  <td role="cell" data-label="Approval" class="px-4 py-3 text-right">
+                    @if (s.state === 'approved') {
+                      <ui-tag
+                        severity="success"
+                        [value]="'Approved by ' + (s.approved_by ?? 'finance')"
+                      />
+                      <span class="block text-surface-600">{{
+                        s.approved_at | date: 'd MMM y' : '+0530'
+                      }}</span>
+                      <button
+                        type="button"
+                        [disabled]="isSaving()"
+                        (click)="takeBack(s)"
+                        class="font-semibold text-primary-700 underline disabled:opacity-50"
+                      >
+                        Take back
+                      </button>
+                    } @else if (p.month_over) {
+                      <button
+                        type="button"
+                        [disabled]="isSaving()"
+                        (click)="approve(s)"
+                        class="rounded-full bg-primary-600 px-4 py-2 text-xs font-semibold text-surface-0 hover:bg-primary-700 disabled:opacity-50"
+                      >
+                        Approve {{ inr(s.total_paise) }}
+                      </button>
+                    } @else {
+                      <span class="text-surface-600">When the month is over</span>
+                    }
+                  </td>
+                </tr>
+                @if (open) {
+                  <tr role="row" data-testid="pay-days">
+                    <td role="cell" colspan="8" class="col-span-full bg-surface-50 px-4 py-3">
+                      <h3 class="mb-2 font-semibold text-surface-900">
+                        Days of {{ s.member.display_name }}
+                      </h3>
+                      <ul class="space-y-2 font-normal text-surface-700">
+                        @for (day of s.days; track day.date) {
+                          <li>
+                            <span class="font-semibold text-surface-900"
+                              >{{ day.date | date: 'EEE d MMM' }}: {{ inr(day.amount_paise) }}</span
+                            >
+                            @if (dayPaid(day); as paid) {
+                              ({{ paid }})
+                            }
+                            <span class="block">{{ dayVisits(day) }}</span>
+                          </li>
+                        }
+                      </ul>
+                    </td>
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+
+    <section class="rounded-2xl border border-surface-200 bg-surface-0 p-4 shadow-sm">
+      <h2 class="text-xs font-semibold uppercase tracking-wider text-surface-700">
+        What a visit pays
+      </h2>
+      <ul class="mt-3 space-y-2 text-sm text-surface-800" data-testid="pay-rates">
+        @for (rate of p.rates; track rate.starts_on) {
+          <li>
+            <span class="font-semibold">From {{ rate.starts_on | date: 'd MMM y' }}:</span>
+            {{ rateText(rate) }}
+            @if (rate.starts_on === rateNow()) {
+              <ui-tag severity="success" value="Now" />
+            }
+            <span class="block text-xs text-surface-500"
+              >Set by {{ rate.set_by ?? 'a super admin' }},
+              {{ rate.set_at | date: 'd MMM y' : '+0530' }}</span
+            >
+          </li>
+        } @empty {
+          <li>
+            Nothing yet, so visits pay nothing extra.
+            {{ canSetUp() ? 'Set an amount here.' : 'A super admin can set an amount here.' }}
+          </li>
+        }
+      </ul>
+      <p class="mt-3 text-xs text-surface-500">
+        A visit counts when the lab has its samples. A sample that has to be taken again is not paid
+        to the person who spoiled it.
+      </p>
+
+      @if (canSetUp()) {
+        <form (ngSubmit)="saveRate()" class="mt-4 border-t border-surface-200 pt-4">
+          <div class="flex flex-wrap items-end gap-4">
+            <label class="text-xs font-medium text-surface-700">
+              From
+              <input
+                type="date"
+                name="startsOn"
+                required
+                [ngModel]="startsOn()"
+                (ngModelChange)="startsOn.set($event)"
+                class="mt-1 block rounded-lg border border-surface-300 bg-surface-0 px-3 py-2 text-sm text-surface-900"
+              />
+            </label>
+            <label class="text-xs font-medium text-surface-700">
+              Each visit pays (₹)
+              <input
+                type="text"
+                inputmode="decimal"
+                autocomplete="off"
+                name="perVisit"
+                [ngModel]="perVisit()"
+                (ngModelChange)="perVisit.set($event)"
+                class="mt-1 block w-32 rounded-lg border border-surface-300 bg-surface-0 px-3 py-2 text-sm text-surface-900"
+              />
+            </label>
+            <label class="text-xs font-medium text-surface-700">
+              Starting with this visit of the day
+              <input
+                type="number"
+                name="fromVisit"
+                min="1"
+                max="50"
+                [ngModel]="fromVisit()"
+                (ngModelChange)="fromVisit.set($event)"
+                class="mt-1 block w-32 rounded-lg border border-surface-300 bg-surface-0 px-3 py-2 text-sm text-surface-900"
+              />
+            </label>
+            <label class="text-xs font-medium text-surface-700">
+              With nobody home (₹)
+              <input
+                type="text"
+                inputmode="decimal"
+                autocomplete="off"
+                name="nobodyHome"
+                placeholder="Nothing"
+                [ngModel]="nobodyHome()"
+                (ngModelChange)="nobodyHome.set($event)"
+                class="mt-1 block w-32 rounded-lg border border-surface-300 bg-surface-0 px-3 py-2 text-sm text-surface-900"
+              />
+            </label>
+          </div>
+          <p class="mt-3 text-xs text-surface-500">
+            1 pays every visit. 7 means that the salary covers the first 6 visits of a day.
+          </p>
+          <div class="mt-4 flex flex-wrap gap-2">
+            <button
+              type="submit"
+              [disabled]="isSaving() || !startsOn()"
+              class="rounded-full bg-primary-600 px-4 py-2 text-xs font-semibold text-surface-0 hover:bg-primary-700 disabled:opacity-50"
+            >
+              Save
+            </button>
+            @if (p.rates.length > 0) {
+              <button
+                type="button"
+                [disabled]="isSaving() || !startsOn()"
+                (click)="stopExtraPay()"
+                class="rounded-full border border-surface-300 bg-surface-0 px-4 py-2 text-xs font-medium text-surface-700 hover:bg-surface-50 disabled:opacity-50"
+              >
+                Stop the extra pay on this day
+              </button>
+            }
+          </div>
+        </form>
+      }
+    </section>
+  } @else if (isLoading()) {
+    <p class="p-12 text-center text-sm text-surface-500">Loading…</p>
+  }
+</div>

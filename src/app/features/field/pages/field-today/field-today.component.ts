@@ -6,6 +6,7 @@ import {
   FieldVisit,
   FieldVisitAddress,
   FieldVisitTest,
+  ageAndSex,
 } from '../../services/field.service';
 import { orderStatusLabel } from '../../../bookings/services/bookings.service';
 import { CollectPaymentModalComponent } from '../../components/collect-payment-modal/collect-payment-modal.component';
@@ -241,6 +242,8 @@ export class FieldTodayComponent implements OnInit {
   getPatientTests(visit: FieldVisit, patientRowId: string): FieldVisitTest[] {
     return visit.tests.filter((t) => t.patient_row_id === patientRowId);
   }
+
+  readonly ageAndSex = ageAndSex;
 
   async markOnTheWay(visit: FieldVisit): Promise<void> {
     if (!this.canAct()) return;

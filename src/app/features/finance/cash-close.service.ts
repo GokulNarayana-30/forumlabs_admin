@@ -18,11 +18,16 @@ export interface CashEntry {
   seq: number;
   entry_kind: CashEntryKind;
   cash_expected_paise: number;
+  /** Paid straight to Forum by UPI. */
   upi_expected_paise: number;
+  /** Paid to the phlebotomist's own UPI, so it has to be handed in like cash. */
+  own_upi_expected_paise: number;
   cash_handed_over_paise: number;
   upi_confirmed_paise: number;
+  own_upi_received_paise: number;
   cash_difference_paise: number;
   upi_difference_paise: number;
+  own_upi_difference_paise: number;
   note: string | null;
   recorded_at: string;
   recorded_by: string;
@@ -35,6 +40,7 @@ export interface CashDay {
   date: string;
   cash_expected_paise: number;
   upi_expected_paise: number;
+  own_upi_expected_paise: number;
   refunds_paid_out_paise: number;
   state: CashDayState;
   latest_entry: CashEntry | null;
@@ -45,6 +51,36 @@ export interface CashCloseDaysResult {
   kind: 'cash_close_days';
   days: CashDay[];
   next_cursor: string | null;
+}
+
+/** Money of Forum that one person still has, from any day that is not closed. */
+export interface MoneyWithPerson {
+  recorder: CashCloseMemberLabel;
+  cash_paise: number;
+  own_upi_paise: number;
+  over_limit: boolean;
+  /** Only days with something left, the oldest first. */
+  days: {
+    date: string;
+    cash_paise: number;
+    own_upi_paise: number;
+    state: Exclude<CashDayState, 'reconciled'>;
+  }[];
+}
+
+export interface CashCloseOpenResult {
+  kind: 'cash_close_open';
+  /** Null when no limit is set. */
+  limit_paise: number | null;
+  /** Who has the most comes first. */
+  people: MoneyWithPerson[];
+}
+
+export interface HandoverAmounts {
+  cash_handed_over_paise: number;
+  upi_confirmed_paise: number;
+  own_upi_received_paise: number;
+  note?: string | null;
 }
 
 export interface CashCloseDetailResult {
@@ -96,6 +132,13 @@ export function rupeesToPaise(input: string | number): number {
     throw new Error('Amount out of permitted bounds (0 - 10,000,000 INR)');
   }
   return paise;
+}
+
+/** Most days have none, so the pages show it only when there is some. */
+export function hasOwnUpi(day: CashDay | null): boolean {
+  return (
+    !!day && (day.own_upi_expected_paise > 0 || (day.latest_entry?.own_upi_received_paise ?? 0) > 0)
+  );
 }
 
 export function paiseToRupees(paise: number): string {
@@ -155,6 +198,11 @@ export class CashCloseService {
     );
   }
 
+  /** Who still has money to hand in, whatever day it is from. */
+  async getOpen(): Promise<CashCloseOpenResult> {
+    return firstValueFrom(this.api.get<CashCloseOpenResult>('/staff/finance/cash-close/open'));
+  }
+
   async getDetail(phlebotomistId: string, date: string): Promise<CashCloseDetailResult> {
     return firstValueFrom(
       this.api.get<CashCloseDetailResult>(`/staff/finance/cash-close/${phlebotomistId}/${date}`),
@@ -164,20 +212,17 @@ export class CashCloseService {
   async recordHandover(
     phlebotomistId: string,
     date: string,
-    body: {
-      cash_handed_over_paise: number;
-      upi_confirmed_paise: number;
-      note?: string | null;
-    },
+    body: HandoverAmounts,
     attemptId?: string,
   ): Promise<CashCloseHandoverResult> {
-    const actionKey = `handover:${phlebotomistId}:${date}:${body.cash_handed_over_paise}:${body.upi_confirmed_paise}:${body.note ?? ''}`;
+    const actionKey = `handover:${phlebotomistId}:${date}:${body.cash_handed_over_paise}:${body.upi_confirmed_paise}:${body.own_upi_received_paise}:${body.note ?? ''}`;
     const id = this.getOrCreateAttemptId(actionKey, attemptId);
 
     const payload = {
       attempt_id: id,
       cash_handed_over_paise: body.cash_handed_over_paise,
       upi_confirmed_paise: body.upi_confirmed_paise,
+      own_upi_received_paise: body.own_upi_received_paise,
       note: body.note ?? null,
     };
 

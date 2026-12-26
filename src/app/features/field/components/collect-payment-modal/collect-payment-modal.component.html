@@ -62,39 +62,38 @@
             &check; Already Paid / No Payment Due
           </div>
         } @else {
-          <!-- Payment Method Segmented Control -->
-          <div class="space-y-1.5">
-            <label class="text-xs font-bold text-surface-700 block"> Payment Method </label>
-            <div
-              class="grid grid-cols-2 gap-2 p-1 bg-surface-100 rounded-xl border border-surface-200"
-            >
-              <button
-                type="button"
-                (click)="paymentMethod.set('cash')"
+          <fieldset class="space-y-1.5">
+            <legend class="text-xs font-bold text-surface-700">How did the customer pay?</legend>
+            @for (method of paymentMethods; track method.id) {
+              <label
+                class="flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors"
                 [class]="
-                  paymentMethod() === 'cash'
-                    ? 'py-2 px-3 rounded-lg text-xs font-bold bg-white text-primary-700 shadow-xs border border-surface-200 transition-all'
-                    : 'py-2 px-3 rounded-lg text-xs font-medium text-surface-600 hover:text-surface-900 transition-colors'
+                  paymentMethod() === method.id
+                    ? 'border-primary-600 bg-primary-50'
+                    : 'border-surface-200 bg-white hover:bg-surface-50'
                 "
               >
-                Cash
-              </button>
-              <button
-                type="button"
-                (click)="paymentMethod.set('upi')"
-                [class]="
-                  paymentMethod() === 'upi'
-                    ? 'py-2 px-3 rounded-lg text-xs font-bold bg-white text-primary-700 shadow-xs border border-surface-200 transition-all'
-                    : 'py-2 px-3 rounded-lg text-xs font-medium text-surface-600 hover:text-surface-900 transition-colors'
-                "
-              >
-                UPI
-              </button>
-            </div>
-          </div>
+                <input
+                  type="radio"
+                  name="payment-method"
+                  class="mt-0.5 accent-primary-600"
+                  [value]="method.id"
+                  [checked]="paymentMethod() === method.id"
+                  (change)="paymentMethod.set(method.id)"
+                />
+                <span class="text-sm font-semibold text-surface-900">
+                  {{ method.label }}
+                  @if (method.hint) {
+                    <span class="block text-xs font-normal text-surface-600">{{
+                      method.hint
+                    }}</span>
+                  }
+                </span>
+              </label>
+            }
+          </fieldset>
 
-          <!-- UPI Reference Input (only if method is UPI) -->
-          @if (paymentMethod() === 'upi') {
+          @if (paymentMethod() !== 'cash') {
             <div class="space-y-1.5">
               <label for="upi-ref" class="text-xs font-bold text-surface-700 block">
                 UPI Reference ID <span class="text-surface-400 font-normal">(Optional)</span>

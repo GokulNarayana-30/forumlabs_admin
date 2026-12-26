@@ -62,6 +62,7 @@ describe('ReportWithdrawDialogComponent', () => {
     expect(text).toContain('The customer is told by app notice and email that it was withdrawn');
     expect(text).toContain('Nothing is sent for a draft, or when a newer version is already out.');
     expect(text).toContain('call the customer as well');
+    expect(text).toContain('Versions that it had replaced are withdrawn as well.');
   });
 
   it.each([

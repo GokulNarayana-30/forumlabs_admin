@@ -54,6 +54,24 @@ export interface RefundsListResult {
   next_cursor: string | null;
 }
 
+/** A cancelled booking whose money is still here: paid at the door, or paid online without a refund on its way. */
+export interface MoneyToGiveBack {
+  order_id: string;
+  booking_ref: string;
+  slot_starts_at: string;
+  cancelled_at: string | null;
+  payment_method?: RefundMethod;
+  paid_paise: number;
+  to_give_back_paise: number;
+}
+
+export interface MoneyToGiveBackResult {
+  kind: 'money_to_give_back';
+  /** All of them; the list holds the 100 that wait longest. */
+  total_count: number;
+  bookings: MoneyToGiveBack[];
+}
+
 export function isUncertainError(err: unknown): boolean {
   if (err && typeof err === 'object' && 'status' in err) {
     const status = (err as { status: number }).status;
@@ -158,6 +176,12 @@ export class RefundsService {
       if (!isUncertainError(error)) this.retireAttemptId(actionKey);
       throw error;
     }
+  }
+
+  async listMoneyToGiveBack(): Promise<MoneyToGiveBackResult> {
+    return firstValueFrom(
+      this.api.get<MoneyToGiveBackResult>('/staff/finance/refunds/to-give-back'),
+    );
   }
 
   async listRefunds(params?: {

@@ -5,7 +5,8 @@ import { FieldService } from '../../services/field.service';
 import { StaffOrderListItemDto } from '../../../bookings/services/bookings.service';
 import { errorText } from '../../../../core/api/error-text';
 
-export type PaymentMethod = 'cash' | 'upi';
+/** Own UPI: the customer paid to the UPI of the phlebotomist, who hands the money in like cash. */
+export type PaymentMethod = 'cash' | 'upi' | 'own_upi';
 
 export interface CollectPaymentPayload {
   kind: 'collected';
@@ -18,6 +19,7 @@ export interface CollectPaymentPayload {
         method: 'upi';
         amount_paise: number;
         upi_reference?: string;
+        own_upi?: true;
       };
 }
 import { refusalText } from '../../refusal-text';
@@ -40,6 +42,15 @@ export class CollectPaymentModalComponent {
   @Output() readonly visibleChange = new EventEmitter<boolean>();
   @Output() readonly collected = new EventEmitter<void>();
 
+  readonly paymentMethods: { id: PaymentMethod; label: string; hint?: string }[] = [
+    { id: 'cash', label: 'Cash' },
+    { id: 'upi', label: 'UPI to Forum' },
+    {
+      id: 'own_upi',
+      label: 'My own UPI',
+      hint: "Only when Forum's UPI does not work. You hand this money in like cash.",
+    },
+  ];
   readonly paymentMethod = signal<PaymentMethod>('cash');
   readonly upiReference = signal<string>('');
   readonly isSubmitting = signal<boolean>(false);
@@ -84,21 +95,11 @@ export class CollectPaymentModalComponent {
     }
 
     const ref = this.upiReference().trim();
-    if (ref) {
-      if (!this.upiRegex.test(ref)) {
-        this.errorMessage.set(
-          'UPI reference must contain only letters, numbers, and hyphens (up to 64 characters).',
-        );
-        return null;
-      }
-      return {
-        kind: 'collected',
-        payment: {
-          method: 'upi',
-          amount_paise: this.totalPaise,
-          upi_reference: ref,
-        },
-      };
+    if (ref && !this.upiRegex.test(ref)) {
+      this.errorMessage.set(
+        'UPI reference must contain only letters, numbers, and hyphens (up to 64 characters).',
+      );
+      return null;
     }
 
     return {
@@ -106,6 +107,8 @@ export class CollectPaymentModalComponent {
       payment: {
         method: 'upi',
         amount_paise: this.totalPaise,
+        ...(ref && { upi_reference: ref }),
+        ...(this.paymentMethod() === 'own_upi' && { own_upi: true }),
       },
     };
   }
@@ -140,7 +143,7 @@ export class CollectPaymentModalComponent {
             : 'Amount does not match the order total. Reload the page.',
         );
       } else {
-        this.errorMessage.set(refusalText('Unable to record collection', res.kind));
+        this.errorMessage.set(refusalText('Unable to record collection', res.kind, res.reason));
       }
     } catch (err: unknown) {
       const message = errorText(err, 'Failed to record collection');

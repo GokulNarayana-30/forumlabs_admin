@@ -4,6 +4,84 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { environment } from '../../../environments/environment';
 import { HandoverModalComponent } from './handover-modal.component';
 
+describe('Handover of money on the own UPI', () => {
+  async function open(ownUpiExpected: number) {
+    TestBed.configureTestingModule({
+      imports: [HandoverModalComponent],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    const f = TestBed.createComponent(HandoverModalComponent);
+    f.componentRef.setInput('day', {
+      recorder: { member_id: 'm', display_name: 'Recorder' },
+      date: '2026-10-18',
+      cash_expected_paise: 10000,
+      upi_expected_paise: 0,
+      own_upi_expected_paise: ownUpiExpected,
+      latest_entry: null,
+    });
+    f.componentRef.setInput('visible', true);
+    await f.whenStable();
+    f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+    return {
+      f,
+      el,
+      http: TestBed.inject(HttpTestingController),
+      ownUpi: el.querySelector<HTMLInputElement>('#ownUpiInput'),
+      confirm: () =>
+        Array.from(el.querySelectorAll('button')).find((b) =>
+          b.textContent?.includes('Confirm Handover'),
+        )!,
+    };
+  }
+  const url = environment.apiUrl + '/staff/finance/cash-close/m/2026-10-18/handover';
+
+  it('is not asked for on a day without any, and is sent as zero', async () => {
+    const { ownUpi, confirm, http } = await open(0);
+    expect(ownUpi).toBeNull();
+    confirm().click();
+    expect(http.expectOne(url).request.body).toMatchObject({
+      cash_handed_over_paise: 10000,
+      upi_confirmed_paise: 0,
+      own_upi_received_paise: 0,
+    });
+  });
+
+  it('starts with what is expected, and asks for a note when less arrived', async () => {
+    const { f, el, ownUpi, confirm, http } = await open(45000);
+    expect(ownUpi!.value).toBe('450.00');
+    expect(el.textContent).toContain('Expected Own UPI');
+    ownUpi!.value = '400';
+    ownUpi!.dispatchEvent(new Event('input'));
+    await f.whenStable();
+    f.detectChanges();
+    expect(confirm().disabled).toBe(true);
+    const note = el.querySelector('textarea')!;
+    note.value = '50 rupees tomorrow';
+    note.dispatchEvent(new Event('input'));
+    await f.whenStable();
+    f.detectChanges();
+    confirm().click();
+    expect(http.expectOne(url).request.body).toMatchObject({
+      own_upi_received_paise: 40000,
+      note: '50 rupees tomorrow',
+    });
+  });
+
+  it('refuses an amount that is no amount', async () => {
+    const { f, ownUpi, confirm, el, http } = await open(45000);
+    ownUpi!.value = 'four hundred';
+    ownUpi!.dispatchEvent(new Event('input'));
+    f.componentInstance.noteInput.set('A note');
+    await f.whenStable();
+    f.detectChanges();
+    confirm().click();
+    f.detectChanges();
+    expect(el.textContent).toContain('Invalid Own UPI Amount');
+    http.expectNone(url);
+  });
+});
+
 describe('Handover unresolved action', () => {
   it('freezes amounts, note and UUID across a lost response and reopening through real HTTP', async () => {
     TestBed.configureTestingModule({
@@ -17,6 +95,7 @@ describe('Handover unresolved action', () => {
       date: '2026-10-18',
       cash_expected_paise: 10000,
       upi_expected_paise: 0,
+      own_upi_expected_paise: 0,
       latest_entry: null,
     });
     f.componentRef.setInput('visible', true);

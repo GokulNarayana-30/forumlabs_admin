@@ -101,12 +101,7 @@
                     }
                   </div>
                   <div class="text-xs text-surface-500">
-                    @if (tube.patient_label || tube.test_name) {
-                      {{ tube.patient_label }}{{ tube.patient_label && tube.test_name ? ' · ' : ''
-                      }}{{ tube.test_name }}
-                    } @else {
-                      Ordinal #{{ tube.test_ordinal + 1 }}
-                    }
+                    {{ tubeLabel(tube) }}
                     @if (tube.attempt > 1) {
                       · Attempt {{ tube.attempt }}
                     }

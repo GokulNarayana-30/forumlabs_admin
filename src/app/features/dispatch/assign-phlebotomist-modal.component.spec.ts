@@ -69,6 +69,26 @@ describe('Assignment modal authoritative state', () => {
     );
     expect(f.nativeElement.textContent).toContain('Current Assignee:');
   });
+  it('says who is on duty now', async () => {
+    service.getVisits.mockResolvedValue({ visits: [], next_cursor: null });
+    service.getPhlebotomistsRoster.mockResolvedValue({
+      phlebotomists: [
+        { ...row('A'), duty: { since: '2026-10-20T01:00:00Z', waiting: false } },
+        { ...row('B'), duty: null },
+      ],
+    });
+    const f = TestBed.createComponent(AssignPhlebotomistModalComponent);
+    f.componentRef.setInput('visit', visit);
+    f.componentRef.setInput('targetDate', '2026-10-20');
+    f.componentRef.setInput('visible', true);
+    await f.whenStable();
+    f.detectChanges();
+    const options = Array.from(
+      f.nativeElement.querySelectorAll('option') as NodeListOf<HTMLOptionElement>,
+    ).map((o) => o.textContent?.replace(/\s+/g, ' ').trim());
+    expect(options).toContain('A (0 visits, on duty)');
+    expect(options).toContain('B (0 visits)');
+  });
   it('ignores a roster response from an earlier modal date', async () => {
     let old!: (value: any) => void;
     service.getPhlebotomistsRoster

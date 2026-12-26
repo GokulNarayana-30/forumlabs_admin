@@ -10,7 +10,14 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { CashCloseService, CashDay, rupeesToPaise, paiseToRupees } from './cash-close.service';
+import {
+  CashCloseService,
+  CashDay,
+  HandoverAmounts,
+  hasOwnUpi,
+  rupeesToPaise,
+  paiseToRupees,
+} from './cash-close.service';
 import { isUncertainError } from './refunds.service';
 import { errorText } from '../../core/api/error-text';
 
@@ -30,16 +37,12 @@ export class HandoverModalComponent implements OnChanges {
 
   readonly cashRupeesInput = signal<string>('');
   readonly upiRupeesInput = signal<string>('');
+  readonly ownUpiRupeesInput = signal<string>('');
+  readonly hasOwnUpi = hasOwnUpi;
   readonly noteInput = signal<string>('');
   readonly isSubmitting = signal<boolean>(false);
   readonly pending = signal(false);
-  private readonly unresolved = new Map<
-    string,
-    {
-      id: string;
-      body: { cash_handed_over_paise: number; upi_confirmed_paise: number; note: string | null };
-    }
-  >();
+  private readonly unresolved = new Map<string, { id: string; body: HandoverAmounts }>();
   private key(): string {
     return `${this.day?.recorder.member_id}:${this.day?.date}`;
   }
@@ -58,6 +61,7 @@ export class HandoverModalComponent implements OnChanges {
     if (action) {
       this.cashRupeesInput.set(paiseToRupees(action.body.cash_handed_over_paise));
       this.upiRupeesInput.set(paiseToRupees(action.body.upi_confirmed_paise));
+      this.ownUpiRupeesInput.set(paiseToRupees(action.body.own_upi_received_paise));
       this.noteInput.set(action.body.note ?? '');
       return;
     }
@@ -66,16 +70,19 @@ export class HandoverModalComponent implements OnChanges {
       if (entry) {
         this.cashRupeesInput.set(paiseToRupees(entry.cash_handed_over_paise));
         this.upiRupeesInput.set(paiseToRupees(entry.upi_confirmed_paise));
+        this.ownUpiRupeesInput.set(paiseToRupees(entry.own_upi_received_paise));
         this.noteInput.set(entry.note || '');
       } else {
         // Pre-fill expected amounts as convenient starting point
         this.cashRupeesInput.set(paiseToRupees(this.day.cash_expected_paise));
         this.upiRupeesInput.set(paiseToRupees(this.day.upi_expected_paise));
+        this.ownUpiRupeesInput.set(paiseToRupees(this.day.own_upi_expected_paise));
         this.noteInput.set('');
       }
     } else {
       this.cashRupeesInput.set('');
       this.upiRupeesInput.set('');
+      this.ownUpiRupeesInput.set('');
       this.noteInput.set('');
     }
   }
@@ -101,6 +108,14 @@ export class HandoverModalComponent implements OnChanges {
     }
   }
 
+  get parsedOwnUpiPaise(): number {
+    try {
+      return rupeesToPaise(this.ownUpiRupeesInput());
+    } catch {
+      return 0;
+    }
+  }
+
   get cashDifferencePaise(): number {
     if (!this.day) return 0;
     return this.parsedCashPaise - this.day.cash_expected_paise;
@@ -111,8 +126,17 @@ export class HandoverModalComponent implements OnChanges {
     return this.parsedUpiPaise - this.day.upi_expected_paise;
   }
 
+  get ownUpiDifferencePaise(): number {
+    if (!this.day) return 0;
+    return this.parsedOwnUpiPaise - this.day.own_upi_expected_paise;
+  }
+
   get hasDifference(): boolean {
-    return this.cashDifferencePaise !== 0 || this.upiDifferencePaise !== 0;
+    return (
+      this.cashDifferencePaise !== 0 ||
+      this.upiDifferencePaise !== 0 ||
+      this.ownUpiDifferencePaise !== 0
+    );
   }
 
   formatPaise(paise: number): string {
@@ -128,6 +152,7 @@ export class HandoverModalComponent implements OnChanges {
 
     let cashPaise: number;
     let upiPaise: number;
+    let ownUpiPaise: number;
 
     try {
       cashPaise = rupeesToPaise(this.cashRupeesInput());
@@ -143,11 +168,16 @@ export class HandoverModalComponent implements OnChanges {
       return;
     }
 
-    const cashDiff = cashPaise - this.day.cash_expected_paise;
-    const upiDiff = upiPaise - this.day.upi_expected_paise;
+    try {
+      ownUpiPaise = rupeesToPaise(this.ownUpiRupeesInput());
+    } catch (err: any) {
+      this.errorMessage.set(`Invalid Own UPI Amount: ${err.message}`);
+      return;
+    }
+
     const note = this.noteInput().trim();
 
-    if ((cashDiff !== 0 || upiDiff !== 0) && (!note || note.length > 300)) {
+    if (this.hasDifference && (!note || note.length > 300)) {
       this.errorMessage.set(
         'A mandatory explanation note (1-300 characters) is required whenever entered amounts differ from ledger expectations.',
       );
@@ -159,6 +189,7 @@ export class HandoverModalComponent implements OnChanges {
       body: {
         cash_handed_over_paise: cashPaise,
         upi_confirmed_paise: upiPaise,
+        own_upi_received_paise: ownUpiPaise,
         note: note || null,
       },
     });

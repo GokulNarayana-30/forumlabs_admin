@@ -273,6 +273,7 @@ describe('AdminLayoutComponent', () => {
       'Overview',
       'Dispatch',
       'Bookings',
+      'Phlebotomists',
       'Slots',
       'Patient Search',
       'Samples',
@@ -284,6 +285,7 @@ describe('AdminLayoutComponent', () => {
     fixture.detectChanges();
     const labels = component.navItems().map((i: { label: string }) => i.label);
     expect(labels).toEqual([
+      'Phlebotomists',
       'Cash Close',
       'Revenue',
       'Reconciliation',

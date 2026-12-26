@@ -1,9 +1,10 @@
-import { Component, OnInit, signal, inject, computed } from '@angular/core';
+import { Component, ElementRef, OnInit, ViewChild, signal, inject, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
   RefundsService,
   RefundOrderLookupResult,
+  MoneyToGiveBack,
   Refund,
   RefundRecovery,
   isUncertainError,
@@ -45,8 +46,40 @@ export class RefundsListComponent implements OnInit {
   readonly refundsError = signal<string>('');
   readonly successMessage = signal<string>('');
 
+  /** Cancelled bookings whose money is still here; nothing else tells finance about them (audit JRN-3). */
+  readonly toGiveBack = signal<MoneyToGiveBack[]>([]);
+  readonly toGiveBackCount = signal<number>(0);
+  readonly toGiveBackError = signal<string>('');
+  @ViewChild('lookupCard') private lookupCard?: ElementRef<HTMLElement>;
+
   async ngOnInit(): Promise<void> {
-    await this.loadRecentRefunds();
+    await Promise.all([this.loadRecentRefunds(), this.loadToGiveBack()]);
+  }
+
+  async loadToGiveBack(): Promise<void> {
+    if (!this.isFinance()) return;
+    try {
+      const res = await this.refundsService.listMoneyToGiveBack();
+      this.toGiveBack.set(res.bookings);
+      this.toGiveBackCount.set(res.total_count);
+      this.toGiveBackError.set('');
+    } catch (err: unknown) {
+      this.toGiveBackError.set(
+        errorText(err, 'Failed to load the cancelled bookings with money to give back'),
+      );
+    }
+  }
+
+  /** Opens the booking in the lookup, where the refund is recorded. */
+  async openToGiveBack(booking: MoneyToGiveBack): Promise<void> {
+    this.bookingRefInput.set(booking.booking_ref);
+    this.lookupCard?.nativeElement.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+    await this.lookupOrder();
+  }
+
+  paidBy(booking: MoneyToGiveBack): string {
+    const methods = { cash: 'Cash', upi: 'UPI', payu: 'Online (PayU)' };
+    return booking.payment_method ? methods[booking.payment_method] : '—';
   }
 
   async loadRecentRefunds(): Promise<void> {
@@ -155,6 +188,7 @@ export class RefundsListComponent implements OnInit {
         ? `PayU refund of ${this.formatPaise(refund.amount_paise)} reserved and pending.`
         : `Refund of ${this.formatPaise(refund.amount_paise)} recorded successfully.`,
     );
+    void this.loadToGiveBack();
   }
 
   isRefundable(order: RefundOrderLookupResult): boolean {
@@ -193,7 +227,7 @@ export class RefundsListComponent implements OnInit {
             : 'PayU could not confirm that this refund failed, so nothing was changed. Try again in a few minutes.'
           : 'Refund action accepted. Check the updated refund status below.',
       );
-      await this.loadRecentRefunds();
+      await Promise.all([this.loadRecentRefunds(), this.loadToGiveBack()]);
       if (this.currentOrder()?.order_id === refund.order_id) await this.lookupOrder();
     } catch (error) {
       if (isUncertainError(error)) {

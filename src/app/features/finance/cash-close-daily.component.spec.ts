@@ -11,6 +11,7 @@ import {
   CashEntry,
   CashCloseDaysResult,
   CashCloseHandoverResult,
+  CashCloseOpenResult,
   CashCloseReconciledResult,
   CashCloseReopenedResult,
 } from './cash-close.service';
@@ -44,10 +45,13 @@ describe('CashCloseDailyComponent', () => {
     entry_kind: 'handover_recorded',
     cash_expected_paise: 500000,
     upi_expected_paise: 250000,
+    own_upi_expected_paise: 0,
     cash_handed_over_paise: 500000,
     upi_confirmed_paise: 250000,
+    own_upi_received_paise: 0,
     cash_difference_paise: 0,
     upi_difference_paise: 0,
+    own_upi_difference_paise: 0,
     note: null,
     recorded_at: '2026-10-19T18:00:00Z',
     recorded_by: 'usr-1',
@@ -58,6 +62,7 @@ describe('CashCloseDailyComponent', () => {
     date: '2026-10-18',
     cash_expected_paise: 500000,
     upi_expected_paise: 250000,
+    own_upi_expected_paise: 0,
     refunds_paid_out_paise: 0,
     state: 'handover_recorded',
     latest_entry: entryBalanced,
@@ -69,6 +74,7 @@ describe('CashCloseDailyComponent', () => {
     date: '2026-10-18',
     cash_expected_paise: 400000,
     upi_expected_paise: 100000,
+    own_upi_expected_paise: 0,
     refunds_paid_out_paise: 0,
     state: 'handover_recorded',
     latest_entry: {
@@ -84,14 +90,22 @@ describe('CashCloseDailyComponent', () => {
     date: getTodayIstYmd(),
     cash_expected_paise: 200000,
     upi_expected_paise: 100000,
+    own_upi_expected_paise: 0,
     refunds_paid_out_paise: 0,
     state: 'open',
     latest_entry: null,
     custody_review_required: false,
   };
 
+  const nothingOpen: CashCloseOpenResult = {
+    kind: 'cash_close_open',
+    limit_paise: null,
+    people: [],
+  };
+
   beforeEach(async () => {
     mockCashCloseService = {
+      getOpen: vi.fn().mockResolvedValue(nothingOpen),
       getDailySummary: vi.fn().mockResolvedValue({
         kind: 'cash_close_days',
         days: [mockPastDay, mockFlaggedDay],
@@ -325,9 +339,121 @@ describe('CashCloseDailyComponent', () => {
     expect(mockCashCloseService.recordHandover).toHaveBeenCalledWith(
       'mem-1',
       '2026-10-18',
-      { cash_handed_over_paise: 499950, upi_confirmed_paise: 250000, note: 'Counted shortage' },
+      {
+        cash_handed_over_paise: 499950,
+        upi_confirmed_paise: 250000,
+        own_upi_received_paise: 0,
+        note: 'Counted shortage',
+      },
       expect.stringMatching(/^[0-9a-f-]{36}$/),
     );
     expect(component.successMessage()).toContain('Handover recorded successfully');
+  });
+
+  describe('money that a phlebotomist still has', () => {
+    const text = (el: Element | null) => el?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+    const card = () =>
+      (fixture.nativeElement as HTMLElement).querySelector('[data-testid="money-with"]');
+    const withMoney: CashCloseOpenResult = {
+      kind: 'cash_close_open',
+      limit_paise: 500000,
+      people: [
+        {
+          recorder: phleboA,
+          cash_paise: 520000,
+          own_upi_paise: 45000,
+          over_limit: true,
+          days: [
+            { date: '2026-10-17', cash_paise: 500000, own_upi_paise: 0, state: 'open' },
+            { date: '2026-10-18', cash_paise: 20000, own_upi_paise: 45000, state: 'reopened' },
+          ],
+        },
+        {
+          recorder: dispatchRecorder,
+          cash_paise: 0,
+          own_upi_paise: 30000,
+          over_limit: false,
+          days: [{ date: '2026-10-18', cash_paise: 0, own_upi_paise: 30000, state: 'open' }],
+        },
+      ],
+    };
+    async function refresh(open: CashCloseOpenResult): Promise<void> {
+      mockCashCloseService.getOpen.mockResolvedValue(open);
+      await component.refresh();
+      fixture.detectChanges();
+    }
+
+    it('says so when nobody has any', () => {
+      expect(text(card())).toContain('Everything is handed in.');
+    });
+
+    it('lists each person with the days, and marks who is over the limit', async () => {
+      await refresh(withMoney);
+      const [pooja, vikram] = Array.from(card()!.querySelectorAll('li'));
+      expect(text(pooja!)).toContain('₹5200.00 cash and ₹450.00 on the own UPI');
+      expect(text(pooja!)).toContain('Over the limit of ₹5000.00');
+      expect(text(vikram!)).toContain('₹300.00 on the own UPI');
+      expect(text(vikram!)).not.toContain('Over the limit');
+      expect(Array.from(pooja!.querySelectorAll('button')).map(text)).toEqual([
+        '17 Oct 2026: ₹5000.00',
+        '18 Oct 2026: ₹650.00',
+      ]);
+    });
+
+    it('opens a day of the list in the table below', async () => {
+      await refresh(withMoney);
+      const day = card()!.querySelector('button')!;
+      day.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(mockCashCloseService.getDailySummary).toHaveBeenLastCalledWith({ date: '2026-10-17' });
+      expect(card()!.querySelector('button')!.getAttribute('aria-pressed')).toBe('true');
+      expect(component.selectedDate()).toBe('2026-10-17');
+    });
+
+    it('asks again after a handover was recorded', async () => {
+      await refresh(withMoney);
+      mockCashCloseService.getOpen.mockResolvedValue(nothingOpen);
+      await component.onHandoverSaved();
+      fixture.detectChanges();
+      expect(text(card())).toContain('Everything is handed in.');
+    });
+
+    it('still shows the day when only this list cannot be loaded', async () => {
+      mockCashCloseService.getOpen.mockRejectedValue(new ApiClientError(503, 'down', 'Try later'));
+      await component.refresh();
+      fixture.detectChanges();
+      expect(card()).toBeNull();
+      expect(text(fixture.nativeElement.querySelector('[role="alert"]'))).toBe('Try later');
+      expect(component.days()).toHaveLength(2);
+    });
+
+    it('own UPI has its own line in the table, only on a day that has some', async () => {
+      mockCashCloseService.getDailySummary.mockResolvedValue({
+        kind: 'cash_close_days',
+        days: [
+          {
+            ...mockPastDay,
+            own_upi_expected_paise: 45000,
+            latest_entry: {
+              ...entryBalanced,
+              own_upi_expected_paise: 45000,
+              own_upi_received_paise: 40000,
+              own_upi_difference_paise: -5000,
+            },
+          },
+          mockFlaggedDay,
+        ],
+        next_cursor: null,
+      });
+      await component.refresh();
+      fixture.detectChanges();
+      const [own, none] = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr'),
+      ).map(text);
+      for (const part of ['Own UPI: ₹450.00', 'Own UPI: ₹400.00', 'Own UPI: ₹-50.00'])
+        expect(own).toContain(part);
+      expect(none).not.toContain('Own UPI');
+    });
   });
 });

@@ -50,6 +50,14 @@
             ₹{{ formatPaise(day?.latest_entry?.upi_confirmed_paise || 0) }}
           </span>
         </div>
+        @if (hasOwnUpi(day)) {
+          <div class="flex justify-between">
+            <span class="text-surface-500">Received Own UPI:</span>
+            <span class="font-medium text-surface-900">
+              ₹{{ formatPaise(day?.latest_entry?.own_upi_received_paise || 0) }}
+            </span>
+          </div>
+        }
         <div *ngIf="day?.latest_entry?.note" class="pt-2 border-t border-surface-200">
           <span class="text-surface-500 block">Handover Note:</span>
           <span class="text-surface-800 italic mt-0.5 block">{{ day?.latest_entry?.note }}</span>

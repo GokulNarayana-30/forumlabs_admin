@@ -5,11 +5,12 @@ import { RouterModule } from '@angular/router';
 import { CatalogService, StaffServiceAreaItemDto } from '../../services/catalog.service';
 import { errorText } from '../../../../core/api/error-text';
 import { ApiClientError } from '../../../../core/api/api-client.service';
+import { CollectionChargeCardComponent } from './collection-charge-card.component';
 
 @Component({
   selector: 'app-service-area-manager',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule],
+  imports: [CommonModule, FormsModule, RouterModule, CollectionChargeCardComponent],
   templateUrl: './service-area-manager.component.html',
 })
 export class ServiceAreaManagerComponent implements OnInit {
@@ -26,11 +27,14 @@ export class ServiceAreaManagerComponent implements OnInit {
   // Form state for adding or editing a pincode
   readonly formPincode = signal<string>('');
   readonly formAreaName = signal<string>('');
-  readonly formFeeRupees = signal<string>('0');
+  /** Text from the code, a number from the box once staff type in it, null when they empty it. */
+  readonly formFeeRupees = signal<string | number | null>('0');
   readonly formServiceable = signal<boolean>(true);
   readonly editingPincode = signal<string | null>(null);
   /** The pincode whose Remove is waiting for its confirmation click. */
   readonly confirmingRemovePincode = signal<string | null>(null);
+  /** While the free limit is on, the fee of a pincode is kept but not charged. */
+  readonly freeLimitOn = signal<boolean>(false);
 
   readonly filteredAreas = computed(() => {
     const q = this.searchTerm().trim().toLowerCase();
@@ -94,7 +98,7 @@ export class ServiceAreaManagerComponent implements OnInit {
   async onSavePincode(): Promise<void> {
     const pincode = this.formPincode().trim();
     const areaName = this.formAreaName().trim();
-    const feeRupeesNum = Number(this.formFeeRupees().trim() || '0');
+    const feeRupeesNum = Number(this.formFeeRupees() ?? 0);
 
     if (!/^[1-9][0-9]{5}$/.test(pincode)) {
       this.errorMessage.set('Enter a valid 6-digit Indian pincode (e.g., 560062).');

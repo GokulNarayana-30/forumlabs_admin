@@ -188,11 +188,14 @@
               @for (pt of visit.patients; track pt.patient_row_id) {
                 <div class="text-xs border-l-2 border-primary-500 pl-2.5 py-0.5 space-y-0.5">
                   <div class="font-bold text-surface-800">
-                    {{ pt.first_name }}
+                    {{ pt.name || pt.first_name }}
                     <span class="font-normal text-surface-500">({{ pt.relation }})</span>
                     <span class="text-surface-400 font-mono text-2xs ml-1"
                       >[{{ pt.patient_code }}]</span
                     >
+                    @if (ageAndSex(pt); as details) {
+                      <span class="font-normal text-surface-500 ml-1">{{ details }}</span>
+                    }
                   </div>
                   <div class="text-surface-600">
                     @for (test of getPatientTests(visit, pt.patient_row_id); track test.position) {

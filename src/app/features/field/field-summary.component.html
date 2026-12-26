@@ -84,7 +84,7 @@
         <div class="text-2xl font-extrabold text-surface-900">
           ₹{{ formatRupees(s.cash_collected_paise) }}
         </div>
-        <p class="text-2xs text-surface-500">Hand over at cash close desk</p>
+        <p class="text-2xs text-surface-500">On this day</p>
       </div>
 
       <!-- UPI Collected Card -->
@@ -95,9 +95,51 @@
         <div class="text-2xl font-extrabold text-surface-900">
           ₹{{ formatRupees(s.upi_collected_paise) }}
         </div>
-        <p class="text-2xs text-surface-500">Confirmed digital collections</p>
+        <p class="text-2xs text-surface-500">On this day, also to your own UPI</p>
       </div>
     </div>
+
+    <!-- Money to hand in, whatever day it is from -->
+    @if (s.to_hand_in; as money) {
+      @let total = money.cash_paise + money.own_upi_paise;
+      <div
+        data-testid="to-hand-in"
+        class="bg-white rounded-2xl border border-surface-200 p-4 space-y-1 shadow-xs text-xs text-surface-600"
+      >
+        <h2 class="text-xs font-bold text-surface-400 uppercase tracking-wider">
+          Money you have to hand in
+        </h2>
+        <div class="text-2xl font-extrabold text-surface-900">₹{{ formatRupees(total) }}</div>
+        @if (total > 0) {
+          @if (money.since && money.since !== today) {
+            <p>Since {{ formatDate(money.since) }}</p>
+          }
+          @if (money.cash_paise > 0) {
+            <p>₹{{ formatRupees(money.cash_paise) }} cash: hand it in at the lab.</p>
+          }
+          @if (money.own_upi_paise > 0) {
+            <p>
+              ₹{{ formatRupees(money.own_upi_paise) }} on your own UPI: send it to
+              @if (money.forum_upi_id) {
+                Forum's UPI ID <strong class="text-surface-900">{{ money.forum_upi_id }}</strong
+                >.
+              } @else {
+                Forum's UPI ID. Ask the office for it.
+              }
+            </p>
+          }
+          @if (money.limit_paise !== null && total > money.limit_paise) {
+            <p class="font-semibold text-amber-800">
+              This is more than the limit of ₹{{ formatRupees(money.limit_paise) }}. Hand it in as
+              soon as you can.
+            </p>
+          }
+          <p>It goes back to zero when Finance has confirmed it.</p>
+        } @else {
+          <p>Nothing.</p>
+        }
+      </div>
+    }
 
     <!-- Handover Action Section -->
     <div class="bg-white rounded-2xl border border-surface-200 p-5 shadow-xs space-y-4">

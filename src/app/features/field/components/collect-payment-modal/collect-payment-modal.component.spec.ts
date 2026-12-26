@@ -103,6 +103,26 @@ describe('CollectPaymentModalComponent', () => {
     });
   });
 
+  it('offers the own UPI as the last way, and says that it is handed in like cash', async () => {
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const ways = Array.from(el.querySelectorAll<HTMLInputElement>('input[type="radio"]'));
+    expect(ways.map((way) => way.value)).toEqual(['cash', 'upi', 'own_upi']);
+    expect(ways.map((way) => way.checked)).toEqual([true, false, false]);
+    expect(ways[2]!.closest('label')!.textContent).toContain('You hand this money in like cash.');
+    expect(el.querySelector('#upi-ref')).toBeNull();
+
+    ways[2]!.click();
+    fixture.detectChanges();
+    expect(el.querySelector('#upi-ref')).not.toBeNull();
+    component.upiReference.set('998877');
+    await component.onSubmit();
+    expect(mockFieldService.recordEvent).toHaveBeenCalledExactlyOnceWith('order-123', {
+      kind: 'collected',
+      payment: { method: 'upi', amount_paise: 89900, upi_reference: '998877', own_upi: true },
+    });
+  });
+
   it('omits payment payload when order is already paid or zero paise', async () => {
     // Case 1: zero paise
     component.totalPaise = 0;
@@ -119,6 +139,18 @@ describe('CollectPaymentModalComponent', () => {
     component.order = { ...mockOrder, payment_status: 'paid' };
     payload = component.buildPayload();
     expect(payload).toEqual({ kind: 'collected' });
+  });
+
+  it('says to take no money when the booking was paid meanwhile', async () => {
+    mockFieldService.recordEvent.mockResolvedValue({
+      kind: 'event_not_allowed',
+      reason: 'already_paid',
+    });
+    const collected = vi.fn();
+    component.collected.subscribe(collected);
+    await component.onSubmit();
+    expect(component.errorMessage()).toContain('Take no money, and give back what you took.');
+    expect(collected).not.toHaveBeenCalled();
   });
 
   it('rejects invalid UPI reference format matching /^[A-Za-z0-9-]{1,64}$/', async () => {

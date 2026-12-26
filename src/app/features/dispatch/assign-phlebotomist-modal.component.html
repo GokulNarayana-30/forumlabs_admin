@@ -118,7 +118,7 @@
             @for (p of phlebotomists(); track p.member.member_id) {
               <option [value]="p.member.member_id">
                 {{ p.member.display_name }} ({{ p.active_workload }}
-                {{ p.active_workload === 1 ? 'visit' : 'visits'
+                {{ p.active_workload === 1 ? 'visit' : 'visits' }}{{ p.duty ? ', on duty' : ''
                 }}{{ clashesOf(p.member.member_id).length > 0 ? ', busy at this time' : ''
                 }}{{ !p.is_available ? ' - Unavailable' : '' }})
               </option>

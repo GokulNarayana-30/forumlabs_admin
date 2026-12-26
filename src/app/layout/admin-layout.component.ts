@@ -108,6 +108,13 @@ export class AdminLayoutComponent implements OnInit {
       group: 'Operations',
     },
     {
+      label: 'Phlebotomists',
+      path: '/phlebotomists',
+      roles: ['booking_dispatch', 'finance', 'super_admin'],
+      icon: 'pi pi-briefcase',
+      group: 'Operations',
+    },
+    {
       label: 'Slots',
       path: '/slots',
       roles: ['booking_dispatch', 'super_admin'],

@@ -452,4 +452,57 @@ describe('Tube labels and actual HTTP interactions', () => {
       else Reflect.deleteProperty(navigator, 'mediaDevices');
     }
   });
+
+  it('tells two people apart whose names start with the same word, also after a reload (audit STAFF-1)', async () => {
+    const f = TestBed.createComponent(TubeScanModalComponent);
+    f.componentRef.setInput('visible', true);
+    // As a visit sends them: no name and no test on the tube itself.
+    const of = (code: string, row: string, test_ordinal: number) => ({
+      ...tube(code),
+      patient_row_id: row,
+      patient_label: undefined,
+      test_name: undefined,
+      test_ordinal,
+    });
+    f.componentRef.setInput('visit', {
+      ...visit('a', [of('FLT-AAAA-AAAA', 'p1', 0), of('FLT-BBBB-BBBB', 'p2', 1)]),
+      tests: [
+        { position: 0, item_name: 'CBC', patient_row_id: 'p1' },
+        { position: 1, item_name: 'CBC', patient_row_id: 'p2' },
+      ],
+      patients: [
+        {
+          patient_row_id: 'p1',
+          patient_code: 'FRM-1',
+          first_name: 'K.',
+          name: 'K. Ramesh',
+          relation: 'self',
+          age_years: 45,
+          gender: 'male',
+        },
+        {
+          patient_row_id: 'p2',
+          patient_code: 'FRM-2',
+          first_name: 'K.',
+          name: 'K. Suresh',
+          relation: 'brother',
+          age_years: 41,
+          gender: 'male',
+        },
+      ],
+    } as FieldVisit);
+    await f.whenStable();
+    f.detectChanges();
+    const rows = [...f.nativeElement.querySelectorAll('[data-testid="tube-row"]')] as HTMLElement[];
+    expect(rows[0]!.textContent).toContain('K. Ramesh (FRM-1, 45 y, male) · CBC');
+    expect(rows[1]!.textContent).toContain('K. Suresh (FRM-2, 41 y, male) · CBC');
+
+    rows[1]!.click();
+    f.componentInstance.manualCodeInput.set('AB123456');
+    await f.componentInstance.onManualSubmit();
+    f.detectChanges();
+    expect(f.nativeElement.textContent).toContain(
+      'Link bottle AB123456 to K. Suresh (FRM-2, 41 y, male) · CBC?',
+    );
+  });
 });

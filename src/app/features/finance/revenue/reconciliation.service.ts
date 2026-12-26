@@ -6,6 +6,7 @@ export type ReconMismatch =
   | 'no_close_entry'
   | 'cash_difference'
   | 'upi_difference'
+  | 'own_upi_difference'
   | 'ledger_changed'
   | 'reopened_awaiting_handover'
   | 'unattributed_collection';
@@ -14,6 +15,7 @@ export const MISMATCH_LABELS: Record<ReconMismatch, string> = {
   no_close_entry: 'No cash close recorded',
   cash_difference: 'Cash handed over differs',
   upi_difference: 'UPI confirmed differs',
+  own_upi_difference: 'Own UPI received differs',
   ledger_changed: 'Collections changed after the handover',
   reopened_awaiting_handover: 'Reopened: waiting for a new handover',
   unattributed_collection: 'Collection with no recorder',
@@ -29,14 +31,19 @@ export interface ReconciliationRow {
   date: string;
   recorder: ReconciliationRecorder | null;
   cash_collected_paise: number;
+  /** Paid straight to Forum by UPI. */
   upi_collected_paise: number;
+  /** Paid to the own UPI of the person who collected it. */
+  own_upi_collected_paise: number;
   collections_count: number;
   refunds_paid_out_paise: number;
   close_state: 'open' | 'handover_recorded' | 'reconciled' | 'reopened';
   cash_handed_over_paise: number | null;
   upi_confirmed_paise: number | null;
+  own_upi_received_paise: number | null;
   cash_difference_paise: number | null;
   upi_difference_paise: number | null;
+  own_upi_difference_paise: number | null;
   status: 'ok' | 'mismatch' | 'pending';
   mismatches: string[];
 }
@@ -44,11 +51,14 @@ export interface ReconciliationRow {
 export interface ReconciliationTotals {
   cash_collected_paise: number;
   upi_collected_paise: number;
+  own_upi_collected_paise: number;
   refunds_paid_out_paise: number;
   cash_handed_over_paise: number;
   upi_confirmed_paise: number;
+  own_upi_received_paise: number;
   cash_difference_paise: number;
   upi_difference_paise: number;
+  own_upi_difference_paise: number;
 }
 
 const PAYU_FIGURES = [

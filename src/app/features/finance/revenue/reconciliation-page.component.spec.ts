@@ -26,11 +26,14 @@ describe('ReconciliationPageComponent', () => {
     totals: {
       cash_collected_paise: 120000,
       upi_collected_paise: 40000,
+      own_upi_collected_paise: 30000,
       refunds_paid_out_paise: 0,
       cash_handed_over_paise: 95000,
       upi_confirmed_paise: 40000,
+      own_upi_received_paise: 28000,
       cash_difference_paise: -5000,
       upi_difference_paise: 0,
+      own_upi_difference_paise: -2000,
     },
     rows: [
       {
@@ -42,15 +45,18 @@ describe('ReconciliationPageComponent', () => {
         },
         cash_collected_paise: 100000,
         upi_collected_paise: 40000,
-        collections_count: 3,
+        own_upi_collected_paise: 30000,
+        collections_count: 4,
         refunds_paid_out_paise: 0,
         close_state: 'handover_recorded',
         cash_handed_over_paise: 95000,
         upi_confirmed_paise: 40000,
+        own_upi_received_paise: 28000,
         cash_difference_paise: -5000,
         upi_difference_paise: 0,
+        own_upi_difference_paise: -2000,
         status: 'mismatch',
-        mismatches: ['cash_difference'],
+        mismatches: ['cash_difference', 'own_upi_difference'],
       },
       {
         date: '2026-10-25',
@@ -61,13 +67,16 @@ describe('ReconciliationPageComponent', () => {
         },
         cash_collected_paise: 20000,
         upi_collected_paise: 0,
+        own_upi_collected_paise: 0,
         collections_count: 1,
         refunds_paid_out_paise: 0,
         close_state: 'open',
         cash_handed_over_paise: null,
         upi_confirmed_paise: null,
+        own_upi_received_paise: null,
         cash_difference_paise: null,
         upi_difference_paise: null,
+        own_upi_difference_paise: null,
         status: 'mismatch',
         mismatches: ['no_close_entry'],
       },
@@ -121,6 +130,9 @@ describe('ReconciliationPageComponent', () => {
     expect(text).toContain('₹950');
     expect(text).toContain('-₹50');
     expect(text).toContain('Cash handed over differs');
+    expect(text).toContain('₹300');
+    expect(text).toContain('-₹20');
+    expect(text).toContain('Own UPI received differs');
 
     // Q row
     expect(text).toContain('Rina Phlebotomist');
@@ -148,11 +160,12 @@ describe('ReconciliationPageComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('No recorder');
   });
 
-  it('formats all six mismatch codes in plain words and shows unknown codes as raw text', async () => {
+  it('formats all seven mismatch codes in plain words and shows unknown codes as raw text', async () => {
     const codes: ReconMismatch[] = [
       'no_close_entry',
       'cash_difference',
       'upi_difference',
+      'own_upi_difference',
       'ledger_changed',
       'reopened_awaiting_handover',
       'unattributed_collection',
@@ -197,13 +210,16 @@ describe('ReconciliationPageComponent', () => {
           },
           cash_collected_paise: 50000,
           upi_collected_paise: 20000,
+          own_upi_collected_paise: 0,
           collections_count: 2,
           refunds_paid_out_paise: 0,
           close_state: 'reconciled',
           cash_handed_over_paise: 50000,
           upi_confirmed_paise: 20000,
+          own_upi_received_paise: 0,
           cash_difference_paise: 0,
           upi_difference_paise: 0,
+          own_upi_difference_paise: 0,
           status: 'ok',
           mismatches: [],
         },

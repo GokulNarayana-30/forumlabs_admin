@@ -1,11 +1,19 @@
-import { Component, OnInit, OnDestroy, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnInit, OnDestroy, inject, signal, viewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { CashCloseService, CashDay, paiseToRupees } from './cash-close.service';
+import {
+  CashCloseOpenResult,
+  CashCloseService,
+  CashDay,
+  MoneyWithPerson,
+  hasOwnUpi,
+  paiseToRupees,
+} from './cash-close.service';
 import { HandoverModalComponent } from './handover-modal.component';
 import { ReconcileModalComponent } from './reconcile-modal.component';
 import { CashCloseExportModalComponent } from './cash-close-export-modal.component';
 import { errorText } from '../../core/api/error-text';
+import { UiTagComponent } from '../../shared/ui/ui-tag.component';
 
 export function getTodayIstYmd(): string {
   const formatter = new Intl.DateTimeFormat('en-CA', {
@@ -34,16 +42,20 @@ export function getYesterdayIstYmd(): string {
     HandoverModalComponent,
     ReconcileModalComponent,
     CashCloseExportModalComponent,
+    UiTagComponent,
   ],
   templateUrl: './cash-close-daily.component.html',
 })
 export class CashCloseDailyComponent implements OnInit, OnDestroy {
   private loadGeneration = 0;
+  private openGeneration = 0;
   ngOnDestroy(): void {
     this.loadGeneration++;
+    this.openGeneration++;
   }
 
   private readonly cashCloseService = inject(CashCloseService);
+  private readonly dayCard = viewChild<ElementRef<HTMLElement>>('dayCard');
 
   readonly todayIst = signal<string>(getTodayIstYmd());
   readonly selectedDate = signal<string>(getYesterdayIstYmd());
@@ -58,6 +70,11 @@ export class CashCloseDailyComponent implements OnInit, OnDestroy {
   readonly successMessage = signal<string>('');
 
   readonly days = signal<CashDay[]>([]);
+  readonly hasOwnUpi = hasOwnUpi;
+
+  /** Who still has money to hand in, whatever day is on the screen. */
+  readonly open = signal<CashCloseOpenResult | null>(null);
+  readonly openError = signal<string>('');
 
   // Modals state
   readonly selectedDay = signal<CashDay | null>(null);
@@ -73,7 +90,24 @@ export class CashCloseDailyComponent implements OnInit, OnDestroy {
   readonly reopenError = signal<string>('');
 
   async ngOnInit(): Promise<void> {
-    await this.loadDaySummary();
+    await this.refresh();
+  }
+
+  async refresh(): Promise<void> {
+    await Promise.all([this.loadDaySummary(), this.loadOpen()]);
+  }
+
+  private async loadOpen(): Promise<void> {
+    const generation = ++this.openGeneration;
+    this.openError.set('');
+    try {
+      const open = await this.cashCloseService.getOpen();
+      if (generation === this.openGeneration) this.open.set(open);
+    } catch (err: unknown) {
+      if (generation !== this.openGeneration) return;
+      this.open.set(null);
+      this.openError.set(errorText(err, 'Failed to load who still has money to hand in'));
+    }
   }
 
   async loadDaySummary(): Promise<void> {
@@ -103,6 +137,12 @@ export class CashCloseDailyComponent implements OnInit, OnDestroy {
   onDateChanged(newDate: string): void {
     this.selectedDate.set(newDate);
     this.loadDaySummary();
+  }
+
+  /** From the list above the table, which can be longer than a phone. */
+  openDay(date: string): void {
+    this.onDateChanged(date);
+    this.dayCard()?.nativeElement.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
   }
 
   openHandover(day: CashDay): void {
@@ -158,7 +198,7 @@ export class CashCloseDailyComponent implements OnInit, OnDestroy {
         `Daily collection for ${target.recorder.display_name} on ${target.date} has been reopened.`,
       );
       this.closeReopenModal();
-      await this.loadDaySummary();
+      await this.refresh();
     } catch (err: unknown) {
       this.reopenError.set(errorText(err, 'Failed to reopen daily close'));
     } finally {
@@ -168,12 +208,12 @@ export class CashCloseDailyComponent implements OnInit, OnDestroy {
 
   async onHandoverSaved(): Promise<void> {
     this.successMessage.set('Handover recorded successfully.');
-    await this.loadDaySummary();
+    await this.refresh();
   }
 
   async onReconciled(): Promise<void> {
     this.successMessage.set('Daily collection successfully reconciled.');
-    await this.loadDaySummary();
+    await this.refresh();
   }
 
   isPastDay(dateStr: string): boolean {
@@ -182,5 +222,15 @@ export class CashCloseDailyComponent implements OnInit, OnDestroy {
 
   formatPaise(paise: number): string {
     return paiseToRupees(paise);
+  }
+
+  /** '₹900.00 cash and ₹450.00 on the own UPI', or only the one there is. */
+  moneyText(money: Pick<MoneyWithPerson, 'cash_paise' | 'own_upi_paise'>): string {
+    return [
+      money.cash_paise > 0 ? `₹${paiseToRupees(money.cash_paise)} cash` : '',
+      money.own_upi_paise > 0 ? `₹${paiseToRupees(money.own_upi_paise)} on the own UPI` : '',
+    ]
+      .filter(Boolean)
+      .join(' and ');
   }
 }

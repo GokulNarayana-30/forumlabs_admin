@@ -9,7 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { CashCloseService, CashDay, paiseToRupees } from './cash-close.service';
+import { CashCloseService, CashDay, hasOwnUpi, paiseToRupees } from './cash-close.service';
 import { errorText } from '../../core/api/error-text';
 
 @Component({
@@ -27,6 +27,7 @@ export class ReconcileModalComponent implements OnChanges {
   @Output() readonly visibleChange = new EventEmitter<boolean>();
   @Output() readonly reconciled = new EventEmitter<void>();
 
+  readonly hasOwnUpi = hasOwnUpi;
   readonly isSubmitting = signal<boolean>(false);
   readonly errorMessage = signal<string>('');
 

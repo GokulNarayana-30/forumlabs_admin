@@ -44,6 +44,8 @@
     </div>
   }
 
+  <app-collection-charge-card (limitOn)="freeLimitOn.set($event)" />
+
   <!-- Add / Edit Pincode Card -->
   <div class="p-5 bg-white rounded-2xl border border-surface-200 shadow-xs space-y-4">
     <div class="flex items-center justify-between">
@@ -123,6 +125,11 @@
         </button>
       </div>
     </div>
+    @if (freeLimitOn()) {
+      <p class="text-xs text-surface-600" data-testid="pincode-fee-unused">
+        The fee of a pincode is not used while the free home collection limit is on.
+      </p>
+    }
   </div>
 
   <!-- Search & Filter Bar -->

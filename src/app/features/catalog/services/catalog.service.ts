@@ -103,6 +103,12 @@ export interface StaffServiceAreaItemDto {
   updated_at: string;
 }
 
+/** Both null: the free limit is off and each pincode's own fee applies. */
+export interface CollectionChargeDto {
+  free_collection_from_paise: number | null;
+  collection_charge_paise: number | null;
+}
+
 export interface UpsertServiceAreaPayload {
   area_name: string;
   serviceable: boolean;
@@ -352,6 +358,18 @@ export class CatalogService {
         { active },
         { idempotent: true },
       ),
+    );
+  }
+
+  async getCollectionCharge(): Promise<CollectionChargeDto> {
+    return firstValueFrom(this.api.get<CollectionChargeDto>('/staff/catalog/collection-charge'));
+  }
+
+  async setCollectionCharge(value: CollectionChargeDto): Promise<CollectionChargeDto> {
+    return firstValueFrom(
+      this.api.put<CollectionChargeDto>('/staff/catalog/collection-charge', value, {
+        idempotent: true,
+      }),
     );
   }
 

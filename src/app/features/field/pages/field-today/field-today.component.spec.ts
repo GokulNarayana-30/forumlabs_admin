@@ -183,6 +183,27 @@ describe('FieldTodayComponent', () => {
     expect(el.textContent).not.toContain('Sunita Rao');
   });
 
+  it('shows the full name, age and sex, to check the right person (audit STAFF-1)', async () => {
+    const visit = mockVisits[0]!;
+    mockFieldService.getTodayVisits.mockResolvedValue({
+      kind: 'field_visits',
+      date: '2026-10-20',
+      visits: [
+        {
+          ...visit,
+          patients: [{ ...visit.patients[0]!, name: 'K. Ramesh', age_years: 34, gender: 'male' }],
+        },
+      ],
+      total_count: 1,
+    });
+    await component.loadVisits();
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement.textContent as string).replace(/\s+/g, ' ');
+    expect(text).toContain('K. Ramesh');
+    expect(text).toContain('34 y, male');
+  });
+
   it('shows the customer phone with a Call button, and says when there is none', async () => {
     mockFieldService.getTodayVisits.mockResolvedValue({
       kind: 'field_visits',
@@ -481,6 +502,50 @@ describe('FieldTodayComponent', () => {
       await summaryComp.submitHandover();
       expect(mockFieldService.handoverTubes).toHaveBeenCalledWith(['FLT-1111-2222']);
       expect(summaryComp.successMessage()).toContain('handed over 1 tube(s)');
+    });
+
+    it('says what money has to be handed in, since when and where the own UPI money goes', async () => {
+      const { FieldSummaryComponent } = await import('../../field-summary.component');
+      const { istToday } = await import('../../field-date');
+      const day = await TestBed.inject(FieldService).getFieldSummary();
+      const shown = async (to_hand_in: object | undefined): Promise<string | null> => {
+        mockFieldService.getFieldSummary.mockResolvedValue({ ...day, to_hand_in });
+        const summaryFixture = TestBed.createComponent(FieldSummaryComponent);
+        summaryFixture.detectChanges();
+        await summaryFixture.whenStable();
+        summaryFixture.detectChanges();
+        const card = (summaryFixture.nativeElement as HTMLElement).querySelector(
+          '[data-testid="to-hand-in"]',
+        );
+        return card && card.textContent!.replace(/\s+/g, ' ');
+      };
+      const money = {
+        cash_paise: 120000,
+        own_upi_paise: 45000,
+        since: '2026-10-17',
+        limit_paise: 150000,
+        forum_upi_id: 'forumlabs@okbank',
+      };
+
+      const all = await shown(money);
+      for (const part of [
+        '₹1650.00',
+        'Since Sat, 17 Oct, 2026',
+        '₹1200.00 cash: hand it in at the lab.',
+        "₹450.00 on your own UPI: send it to Forum's UPI ID forumlabs@okbank.",
+        'more than the limit of ₹1500.00',
+      ])
+        expect(all).toContain(part);
+
+      const cash = await shown({ ...money, own_upi_paise: 0, since: istToday() });
+      expect(cash).toContain('₹1200.00');
+      for (const part of ['Since', 'own UPI', 'limit']) expect(cash).not.toContain(part);
+      expect(await shown({ ...money, forum_upi_id: null })).toContain('Ask the office for it.');
+      expect(await shown({ ...money, cash_paise: 0, own_upi_paise: 0, since: null })).toContain(
+        'Nothing.',
+      );
+      // Another day than today, and a server that does not say it yet.
+      expect(await shown(undefined)).toBeNull();
     });
 
     it('loads the list again after a refused handover and keeps the reason on the screen', async () => {

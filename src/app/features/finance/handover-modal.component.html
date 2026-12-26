@@ -51,6 +51,14 @@
           ₹{{ formatPaise(day?.upi_expected_paise || 0) }}
         </span>
       </div>
+      @if (hasOwnUpi(day)) {
+        <div>
+          <span class="text-surface-500 block">Expected Own UPI (Ledger)</span>
+          <span class="text-sm font-bold text-surface-900 mt-0.5 block">
+            ₹{{ formatPaise(day?.own_upi_expected_paise || 0) }}
+          </span>
+        </div>
+      }
     </div>
 
     <!-- Form Inputs -->
@@ -105,6 +113,39 @@
             Diff: {{ upiDifferencePaise >= 0 ? '+' : '' }}₹{{ formatPaise(upiDifferencePaise) }}
           </span>
         </div>
+
+        @if (hasOwnUpi(day)) {
+          <div class="sm:col-span-2">
+            <label for="ownUpiInput" class="block text-xs font-medium text-surface-700">
+              Own UPI Received (₹) <span class="text-red-500">*</span>
+            </label>
+            <input
+              id="ownUpiInput"
+              type="text"
+              placeholder="0.00"
+              [ngModel]="ownUpiRupeesInput()"
+              (ngModelChange)="ownUpiRupeesInput.set($event)"
+              [disabled]="isSubmitting() || pending()"
+              class="mt-1 block w-full rounded-lg border border-surface-300 bg-surface-0 px-3 py-2 text-sm text-surface-900 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+            />
+            <span
+              class="text-[11px] block mt-1 font-medium"
+              [ngClass]="{
+                'text-green-700': ownUpiDifferencePaise === 0,
+                'text-amber-700': ownUpiDifferencePaise > 0,
+                'text-red-700': ownUpiDifferencePaise < 0,
+              }"
+            >
+              Diff: {{ ownUpiDifferencePaise >= 0 ? '+' : '' }}₹{{
+                formatPaise(ownUpiDifferencePaise)
+              }}
+            </span>
+            <p class="mt-1 text-[11px] text-surface-500">
+              Customers paid this to the phlebotomist's own UPI. Enter what has arrived on Forum's
+              UPI.
+            </p>
+          </div>
+        }
       </div>
 
       <!-- Difference Alert and Mandatory Note -->

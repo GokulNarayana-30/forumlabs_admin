@@ -69,6 +69,24 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'phlebotomists',
+        canActivate: [roleGuard],
+        data: { roles: ['booking_dispatch', 'finance'] },
+        loadComponent: () =>
+          import('./features/phlebotomists/phlebotomists.component').then(
+            (m) => m.PhlebotomistsComponent,
+          ),
+      },
+      {
+        path: 'phlebotomists/pay',
+        canActivate: [roleGuard],
+        data: { roles: ['finance'] },
+        loadComponent: () =>
+          import('./features/phlebotomists/phlebotomist-pay.component').then(
+            (m) => m.PhlebotomistPayComponent,
+          ),
+      },
+      {
         path: 'slots',
         canActivate: [roleGuard],
         data: { roles: ['booking_dispatch'] },

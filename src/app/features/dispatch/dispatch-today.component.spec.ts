@@ -144,6 +144,44 @@ describe('DispatchTodayComponent', () => {
     expect(phlebosCount?.textContent?.trim()).toBe('2');
   });
 
+  it('counts who is on duty now, and says when a start or end of duty waits for the office', async () => {
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="duty-requests-banner"]')).toBeNull();
+
+    mockDispatchService.getTodayMetrics.mockResolvedValue({
+      ...mockTodayData,
+      counts: { ...mockTodayData.counts, on_duty: 0, duty_requests: 2 },
+    });
+    await component.loadToday();
+    fixture.detectChanges();
+    const tile = el.querySelector('[data-testid="phlebos-metric-count"]')!.closest('a')!;
+    expect(tile.textContent?.replace(/\s+/g, ' ').trim()).toBe('Phlebotomists On Duty 0 of 2');
+    const banner = el.querySelector('[data-testid="duty-requests-banner"]')!;
+    expect(banner.textContent).toContain('starts or ends of duty wait');
+    expect(banner.querySelector('a')?.getAttribute('href')).toBe('/phlebotomists');
+  });
+
+  it('says when somebody has more money to hand in than the limit', async () => {
+    const el = fixture.nativeElement as HTMLElement;
+    const banner = () => el.querySelector('[data-testid="cash-limit-banner"]');
+    for (const [over_cash_limit, words] of [
+      [undefined, null],
+      [0, null],
+      [1, '1 person has more money to hand in than the limit.'],
+      [3, '3 people have more money to hand in than the limit.'],
+    ] as const) {
+      mockDispatchService.getTodayMetrics.mockResolvedValue({
+        ...mockTodayData,
+        counts: { ...mockTodayData.counts, over_cash_limit },
+      });
+      await component.loadToday();
+      fixture.detectChanges();
+      if (words) expect(banner()?.textContent?.replace(/\s+/g, ' ')).toContain(words);
+      else expect(banner()).toBeNull();
+    }
+    expect(banner()!.querySelector('a')!.getAttribute('href')).toBe('/phlebotomists');
+  });
+
   it('displays booking_ref, patient first name, area, and display_name without UUIDs', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('FL-2026-1001');

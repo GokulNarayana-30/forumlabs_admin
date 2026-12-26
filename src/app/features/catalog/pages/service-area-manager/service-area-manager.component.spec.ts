@@ -29,6 +29,7 @@ describe('ServiceAreaManagerComponent', () => {
     getServiceAreas: ReturnType<typeof vi.fn>;
     upsertServiceArea: ReturnType<typeof vi.fn>;
     removeServiceArea: ReturnType<typeof vi.fn>;
+    getCollectionCharge: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(async () => {
@@ -36,6 +37,9 @@ describe('ServiceAreaManagerComponent', () => {
       getServiceAreas: vi.fn().mockResolvedValue(areas),
       upsertServiceArea: vi.fn().mockResolvedValue(areas[0]),
       removeServiceArea: vi.fn().mockResolvedValue(areas[0]),
+      getCollectionCharge: vi
+        .fn()
+        .mockResolvedValue({ free_collection_from_paise: null, collection_charge_paise: null }),
     };
     await TestBed.configureTestingModule({
       imports: [ServiceAreaManagerComponent],
@@ -51,6 +55,16 @@ describe('ServiceAreaManagerComponent', () => {
     expect(catalog.getServiceAreas).toHaveBeenCalledTimes(1);
     expect(component.areas()).toHaveLength(2);
     expect(component.servedCount()).toBe(1);
+  });
+
+  it('says that the fee of a pincode is not used only while the free limit is on', () => {
+    const note = () =>
+      (fixture.nativeElement as HTMLElement).querySelector('[data-testid="pincode-fee-unused"]');
+    fixture.detectChanges();
+    expect(note()).toBeNull();
+    component.freeLimitOn.set(true);
+    fixture.detectChanges();
+    expect(note()?.textContent).toContain('not used while the free home collection limit is on');
   });
 
   it('filters by status and by pincode or area text', () => {
@@ -90,6 +104,30 @@ describe('ServiceAreaManagerComponent', () => {
       collection_fee_paise: 5000,
     });
     expect(component.successMessage()).toContain('560070');
+  });
+
+  it('saves a fee that staff type into the box, and an emptied box as ₹0', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const box = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      'input[type="number"][placeholder="0"]',
+    )!;
+    for (const [typed, paise] of [
+      ['99', 9900],
+      ['', 0],
+    ] as const) {
+      component.startEdit(areas[0]!);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      box.value = typed;
+      box.dispatchEvent(new Event('input'));
+      await component.onSavePincode();
+      expect(catalog.upsertServiceArea).toHaveBeenLastCalledWith('560062', {
+        area_name: 'Narayana Nagara',
+        serviceable: true,
+        collection_fee_paise: paise,
+      });
+    }
   });
 
   it('sends no fee for an unserved pincode', async () => {
