@@ -1,12 +1,14 @@
-import { formatDate } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { errorText } from '../../core/api/error-text';
 import { StaffStateService } from '../../core/state/staff-state.service';
-import { UiTagComponent } from '../../shared/ui';
 import { todayIstDayKey } from '../../shared/utils/ist-date';
 import { AttendanceDaysComponent } from './attendance-days.component';
-import { hoursText, weekdaysText } from './attendance-text';
+import { attendanceNotes, attendanceSavedText, hoursText } from './attendance-text';
+import { MonthButtonsComponent } from './month-buttons.component';
 import { monthLabel, shiftMonth } from './pay-text';
+import { isPersonLike } from './people-search';
+import { PeopleSearchComponent } from './people-search.component';
+import { PersonNameComponent } from './person-name.component';
 import { PhlebotomistTabsComponent } from './phlebotomist-tabs.component';
 import {
   AttendanceChange,
@@ -15,13 +17,17 @@ import {
   PhlebotomistsService,
 } from './phlebotomists.service';
 
-const dayLabel = (day: string) => formatDate(day, 'EEE d MMM', 'en');
-
 /** Who worked on which days, and for how long. Dispatch marks leave and enters what the app does not have right. */
 @Component({
   selector: 'app-phlebotomist-attendance',
   standalone: true,
-  imports: [AttendanceDaysComponent, PhlebotomistTabsComponent, UiTagComponent],
+  imports: [
+    AttendanceDaysComponent,
+    MonthButtonsComponent,
+    PeopleSearchComponent,
+    PersonNameComponent,
+    PhlebotomistTabsComponent,
+  ],
   templateUrl: './phlebotomist-attendance.component.html',
 })
 export class PhlebotomistAttendanceComponent implements OnInit {
@@ -39,11 +45,16 @@ export class PhlebotomistAttendanceComponent implements OnInit {
   readonly successMessage = signal('');
   /** Whose days are open. */
   readonly openMember = signal<string | null>(null);
+  readonly search = signal('');
+  readonly shown = computed(() =>
+    (this.attendance()?.people ?? []).filter((p) => isPersonLike(p.member, this.search())),
+  );
 
   readonly canChange = computed(() => this.staff.hasRole('booking_dispatch'));
 
   readonly monthLabel = monthLabel;
   readonly hoursText = hoursText;
+  readonly notes = attendanceNotes;
 
   private generation = 0;
 
@@ -66,8 +77,8 @@ export class PhlebotomistAttendanceComponent implements OnInit {
     }
   }
 
-  showMonth(by: number): void {
-    this.month.update((month) => shiftMonth(month, by));
+  showMonth(month: string): void {
+    this.month.set(month);
     this.attendance.set(null);
     this.successMessage.set('');
     void this.load();
@@ -75,17 +86,6 @@ export class PhlebotomistAttendanceComponent implements OnInit {
 
   toggleDays(memberId: string): void {
     this.openMember.update((open) => (open === memberId ? null : memberId));
-  }
-
-  /** What the office has to look at. */
-  notes(person: PhlebotomistAttendance): string[] {
-    const days = (count: number) => (count === 1 ? '1 day' : `${count} days`);
-    return [
-      person.days_waiting > 0 && `${days(person.days_waiting)} to accept or refuse`,
-      person.days_without_start > 0 &&
-        `${days(person.days_without_start)} with visits, but no start`,
-      person.days_without_end > 0 && `${days(person.days_without_end)} without an end`,
-    ].filter((note) => note !== false);
   }
 
   async change(person: PhlebotomistAttendance, change: AttendanceChange): Promise<void> {
@@ -100,33 +100,11 @@ export class PhlebotomistAttendanceComponent implements OnInit {
         return;
       }
       await this.load();
-      this.successMessage.set(this.savedText(person.member.display_name, change));
+      this.successMessage.set(attendanceSavedText(person.member.display_name, change));
     } catch (err: unknown) {
       this.errorMessage.set(errorText(err, 'Could not save the change'));
     } finally {
       this.isSaving.set(false);
-    }
-  }
-
-  private savedText(name: string, change: AttendanceChange): string {
-    switch (change.what) {
-      case 'times':
-        return `Saved: the times of ${name} on ${dayLabel(change.date)}.`;
-      case 'take_times_back':
-        return `Taken back: on ${dayLabel(change.date)} the times of the app count for ${name}.`;
-      case 'leave': {
-        const { from, to } = change;
-        const days =
-          from === to ? `on ${dayLabel(from)}` : `from ${dayLabel(from)} to ${dayLabel(to)}`;
-        if (!change.on_leave) return `Taken back: the leave of ${name} ${days}.`;
-        const ahead =
-          to < todayIstDayKey()
-            ? ''
-            : ' Dispatch shows them as not available. Visits that they already have stay with them until you give them to somebody else there.';
-        return `Saved: ${name} is on leave ${days}.${ahead}`;
-      }
-      case 'weekly_off':
-        return `Saved for ${name}: ${weekdaysText(change.weekdays)} from ${dayLabel(change.starts_on)} on.`;
     }
   }
 }

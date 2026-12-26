@@ -7,6 +7,7 @@ import {
   CashCloseService,
   CashDay,
   MoneyWithPerson,
+  OWN_CASH_TEXT,
   hasOwnUpi,
   paiseToRupees,
 } from './cash-close.service';
@@ -14,6 +15,7 @@ import { HandoverModalComponent } from './handover-modal.component';
 import { ReconcileModalComponent } from './reconcile-modal.component';
 import { CashCloseExportModalComponent } from './cash-close-export-modal.component';
 import { errorText } from '../../core/api/error-text';
+import { StaffStateService } from '../../core/state/staff-state.service';
 import { UiTagComponent } from '../../shared/ui/ui-tag.component';
 
 export function getTodayIstYmd(): string {
@@ -56,6 +58,7 @@ export class CashCloseDailyComponent implements OnInit, OnDestroy {
   }
 
   private readonly cashCloseService = inject(CashCloseService);
+  private readonly staff = inject(StaffStateService);
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly dayCard = viewChild<ElementRef<HTMLElement>>('dayCard');
 
@@ -73,6 +76,7 @@ export class CashCloseDailyComponent implements OnInit, OnDestroy {
 
   readonly days = signal<CashDay[]>([]);
   readonly hasOwnUpi = hasOwnUpi;
+  readonly ownCashText = OWN_CASH_TEXT;
 
   /** Who still has money to hand in, whatever day is on the screen. */
   readonly open = signal<CashCloseOpenResult | null>(null);
@@ -195,7 +199,9 @@ export class CashCloseDailyComponent implements OnInit, OnDestroy {
       });
 
       if (res.kind === 'cash_close_not_allowed') {
-        this.reopenError.set(`Reopen not allowed: ${res.reason}`);
+        this.reopenError.set(
+          res.reason === 'own_cash' ? OWN_CASH_TEXT : `Reopen not allowed: ${res.reason}`,
+        );
         return;
       }
 
@@ -219,6 +225,11 @@ export class CashCloseDailyComponent implements OnInit, OnDestroy {
   async onReconciled(): Promise<void> {
     this.successMessage.set('Daily collection successfully reconciled.');
     await this.refresh();
+  }
+
+  /** Finance or a super admin who also collects: the server lets nobody confirm the own money. */
+  isOwn(day: CashDay): boolean {
+    return day.recorder.user_id === this.staff.currentUserId();
   }
 
   isPastDay(dateStr: string): boolean {

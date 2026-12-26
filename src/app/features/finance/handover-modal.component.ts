@@ -14,6 +14,7 @@ import {
   CashCloseService,
   CashDay,
   HandoverAmounts,
+  OWN_CASH_TEXT,
   hasOwnUpi,
   rupeesToPaise,
   paiseToRupees,
@@ -215,7 +216,9 @@ export class HandoverModalComponent implements OnChanges {
       if (key !== this.key()) return;
       this.pending.set(false);
       if (res.kind === 'cash_close_not_allowed') {
-        this.errorMessage.set(`Handover not allowed: ${res.reason}`);
+        this.errorMessage.set(
+          res.reason === 'own_cash' ? OWN_CASH_TEXT : `Handover not allowed: ${res.reason}`,
+        );
         return;
       }
       this.saved.emit();

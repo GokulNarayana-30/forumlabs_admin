@@ -25,7 +25,12 @@ const SETTLED = { cash_paise: 0, own_upi_paise: 0, since: null, over_limit: fals
 
 /** Took 1,950.50 on the 23rd and handed in 50 less, and has 800 of the 24th. */
 const ravi: PhlebotomistSettlement = {
-  member: { member_id: 'm-1', display_name: 'Ravi Kumar', status: 'active' },
+  member: {
+    member_id: 'm-1',
+    display_name: 'Ravi Kumar',
+    status: 'active',
+    phone: '+919876543210',
+  },
   cash_collected_paise: 230_000,
   own_upi_collected_paise: 45_050,
   cash_handed_in_paise: 145_000,
@@ -129,6 +134,30 @@ describe('PhlebotomistSettlementComponent', () => {
     expect(cell(el, 'Handed in')).toBe('₹1,900.50 ₹450.50 by UPI');
     expect(cell(el, 'Difference')).toBe('₹50 short');
     expect(cell(el, 'Still to hand in')).toBe('₹800');
+  });
+
+  it('a search leaves whoever is like it; the amounts at the top stay those of everyone', async () => {
+    const sunita = {
+      ...ravi,
+      member: { ...ravi.member, member_id: 'm-2', display_name: 'Sunita Rao' },
+    };
+    const el = await open(settlement({ people: [ravi, sunita] }));
+    const top = () => text(el.querySelector('[data-testid="settlement-total"]'));
+    const before = top();
+    const search = el.querySelector<HTMLInputElement>('input[type="search"]')!;
+    const type = async (value: string) => {
+      search.value = value;
+      search.dispatchEvent(new Event('input'));
+      await settle();
+    };
+    await type('sunita');
+    expect(all(el, '[data-testid="settlement-row"]')).toHaveLength(1);
+    expect(top()).toBe(before);
+    expect(el.querySelector('[data-label="Phlebotomist"] a')!.getAttribute('href')).toBe(
+      '/phlebotomists/m-2?month=2026-12',
+    );
+    await type('nobody');
+    expect(text(el)).toContain('Nobody here matches “nobody”.');
   });
 
   it('names money from other days, too much, and who is over the limit', async () => {

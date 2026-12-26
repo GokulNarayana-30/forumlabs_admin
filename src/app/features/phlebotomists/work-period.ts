@@ -1,4 +1,5 @@
 import { todayIstDayKey } from '../../shared/utils/ist-date';
+import { shiftMonth } from './pay-text';
 
 export type WorkPeriod = 'today' | 'week' | 'month' | 'last_month';
 
@@ -32,4 +33,10 @@ export function periodRange(
       return { from: `${to.slice(0, 8)}01`, to };
     }
   }
+}
+
+/** The days of a month (YYYY-MM), of this one up to today. */
+export function monthRange(month: string, today = todayIstDayKey()): { from: string; to: string } {
+  const last = addDays(`${shiftMonth(month, 1)}-01`, -1);
+  return { from: `${month}-01`, to: last < today ? last : today };
 }

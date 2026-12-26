@@ -46,10 +46,10 @@
           data-testid="attendance-panel"
           class="col-span-full space-y-2 rounded-xl border border-surface-200 bg-surface-0 p-4"
         >
-          <h4 class="font-semibold text-surface-900">
+          <h3 class="font-semibold text-surface-900">
             {{ d.date | date: 'EEEE d MMMM'
             }}{{ text(d) ? ': ' + text(d) : d.status === 'upcoming' ? ': still to come' : '' }}
-          </h4>
+          </h3>
           @if (d.shifts.length > 0) {
             <p>
               @for (shift of d.shifts; track shift.started_at) {
@@ -88,7 +88,7 @@
           @if (d.hours_open === 'waiting') {
             <p>
               The office has to accept the start or the end first, under
-              <a routerLink="/phlebotomists" class="font-semibold text-primary-700 underline"
+              <a routerLink="/phlebotomists/work" class="font-semibold text-primary-700 underline"
                 >Work and duty</a
               >.
             </p>
@@ -233,7 +233,7 @@
   </div>
 
   <section data-testid="weekly-off" class="space-y-2">
-    <h4 class="font-semibold text-surface-900">Weekly day off</h4>
+    <h3 class="font-semibold text-surface-900">Weekly day off</h3>
     <ul class="space-y-1">
       @for (entry of p.weekly_off; track entry.starts_on) {
         <li>

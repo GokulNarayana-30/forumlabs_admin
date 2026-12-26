@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { periodRange } from './work-period';
+import { monthRange, periodRange } from './work-period';
 
 describe('periodRange', () => {
   it.each([
@@ -15,5 +15,15 @@ describe('periodRange', () => {
     ['last_month', '2028-03-31', '2028-02-01', '2028-02-29'],
   ] as const)('%s on %s is %s to %s', (period, today, from, to) => {
     expect(periodRange(period, today)).toEqual({ from, to });
+  });
+});
+
+describe('monthRange', () => {
+  it.each([
+    ['2026-11', '2026-11-01', '2026-11-30'],
+    ['2026-12', '2026-12-01', '2026-12-25'],
+    ['2024-02', '2024-02-01', '2024-02-29'],
+  ])('%s is %s to %s', (month, from, to) => {
+    expect(monthRange(month, '2026-12-25')).toEqual({ from, to });
   });
 });

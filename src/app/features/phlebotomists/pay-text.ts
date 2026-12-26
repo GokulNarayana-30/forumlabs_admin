@@ -1,5 +1,5 @@
 import { formatInr } from '../marketing/inr';
-import type { PayDay, PayRate } from './phlebotomists.service';
+import type { PayDay, PayRate, PaySheet, PhlebotomistPayResult } from './phlebotomists.service';
 
 /** The month [by] months after [month], both as YYYY-MM. */
 export function shiftMonth(month: string, by: number): string {
@@ -50,4 +50,14 @@ export function payDayPaid(day: PayDay): string {
     [day.paid_nobody_home, day.nobody_home_paise],
   ].filter(([visits]) => visits! > 0);
   return parts.map(([visits, paise]) => `${visits} × ${formatInr(paise!)}`).join(' and ');
+}
+
+/** Where the amount of a month stands. */
+export function payStateText(
+  { month_over }: Pick<PhlebotomistPayResult, 'month_over'>,
+  { state, approved_by, days }: Pick<PaySheet, 'state' | 'approved_by' | 'days'>,
+): string {
+  if (state === 'approved') return `Approved by ${approved_by ?? 'finance'}`;
+  if (!month_over) return 'Up to now';
+  return days.length > 0 ? 'Not approved yet' : 'No visits with extra pay';
 }

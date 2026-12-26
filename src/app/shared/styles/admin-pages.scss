@@ -470,8 +470,16 @@
   }
 }
 
+// Many people with short columns: a row for each of them for as long as it fits.
+@container admin-page (max-width: 54rem) {
+  .admin-phlebotomists .admin-responsive-table {
+    @include record-cards;
+  }
+}
+
 @container admin-page (max-width: 68rem) {
-  .admin-page .admin-responsive-table {
+  // `:where` adds no weight, so the exceptions of other pages below still win.
+  .admin-page:where(:not(.admin-phlebotomists)) .admin-responsive-table {
     @include record-cards;
   }
 

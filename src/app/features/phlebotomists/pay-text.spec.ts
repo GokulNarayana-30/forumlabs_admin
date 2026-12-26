@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { monthLabel, payDayPaid, payDayVisits, payRateText, shiftMonth } from './pay-text';
+import {
+  monthLabel,
+  payDayPaid,
+  payDayVisits,
+  payRateText,
+  payStateText,
+  shiftMonth,
+} from './pay-text';
 
 const rate = { per_visit_paise: 5000, from_visit: 1, nobody_home_paise: null };
 const day = {
@@ -39,5 +46,22 @@ describe('the words about extra pay', () => {
     );
     expect(payDayPaid(day)).toBe('2 × ₹50 and 1 × ₹20.50');
     expect(payDayPaid({ ...day, paid_visits: 0, paid_nobody_home: 0 })).toBe('');
+  });
+
+  it('where the amount of a month stands', () => {
+    const open = { state: 'open', approved_by: null, days: [day] } as const;
+    const approved = { ...open, state: 'approved', approved_by: 'Meena Finance' } as const;
+    expect(payStateText({ month_over: false }, { ...open, days: [day] })).toBe('Up to now');
+    expect(payStateText({ month_over: true }, { ...open, days: [day] })).toBe('Not approved yet');
+    expect(payStateText({ month_over: true }, { ...open, days: [] })).toBe(
+      'No visits with extra pay',
+    );
+    expect(payStateText({ month_over: true }, { ...approved, days: [day] })).toBe(
+      'Approved by Meena Finance',
+    );
+    // The account of whoever approved it is gone.
+    expect(payStateText({ month_over: true }, { ...approved, approved_by: null, days: [] })).toBe(
+      'Approved by finance',
+    );
   });
 });

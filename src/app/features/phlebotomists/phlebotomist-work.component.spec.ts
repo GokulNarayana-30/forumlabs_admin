@@ -5,10 +5,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient, ApiClientError } from '../../core/api/api-client.service';
 import { StaffStateService } from '../../core/state/staff-state.service';
 import { todayIstDayKey } from '../../shared/utils/ist-date';
-import { PhlebotomistsComponent } from './phlebotomists.component';
+import { PhlebotomistWorkComponent } from './phlebotomist-work.component';
 import { DutyMark, PhlebotomistWorkResult } from './phlebotomists.service';
 
-const RAVI = { member_id: 'm-1', display_name: 'Ravi Kumar', status: 'active' as const };
+const RAVI = {
+  member_id: 'm-1',
+  display_name: 'Ravi Kumar',
+  status: 'active' as const,
+  phone: '+919876543210',
+};
 
 const mark = (change: Partial<DutyMark> = {}): DutyMark => ({
   mark_id: 'mark-1',
@@ -69,8 +74,8 @@ const work = (change: Partial<PhlebotomistWorkResult> = {}): PhlebotomistWorkRes
   ...change,
 });
 
-describe('PhlebotomistsComponent', () => {
-  let fixture: ComponentFixture<PhlebotomistsComponent>;
+describe('PhlebotomistWorkComponent', () => {
+  let fixture: ComponentFixture<PhlebotomistWorkComponent>;
   let api: {
     get: ReturnType<typeof vi.fn>;
     post: ReturnType<typeof vi.fn>;
@@ -86,7 +91,7 @@ describe('PhlebotomistsComponent', () => {
   async function open(result?: PhlebotomistWorkResult): Promise<HTMLElement> {
     if (result) api.get.mockReturnValue(of(result));
     TestBed.configureTestingModule({
-      imports: [PhlebotomistsComponent],
+      imports: [PhlebotomistWorkComponent],
       providers: [
         provideRouter([]),
         { provide: ApiClient, useValue: api },
@@ -99,7 +104,7 @@ describe('PhlebotomistsComponent', () => {
         },
       ],
     });
-    fixture = TestBed.createComponent(PhlebotomistsComponent);
+    fixture = TestBed.createComponent(PhlebotomistWorkComponent);
     await settle();
     return fixture.nativeElement as HTMLElement;
   }
@@ -129,6 +134,34 @@ describe('PhlebotomistsComponent', () => {
     }
     expect(el.querySelector('[data-testid="duty-requests"]')).toBeNull();
     expect(el.querySelector('[data-testid="lab-place-missing"]')).toBeNull();
+  });
+
+  it('a search leaves whoever is like it, but never hides who waits for an answer', async () => {
+    const [ravi] = work().phlebotomists;
+    const sunita = {
+      ...ravi!,
+      member: { ...RAVI, member_id: 'm-2', display_name: 'Sunita Rao', phone: null },
+    };
+    const el = await open(
+      work({
+        phlebotomists: [ravi!, sunita],
+        requests: [{ ...asked, date: '2026-12-25', member: RAVI }],
+      }),
+    );
+    const search = el.querySelector<HTMLInputElement>('input[type="search"]')!;
+    const find = async (value: string) => {
+      search.value = value;
+      search.dispatchEvent(new Event('input'));
+      await settle();
+      return Array.from(el.querySelectorAll('[data-testid="work-row"] a')).map((a) =>
+        a.getAttribute('href'),
+      );
+    };
+    // The page of a person opens with the month that was on the screen here.
+    expect(await find('rao')).toEqual(['/phlebotomists/m-2?month=2026-12']);
+    expect(await find('asha')).toEqual([]);
+    expect(text(el)).toContain('Nobody here matches “asha”.');
+    expect(text(el.querySelector('[data-testid="duty-requests"]'))).toContain('Ravi Kumar');
   });
 
   it('says how much money somebody has now, since when, and who is over the limit', async () => {
@@ -222,10 +255,11 @@ describe('PhlebotomistsComponent', () => {
     expect(el.querySelector('[data-testid="duty-requests"]')).not.toBeNull();
   });
 
-  it('dispatch has two of the pages; finance also gets those about money', async () => {
+  it('dispatch has three of the pages; finance also gets those about money', async () => {
     const el = await open();
     expect(Array.from(el.querySelectorAll('nav a')).map((a) => a.getAttribute('href'))).toEqual([
       '/phlebotomists',
+      '/phlebotomists/work',
       '/phlebotomists/attendance',
     ]);
   });
@@ -235,6 +269,7 @@ describe('PhlebotomistsComponent', () => {
     const el = await open(work({ requests: [{ ...asked, date: '2026-12-25', member: RAVI }] }));
     expect(Array.from(el.querySelectorAll('nav a')).map((a) => a.getAttribute('href'))).toEqual([
       '/phlebotomists',
+      '/phlebotomists/work',
       '/phlebotomists/attendance',
       '/phlebotomists/settlement',
       '/phlebotomists/pay',

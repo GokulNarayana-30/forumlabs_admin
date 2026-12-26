@@ -158,7 +158,7 @@ describe('DispatchTodayComponent', () => {
     expect(tile.textContent?.replace(/\s+/g, ' ').trim()).toBe('Phlebotomists On Duty 0 of 2');
     const banner = el.querySelector('[data-testid="duty-requests-banner"]')!;
     expect(banner.textContent).toContain('starts or ends of duty wait');
-    expect(banner.querySelector('a')?.getAttribute('href')).toBe('/phlebotomists');
+    expect(banner.querySelector('a')?.getAttribute('href')).toBe('/phlebotomists/work');
   });
 
   it('says when somebody has more money to hand in than the limit', async () => {
@@ -179,7 +179,7 @@ describe('DispatchTodayComponent', () => {
       if (words) expect(banner()?.textContent?.replace(/\s+/g, ' ')).toContain(words);
       else expect(banner()).toBeNull();
     }
-    expect(banner()!.querySelector('a')!.getAttribute('href')).toBe('/phlebotomists');
+    expect(banner()!.querySelector('a')!.getAttribute('href')).toBe('/phlebotomists/work');
   });
 
   it('displays booking_ref, patient first name, area, and display_name without UUIDs', () => {

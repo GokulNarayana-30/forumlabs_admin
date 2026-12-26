@@ -16,7 +16,7 @@ import {
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MembersService, StaffMember } from './members.service';
-import { ALL_STAFF_ROLES, RoleOption } from './members-list.component';
+import { ALL_STAFF_ROLES, RoleOption } from './staff-role-options';
 import { StaffRole } from '../../core/state/staff-state.service';
 import { errorText } from '../../core/api/error-text';
 
@@ -64,6 +64,8 @@ export class CreateMemberModalComponent implements OnChanges, OnDestroy {
   private readonly membersService = inject(MembersService);
 
   @Input() visible = false;
+  /** In the section of the phlebotomists: the role is set, and the phone number is needed. */
+  @Input() phlebotomist = false;
   @Output() visibleChange = new EventEmitter<boolean>();
   @Output() memberCreated = new EventEmitter<StaffMember>();
 
@@ -144,6 +146,10 @@ export class CreateMemberModalComponent implements OnChanges, OnDestroy {
     }
 
     const phoneStr = this.phone().trim();
+    if (this.phlebotomist && !phoneStr) {
+      this.errorMessage.set('Phone number is required. It cannot be added later');
+      return;
+    }
     if (phoneStr && !/^\+91[6-9][0-9]{9}$/.test(phoneStr)) {
       this.errorMessage.set('Phone number must be 10 digits, starting with 6, 7, 8 or 9');
       return;
@@ -155,7 +161,7 @@ export class CreateMemberModalComponent implements OnChanges, OnDestroy {
       return;
     }
 
-    const roles = this.selectedRoles();
+    const roles: StaffRole[] = this.phlebotomist ? ['phlebotomist'] : this.selectedRoles();
     if (roles.length === 0) {
       this.errorMessage.set('At least one role must be selected');
       return;
@@ -201,7 +207,11 @@ export class CreateMemberModalComponent implements OnChanges, OnDestroy {
         this.memberCreated.emit(res.member);
         this.close();
       } else {
-        this.errorMessage.set(`Member creation not allowed: ${res.reason}`);
+        this.errorMessage.set(
+          res.reason === 'account_exists'
+            ? 'There is an account with this email already. Use another email.'
+            : `Member creation not allowed: ${res.reason}`,
+        );
       }
     } catch (err: unknown) {
       if (epoch !== this.operations.epoch) return;

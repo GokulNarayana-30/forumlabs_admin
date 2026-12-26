@@ -13,7 +13,12 @@ const THIS_MONTH = todayIstDayKey().slice(0, 7);
 const LAST_MONTH = shiftMonth(THIS_MONTH, -1);
 
 const sheet = (change: Partial<PaySheet> = {}): PaySheet => ({
-  member: { member_id: 'm-1', display_name: 'Ravi Kumar', status: 'active' },
+  member: {
+    member_id: 'm-1',
+    display_name: 'Ravi Kumar',
+    status: 'active',
+    phone: '+919876543210',
+  },
   state: 'open',
   approved_by: null,
   approved_at: null,
@@ -63,7 +68,7 @@ const pay = (change: Partial<PhlebotomistPayResult> = {}): PhlebotomistPayResult
   sheets: [
     sheet(),
     sheet({
-      member: { member_id: 'm-2', display_name: 'Sunita Rao', status: 'active' },
+      member: { member_id: 'm-2', display_name: 'Sunita Rao', status: 'active', phone: null },
       paid_visits: 0,
       total_paise: 0,
       days: [],
@@ -131,16 +136,35 @@ describe('PhlebotomistPayComponent', () => {
     expect(api.get).toHaveBeenCalledExactlyOnceWith('/staff/phlebotomists/pay', {
       params: { month: LAST_MONTH },
     });
-    expect(text(el.querySelector('[data-testid="pay-month"]'))).toBe(monthLabel(LAST_MONTH));
+    expect(text(el.querySelector('[data-testid="month"]'))).toBe(monthLabel(LAST_MONTH));
     expect(rows(el)).toHaveLength(1);
     expect(text(rows(el)[0]!)).toBe('Ravi Kumar 17 2 3 1 ₹890 Show Approve ₹890');
     const tabs = Array.from(el.querySelectorAll('nav a'));
     expect(tabs.map((tab) => [text(tab), tab.ariaCurrent])).toEqual([
+      ['All phlebotomists', null],
       ['Work and duty', null],
       ['Attendance', null],
       ['Settlement', null],
       ['Extra pay', 'page'],
     ]);
+  });
+
+  it('a search leaves whoever is like it, and a name opens the page of that person', async () => {
+    const sunita = sheet({
+      member: { ...sheet().member, member_id: 'm-2', display_name: 'Sunita Rao', phone: null },
+    });
+    const el = await open(pay({ sheets: [sheet(), sunita] }));
+    const search = el.querySelector<HTMLInputElement>('input[type="search"]')!;
+    const find = async (value: string) => {
+      search.value = value;
+      search.dispatchEvent(new Event('input'));
+      await settle();
+      return rows(el).map((row) => row.querySelector('a')!.getAttribute('href'));
+    };
+    expect(await find('rao')).toEqual([`/phlebotomists/m-2?month=${LAST_MONTH}`]);
+    expect(await find('43210')).toEqual([`/phlebotomists/m-1?month=${LAST_MONTH}`]);
+    expect(await find('asha')).toEqual([]);
+    expect(text(el)).toContain('Nobody here matches “asha”.');
   });
 
   it('shows the days behind an amount', async () => {

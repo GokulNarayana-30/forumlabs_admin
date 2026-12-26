@@ -1,6 +1,7 @@
 import { Component, OnInit, OnDestroy, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { MembersService, StaffMember } from './members.service';
 import { StaffRole } from '../../core/state/staff-state.service';
 import { errorText } from '../../core/api/error-text';
@@ -9,24 +10,7 @@ import { ManageRolesModalComponent } from './manage-roles-modal.component';
 import { ResetPasswordModalComponent } from './reset-password-modal.component';
 import { DeactivateMemberModalComponent } from './deactivate-member-modal.component';
 import { MemberCredentialsModalComponent } from './member-credentials-modal.component';
-
-export interface RoleOption {
-  label: string;
-  value: StaffRole;
-}
-
-export const ALL_STAFF_ROLES: RoleOption[] = [
-  { label: 'Super Admin', value: 'super_admin' },
-  { label: 'Booking & Dispatch', value: 'booking_dispatch' },
-  { label: 'Phlebotomist', value: 'phlebotomist' },
-  { label: 'Lab Staff', value: 'lab_staff' },
-  { label: 'Pathologist', value: 'pathologist' },
-  { label: 'Report Approver', value: 'report_approver' },
-  { label: 'Support Agent', value: 'support' },
-  { label: 'Finance Staff', value: 'finance' },
-  { label: 'Catalog Manager', value: 'catalog_manager' },
-  { label: 'Marketing', value: 'marketing' },
-];
+import { ALL_STAFF_ROLES, staffRoleLabel } from './staff-role-options';
 
 @Component({
   selector: 'app-members-list',
@@ -34,6 +18,7 @@ export const ALL_STAFF_ROLES: RoleOption[] = [
   imports: [
     CommonModule,
     FormsModule,
+    RouterLink,
     CreateMemberModalComponent,
     ManageRolesModalComponent,
     ResetPasswordModalComponent,
@@ -50,6 +35,7 @@ export class MembersListComponent implements OnInit, OnDestroy {
   private readonly membersService = inject(MembersService);
 
   readonly rolesList = ALL_STAFF_ROLES;
+  readonly getRoleLabel = staffRoleLabel;
 
   readonly members = signal<StaffMember[]>([]);
   readonly nextCursor = signal<string | null>(null);
@@ -72,6 +58,17 @@ export class MembersListComponent implements OnInit, OnDestroy {
     await this.loadMembers();
   }
 
+  /** Whoever is only a phlebotomist is in the section of the phlebotomists. With that role chosen they are here too. */
+  private filter(): Parameters<MembersService['listMembers']>[0] {
+    const role = this.selectedRole() || undefined;
+    return {
+      role,
+      status: this.selectedStatus() || undefined,
+      exclude_only_role: role === 'phlebotomist' ? undefined : 'phlebotomist',
+      limit: 100,
+    };
+  }
+
   async loadMembers(): Promise<void> {
     const generation = ++this.loadGeneration;
     this.members.set([]);
@@ -86,14 +83,7 @@ export class MembersListComponent implements OnInit, OnDestroy {
     this.errorMessage.set('');
 
     try {
-      const role = this.selectedRole() || undefined;
-      const status = this.selectedStatus() || undefined;
-
-      const res = await this.membersService.listMembers({
-        role: role as StaffRole | undefined,
-        status: status as 'active' | 'disabled' | undefined,
-        limit: 100,
-      });
+      const res = await this.membersService.listMembers(this.filter());
       if (generation !== this.loadGeneration) return;
       this.members.set(res.members);
       this.nextCursor.set(res.next_cursor);
@@ -112,12 +102,7 @@ export class MembersListComponent implements OnInit, OnDestroy {
     this.isLoadingMore.set(true);
     this.errorMessage.set('');
     try {
-      const res = await this.membersService.listMembers({
-        role: this.selectedRole() || undefined,
-        status: this.selectedStatus() || undefined,
-        limit: 100,
-        cursor,
-      });
+      const res = await this.membersService.listMembers({ ...this.filter(), cursor });
       if (generation !== this.loadGeneration) return;
       this.members.update((rows) => [
         ...rows,
@@ -184,6 +169,15 @@ export class MembersListComponent implements OnInit, OnDestroy {
   }
 
   onMemberCreated(member: StaffMember): void {
+    const isListed =
+      this.selectedRole() === 'phlebotomist' ||
+      member.roles.some((role) => role !== 'phlebotomist');
+    if (!isListed) {
+      this.successMessage.set(
+        `${member.display_name} created successfully. Phlebotomists are listed under Phlebotomists.`,
+      );
+      return;
+    }
     this.members.update((list) => [member, ...list]);
     this.successMessage.set(`Staff member ${member.display_name} created successfully.`);
   }
@@ -200,10 +194,5 @@ export class MembersListComponent implements OnInit, OnDestroy {
   onMemberDeactivated(member: StaffMember): void {
     this.members.update((list) => list.map((m) => (m.member_id === member.member_id ? member : m)));
     this.successMessage.set(`Staff member ${member.display_name} deactivated.`);
-  }
-
-  getRoleLabel(role: StaffRole): string {
-    const found = this.rolesList.find((r) => r.value === role);
-    return found ? found.label : role;
   }
 }

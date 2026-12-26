@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  attendanceNotes,
+  attendanceSavedText,
   clockInIndia,
   dayHoursText,
   dayLook,
@@ -8,7 +10,7 @@ import {
   timesProblem,
   weekdaysText,
 } from './attendance-text';
-import type { AttendanceDay } from './phlebotomists.service';
+import type { AttendanceDay, PhlebotomistAttendance } from './phlebotomists.service';
 
 const day = (change: Partial<AttendanceDay> = {}): AttendanceDay => ({
   date: '2026-12-18',
@@ -80,5 +82,46 @@ describe('the words about attendance', () => {
     expect(problem('06:00-06:00')).toContain('later than the start');
     expect(problem('06:00-10:00 09:00-14:00')).toContain('one after the other');
     expect(problem('06:00-14:00', '  ')).toContain('Write why');
+  });
+
+  it('what the office has to look at in a month', () => {
+    const notes = (days_waiting: number, days_without_start: number, days_without_end: number) =>
+      attendanceNotes({
+        days_waiting,
+        days_without_start,
+        days_without_end,
+      } as PhlebotomistAttendance);
+    expect(notes(0, 0, 0)).toEqual([]);
+    expect(notes(1, 0, 2)).toEqual(['1 day to accept or refuse', '2 days without an end']);
+    expect(notes(0, 3, 0)).toEqual(['3 days with visits, but no start']);
+  });
+
+  it('what was saved', () => {
+    const saved = (change: Parameters<typeof attendanceSavedText>[1]) =>
+      attendanceSavedText('Ravi Kumar', change, '2026-12-26');
+    expect(
+      saved({
+        what: 'times',
+        date: '2026-12-18',
+        shifts: [{ start: '06:00', end: '14:00' }],
+        note: 'Forgot End',
+      }),
+    ).toBe('Saved: the times of Ravi Kumar on Fri 18 Dec.');
+    expect(saved({ what: 'take_times_back', date: '2026-12-18' })).toBe(
+      'Taken back: on Fri 18 Dec the times of the app count for Ravi Kumar.',
+    );
+    expect(saved({ what: 'weekly_off', starts_on: '2026-12-28', weekdays: [7] })).toBe(
+      'Saved for Ravi Kumar: Sunday from Mon 28 Dec on.',
+    );
+    const leave = (from: string, to: string, on_leave = true) =>
+      saved({ what: 'leave', from, to, on_leave });
+    expect(leave('2026-12-25', '2026-12-25')).toBe('Saved: Ravi Kumar is on leave on Fri 25 Dec.');
+    // Today and later also matter to Dispatch.
+    expect(leave('2026-12-25', '2026-12-26')).toContain(
+      'on leave from Fri 25 Dec to Sat 26 Dec. Dispatch shows them as not available.',
+    );
+    expect(leave('2026-12-28', '2026-12-29', false)).toBe(
+      'Taken back: the leave of Ravi Kumar from Mon 28 Dec to Tue 29 Dec.',
+    );
   });
 });

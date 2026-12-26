@@ -6,6 +6,11 @@ import { StaffStateService } from '../../core/state/staff-state.service';
 const TABS = [
   {
     path: '/phlebotomists',
+    label: 'All phlebotomists',
+    roles: ['booking_dispatch', 'finance'],
+  },
+  {
+    path: '/phlebotomists/work',
     label: 'Work and duty',
     roles: ['booking_dispatch', 'finance'],
   },

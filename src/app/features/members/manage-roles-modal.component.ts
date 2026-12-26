@@ -11,7 +11,7 @@ import {
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MembersService, StaffMember } from './members.service';
-import { ALL_STAFF_ROLES, RoleOption } from './members-list.component';
+import { ALL_STAFF_ROLES, RoleOption, staffRoleLabel } from './staff-role-options';
 import { StaffRole } from '../../core/state/staff-state.service';
 import { errorText } from '../../core/api/error-text';
 
@@ -41,6 +41,7 @@ export class ManageRolesModalComponent implements OnChanges, OnDestroy {
   @Output() memberUpdated = new EventEmitter<StaffMember>();
 
   readonly allRoles: RoleOption[] = ALL_STAFF_ROLES;
+  readonly getRoleLabel = staffRoleLabel;
   readonly selectedRoleToAdd = signal<StaffRole | ''>('');
   readonly isSubmitting = signal<boolean>(false);
   readonly errorMessage = signal<string>('');
@@ -58,11 +59,6 @@ export class ManageRolesModalComponent implements OnChanges, OnDestroy {
     this.errorMessage.set('');
     this.selectedRoleToAdd.set('');
     this.isSubmitting.set(false);
-  }
-
-  getRoleLabel(role: StaffRole): string {
-    const found = this.allRoles.find((r) => r.value === role);
-    return found ? found.label : role;
   }
 
   async grantSelectedRole(): Promise<void> {

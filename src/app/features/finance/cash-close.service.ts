@@ -108,6 +108,10 @@ export interface CashCloseExportedResult {
   content: string;
 }
 
+/** The answer of the server is `own_cash` when somebody tries it with the money that they took themselves. */
+export const OWN_CASH_TEXT =
+  'You took this money yourself, so somebody else has to record, confirm or reopen it.';
+
 /**
  * Converts a Rupee string (e.g. "10.50", "500", "0.01") to integer paise.
  * Rejects negative values, exponents, NaN, and more than 2 decimal places.

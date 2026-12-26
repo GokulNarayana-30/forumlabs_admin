@@ -1,0 +1,379 @@
+<div class="admin-page admin-phlebotomists space-y-6">
+  <a
+    routerLink="/phlebotomists"
+    class="inline-block text-xs font-semibold text-primary-700 hover:underline"
+    >&larr; All phlebotomists</a
+  >
+
+  <!-- In view also from the calendar further down, where the change was made. -->
+  @if (errorMessage()) {
+    <div
+      class="sticky top-0 z-10 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+      role="alert"
+    >
+      {{ errorMessage() }}
+    </div>
+  }
+  @if (successMessage()) {
+    <div
+      class="sticky top-0 z-10 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700"
+      role="status"
+    >
+      {{ successMessage() }}
+    </div>
+  }
+
+  @if (page(); as all) {
+    @let p = all.person;
+    @let name = p.member.display_name;
+    <div
+      class="admin-page-header flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"
+    >
+      <div class="space-y-2" data-testid="person-head">
+        <h1 class="text-2xl font-bold text-surface-900 tracking-tight">{{ name }}</h1>
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          @if (p.member.status === 'disabled') {
+            <ui-tag value="Not active any more" />
+          } @else if (!p.is_phlebotomist) {
+            <ui-tag value="Not a phlebotomist any more" />
+          }
+          @if (p.duty; as duty) {
+            @let since = duty.since | date: 'h:mm a' : '+0530';
+            @if (duty.waiting) {
+              <ui-tag severity="warn" [value]="'Start at ' + since + ' waits for the office'" />
+              @if (canDispatch()) {
+                <a
+                  routerLink="/phlebotomists/work"
+                  class="font-semibold text-primary-700 hover:underline"
+                  >Accept or refuse</a
+                >
+              }
+            } @else {
+              <ui-tag severity="success" [value]="'On duty since ' + since" />
+            }
+          } @else if (p.is_phlebotomist) {
+            <ui-tag value="Not on duty" />
+          }
+        </div>
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-surface-700">
+          @if (p.member.phone; as phone) {
+            <a
+              [href]="'tel:' + phone"
+              class="inline-flex items-center gap-1 font-semibold text-primary-700 hover:underline"
+            >
+              <i class="pi pi-phone text-xs" aria-hidden="true"></i>
+              <span>{{ phone }}</span>
+            </a>
+          } @else {
+            <span>No phone number saved</span>
+          }
+          @if (all.account; as account) {
+            <span class="break-all">{{ account.email }}</span>
+          }
+          @if (otherRoles(); as roles) {
+            <span>Also: {{ roles }}</span>
+          }
+        </div>
+      </div>
+      @if (all.account; as account) {
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            (click)="isPasswordOpen.set(true)"
+            class="rounded-full border border-surface-300 bg-surface-0 px-4 py-2 text-xs font-medium text-surface-700 hover:bg-surface-50"
+          >
+            Change password
+          </button>
+          @if (account.status === 'active') {
+            <button
+              type="button"
+              [disabled]="account.is_self"
+              [title]="account.is_self ? 'You cannot deactivate your own account' : ''"
+              (click)="isDeactivateOpen.set(true)"
+              class="rounded-full border border-red-300 bg-surface-0 px-4 py-2 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-40"
+            >
+              Deactivate
+            </button>
+          } @else {
+            <button
+              type="button"
+              [disabled]="isSaving()"
+              (click)="reactivate(name)"
+              class="rounded-full border border-emerald-300 bg-surface-0 px-4 py-2 text-xs font-medium text-emerald-700 hover:bg-emerald-50 disabled:opacity-50"
+            >
+              Make active again
+            </button>
+          }
+        </div>
+      }
+    </div>
+
+    <section
+      data-testid="visits-today"
+      class="overflow-hidden rounded-2xl border border-surface-200 bg-surface-0 shadow-sm"
+    >
+      <h2
+        class="border-b border-surface-200 px-4 py-3 text-xs font-semibold uppercase tracking-wider text-surface-700"
+      >
+        Visits today
+      </h2>
+      <ul class="divide-y divide-surface-200 text-xs text-surface-700">
+        @for (b of p.visits_today; track b.booking_ref) {
+          <li class="flex items-center justify-between gap-x-4 px-4 py-3">
+            <div class="min-w-0">
+              <span class="block font-semibold text-surface-900"
+                >{{ b.slot_starts_at | date: 'h:mm a' : '+0530' }} to
+                {{ b.slot_ends_at | date: 'h:mm a' : '+0530' }}</span
+              >
+              <ng-container *ngTemplateOutlet="booking; context: { $implicit: b }" />
+            </div>
+            <ui-status-badge class="shrink-0" [status]="b.status" [label]="statusLabel(b.status)" />
+          </li>
+        } @empty {
+          <li class="px-4 py-3 text-surface-500">None.</li>
+        }
+      </ul>
+    </section>
+  } @else if (isLoading()) {
+    <p class="p-12 text-center text-sm text-surface-500">Loading…</p>
+  }
+
+  @if (page()) {
+    <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Month">
+      <app-month-buttons [month]="month()" [last]="lastMonth" (chosen)="showMonth($event)" />
+      <button
+        type="button"
+        (click)="load()"
+        [disabled]="isLoading()"
+        class="inline-flex items-center gap-1.5 rounded-full bg-primary-600 px-4 py-2 text-xs font-medium text-surface-0 hover:bg-primary-700 disabled:opacity-50"
+      >
+        <i class="pi pi-refresh" [class.pi-spin]="isLoading()" aria-hidden="true"></i>
+        <span>Refresh</span>
+      </button>
+    </div>
+
+    @if (ofMonth(); as m) {
+      @let p = m.person;
+      @let a = m.attendance.people[0]!;
+      @let sheet = m.pay?.sheets?.[0];
+      @if (p.month <= thisMonth) {
+        <div data-testid="person-summary" class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <ui-stat-card
+            label="Days worked"
+            [value]="a.days_worked"
+            [hint]="hoursText(a.minutes_worked)"
+          />
+          <ui-stat-card
+            label="Absent"
+            [value]="a.days_absent"
+            [tone]="a.days_absent > 0 ? 'red' : 'neutral'"
+            [hint]="'Leave ' + a.days_leave + ', weekly days off ' + a.days_weekly_off"
+          />
+          <ui-stat-card label="Visits done" [value]="p.visits_completed" />
+          <ui-stat-card label="Not collected" [value]="p.visits_failed" />
+          @if (m.settlement; as s) {
+            <ui-stat-card
+              label="Money taken"
+              [value]="inr(s.cash_collected_paise + s.own_upi_collected_paise)"
+              [hint]="
+                s.own_upi_collected_paise > 0
+                  ? inr(s.own_upi_collected_paise) + ' of it on their own UPI'
+                  : null
+              "
+            />
+            <ui-stat-card
+              label="Handed in"
+              [value]="inr(s.cash_handed_in_paise + s.own_upi_handed_in_paise)"
+              [hint]="differenceText(s)"
+            />
+            <ui-stat-card
+              label="Still to hand in"
+              [value]="inr(s.left_paise)"
+              [tone]="s.left_paise > 0 ? 'amber' : 'neutral'"
+              hint="From this month"
+            />
+          }
+          @if (m.pay && sheet) {
+            <ui-stat-card
+              label="Extra pay"
+              [value]="inr(sheet.total_paise)"
+              [hint]="payStateText(m.pay, sheet)"
+            />
+          }
+        </div>
+      }
+
+      <section class="rounded-2xl border border-surface-200 bg-surface-0 shadow-sm">
+        <h2
+          class="border-b border-surface-200 px-4 py-3 text-xs font-semibold uppercase tracking-wider text-surface-700"
+        >
+          Attendance
+        </h2>
+        <div class="space-y-3 p-4 text-xs">
+          @for (note of notes(a); track note) {
+            <p class="font-semibold text-amber-800">{{ note }}</p>
+          }
+          <app-attendance-days
+            [person]="a"
+            [today]="m.attendance.today"
+            [canChange]="canDispatch()"
+            [isSaving]="isSaving()"
+            (changed)="changeAttendance(a.member.display_name, $event)"
+          />
+        </div>
+      </section>
+
+      @if (m.settlement; as s) {
+        <section
+          data-testid="person-money"
+          class="rounded-2xl border border-surface-200 bg-surface-0 shadow-sm"
+        >
+          <h2
+            class="border-b border-surface-200 px-4 py-3 text-xs font-semibold uppercase tracking-wider text-surface-700"
+          >
+            Money, day by day
+          </h2>
+          <div class="space-y-3 p-4 text-xs text-surface-700">
+            <p class="text-surface-500">
+              Cash, and UPI to their own account. UPI that was paid straight to Forum is not here.
+            </p>
+            @if (fromOtherDays(s); as more) {
+              <p>
+                <a
+                  routerLink="/finance/cash-close"
+                  class="font-semibold text-primary-700 hover:underline"
+                  >{{ inr(more) }} more to hand in from other days</a
+                >
+              </p>
+            }
+            @if (s.to_hand_in.over_limit) {
+              <ui-tag severity="danger" value="Over the limit" />
+            }
+            @if (s.days.length > 0) {
+              <app-settlement-days [days]="s.days" />
+            } @else {
+              <p>No money taken or handed in.</p>
+            }
+          </div>
+        </section>
+      }
+
+      @if (m.pay && sheet) {
+        <section
+          data-testid="person-pay"
+          class="rounded-2xl border border-surface-200 bg-surface-0 shadow-sm"
+        >
+          <h2
+            class="border-b border-surface-200 px-4 py-3 text-xs font-semibold uppercase tracking-wider text-surface-700"
+          >
+            Extra pay, day by day
+          </h2>
+          <div class="space-y-3 p-4 text-xs text-surface-700">
+            @if (sheet.days.length > 0) {
+              @if (sheet.total_now_paise !== null) {
+                <p class="font-semibold text-amber-800">
+                  {{ inr(sheet.total_now_paise) }} by now: something changed after the approval
+                </p>
+              }
+              @if (m.pay.month_over && sheet.state === 'open') {
+                <p>
+                  <a
+                    routerLink="/phlebotomists/pay"
+                    class="font-semibold text-primary-700 hover:underline"
+                    >Approve it under Extra pay</a
+                  >
+                </p>
+              }
+              <app-pay-days [days]="sheet.days" />
+            } @else {
+              <p>No visits with extra pay.</p>
+            }
+          </div>
+        </section>
+      }
+
+      @if (p.month <= thisMonth) {
+        <section
+          data-testid="person-visits"
+          class="overflow-hidden rounded-2xl border border-surface-200 bg-surface-0 shadow-sm"
+        >
+          <h2
+            class="border-b border-surface-200 px-4 py-3 text-xs font-semibold uppercase tracking-wider text-surface-700"
+          >
+            Visits in {{ monthLabel(p.month) }} ({{ p.visits.length }})
+          </h2>
+          <ul class="divide-y divide-surface-200 text-xs text-surface-700">
+            @for (visit of visits(); track $index) {
+              <li class="flex items-start justify-between gap-x-4 px-4 py-3">
+                <div class="min-w-0">
+                  <span class="block font-semibold text-surface-900">{{
+                    visit.recorded_at | date: 'EEE d MMM, h:mm a' : '+0530'
+                  }}</span>
+                  @for (b of visit.bookings; track b.booking_ref) {
+                    <span class="block">
+                      <ng-container *ngTemplateOutlet="booking; context: { $implicit: b }" />
+                      @if (!b.collected) {
+                        <span class="font-semibold text-red-700"
+                          >: {{ b.reason ? reasonLabel(b.reason) : 'not collected' }}</span
+                        >
+                      }
+                    </span>
+                  }
+                </div>
+                <ui-tag
+                  class="shrink-0"
+                  [severity]="visit.collected ? 'success' : 'danger'"
+                  [value]="visit.collected ? 'Collected' : 'Not collected'"
+                />
+              </li>
+            } @empty {
+              <li class="px-4 py-3 text-surface-500">None.</li>
+            }
+          </ul>
+          @if (visits().length < p.visits.length) {
+            <div class="border-t border-surface-200 p-3 text-center">
+              <button
+                type="button"
+                (click)="showsAllVisits.set(true)"
+                class="rounded-full border border-surface-300 bg-surface-0 px-4 py-2 text-xs font-medium text-surface-700 hover:bg-surface-50"
+              >
+                Show all {{ p.visits.length }}
+              </button>
+            </div>
+          }
+        </section>
+      }
+    } @else if (isLoading()) {
+      <p class="p-12 text-center text-sm text-surface-500">Loading…</p>
+    }
+  }
+
+  @if (page()?.account; as account) {
+    <app-reset-password-modal
+      [visible]="isPasswordOpen()"
+      [member]="account"
+      (visibleChange)="isPasswordOpen.set($event)"
+      (passwordReset)="onPasswordChanged(account.display_name)"
+    />
+    <app-deactivate-member-modal
+      [visible]="isDeactivateOpen()"
+      [member]="account"
+      (visibleChange)="isDeactivateOpen.set($event)"
+      (memberDeactivated)="onDeactivated(account.display_name)"
+    />
+  }
+</div>
+
+<ng-template #booking let-b>
+  {{ b.area }} {{ b.pincode }}, {{ b.people === 1 ? '1 person' : b.people + ' people' }},
+  @if (canDispatch()) {
+    <a
+      routerLink="/bookings"
+      [queryParams]="{ date: dayOf(b.slot_starts_at), search: b.booking_ref }"
+      class="font-semibold text-primary-700 hover:underline"
+      >{{ b.booking_ref }}</a
+    >
+  } @else {
+    {{ b.booking_ref }}
+  }
+</ng-template>

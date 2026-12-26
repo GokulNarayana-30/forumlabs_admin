@@ -1,16 +1,16 @@
 import { DatePipe } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { errorText } from '../../core/api/error-text';
 import { UiStatCardComponent, UiTagComponent } from '../../shared/ui';
 import { formatInr } from '../marketing/inr';
+import { isPersonLike } from './people-search';
+import { PeopleSearchComponent } from './people-search.component';
+import { PersonNameComponent } from './person-name.component';
 import { PhlebotomistTabsComponent } from './phlebotomist-tabs.component';
-import {
-  PhlebotomistSettlement,
-  PhlebotomistSettlementResult,
-  PhlebotomistsService,
-} from './phlebotomists.service';
-import { settlementDayTag, settlementDayText } from './settlement-text';
+import { PhlebotomistSettlementResult, PhlebotomistsService } from './phlebotomists.service';
+import { SettlementDaysComponent } from './settlement-days.component';
+import { leftFromOtherDays } from './settlement-text';
 import { WorkPeriod, periodRange } from './work-period';
 import { WorkPeriodButtonsComponent } from './work-period-buttons.component';
 
@@ -20,8 +20,11 @@ import { WorkPeriodButtonsComponent } from './work-period-buttons.component';
   standalone: true,
   imports: [
     DatePipe,
+    PeopleSearchComponent,
+    PersonNameComponent,
     PhlebotomistTabsComponent,
     RouterLink,
+    SettlementDaysComponent,
     UiStatCardComponent,
     UiTagComponent,
     WorkPeriodButtonsComponent,
@@ -37,10 +40,14 @@ export class PhlebotomistSettlementComponent implements OnInit {
   readonly errorMessage = signal('');
   /** Whose days are open. */
   readonly openMember = signal<string | null>(null);
+  readonly search = signal('');
+  /** The totals above the list stay those of everyone. */
+  readonly shown = computed(() =>
+    (this.settlement()?.people ?? []).filter((p) => isPersonLike(p.member, this.search())),
+  );
 
   readonly inr = formatInr;
-  readonly dayText = settlementDayText;
-  readonly dayTag = settlementDayTag;
+  readonly fromOtherDays = leftFromOtherDays;
 
   private generation = 0;
 
@@ -71,10 +78,5 @@ export class PhlebotomistSettlementComponent implements OnInit {
 
   toggleDays(memberId: string): void {
     this.openMember.update((open) => (open === memberId ? null : memberId));
-  }
-
-  /** What this person still has from days that are not on the screen. */
-  fromOtherDays({ to_hand_in, left_paise }: PhlebotomistSettlement): number {
-    return Math.max(0, to_hand_in.cash_paise + to_hand_in.own_upi_paise - left_paise);
   }
 }

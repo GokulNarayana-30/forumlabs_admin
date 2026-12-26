@@ -17,6 +17,7 @@ import {
   CashCloseReopenedResult,
 } from './cash-close.service';
 import { ApiClientError } from '../../core/api/api-client.service';
+import { StaffStateService } from '../../core/state/staff-state.service';
 
 describe('CashCloseDailyComponent', () => {
   let component: CashCloseDailyComponent;
@@ -24,6 +25,8 @@ describe('CashCloseDailyComponent', () => {
   let mockCashCloseService: any;
   /** What stands after the ? in the address. */
   let address: Record<string, string>;
+  /** Who looks at the page. */
+  let userId: string;
 
   const phleboA = {
     member_id: 'mem-1',
@@ -108,6 +111,7 @@ describe('CashCloseDailyComponent', () => {
 
   beforeEach(async () => {
     address = {};
+    userId = 'usr-9';
     mockCashCloseService = {
       getOpen: vi.fn().mockResolvedValue(nothingOpen),
       getDailySummary: vi.fn().mockResolvedValue({
@@ -125,6 +129,7 @@ describe('CashCloseDailyComponent', () => {
       imports: [CashCloseDailyComponent],
       providers: [
         { provide: CashCloseService, useValue: mockCashCloseService },
+        { provide: StaffStateService, useValue: { currentUserId: () => userId } },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -377,6 +382,52 @@ describe('CashCloseDailyComponent', () => {
       expect.stringMatching(/^[0-9a-f-]{36}$/),
     );
     expect(component.successMessage()).toContain('Handover recorded successfully');
+  });
+
+  describe('the money of the person who looks at the page', () => {
+    const OWN =
+      'You took this money yourself, so somebody else has to record, confirm or reopen it.';
+    const element = () => fixture.nativeElement as HTMLElement;
+
+    it('has no buttons, and says why', async () => {
+      userId = 'usr-1';
+      await component.refresh();
+      fixture.detectChanges();
+      const [own, other] = Array.from(element().querySelectorAll('tbody tr'));
+      expect(own!.textContent).toContain('Pooja Phlebotomist');
+      expect(own!.textContent).toContain(OWN);
+      expect(own!.querySelector('button')).toBeNull();
+      expect(other!.textContent).not.toContain(OWN);
+      expect(other!.querySelectorAll('button')).toHaveLength(2);
+    });
+
+    it('is refused by the server in the same words', async () => {
+      const refusal = { kind: 'cash_close_not_allowed', reason: 'own_cash' };
+      mockCashCloseService.recordHandover.mockResolvedValue(refusal);
+      mockCashCloseService.reconcile.mockResolvedValue(refusal);
+      mockCashCloseService.reopen.mockResolvedValue(refusal);
+      const confirm = async (dialog: string, label: string) => {
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        const modal = element().querySelector(dialog)!;
+        Array.from(modal.querySelectorAll('button'))
+          .find((b) => b.textContent?.includes(label))!
+          .click();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        return modal.textContent;
+      };
+      component.openHandover(mockPastDay);
+      expect(await confirm('app-handover-modal', 'Confirm Handover')).toContain(OWN);
+      component.openReconcile(mockPastDay);
+      expect(await confirm('app-reconcile-modal', 'Confirm Reconciliation')).toContain(OWN);
+      component.openReopenModal({ ...mockPastDay, state: 'reconciled' });
+      component.reopenNote.set('Wrong amount');
+      await component.submitReopen();
+      expect(component.reopenError()).toBe(OWN);
+      expect(component.successMessage()).toBe('');
+    });
   });
 
   describe('money that a phlebotomist still has', () => {

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { SettlementDay } from './phlebotomists.service';
-import { settlementDayTag, settlementDayText } from './settlement-text';
+import {
+  differenceText,
+  leftFromOtherDays,
+  settlementDayTag,
+  settlementDayText,
+} from './settlement-text';
 
 const day = (change: Partial<SettlementDay> = {}): SettlementDay => ({
   date: '2026-12-24',
@@ -79,5 +84,27 @@ describe('one day of the settlement, in words', () => {
   ])('%o', (change, text, label) => {
     expect(settlementDayText(day(change))).toBe(text);
     expect(settlementDayTag(day(change)).label).toBe(label);
+  });
+});
+
+describe('one person in the settlement', () => {
+  it('money that is left from days that are not on the screen', () => {
+    const left = (cash_paise: number, own_upi_paise: number, left_paise: number) =>
+      leftFromOtherDays({
+        left_paise,
+        to_hand_in: { cash_paise, own_upi_paise, since: null, over_limit: false },
+      });
+    expect(left(80_000, 10_000, 30_000)).toBe(60_000);
+    expect(left(80_000, 0, 80_000)).toBe(0);
+    // A day of the list that is settled since then.
+    expect(left(0, 0, 80_000)).toBe(0);
+  });
+
+  it('what does not fit, in words', () => {
+    expect(differenceText({ short_paise: 5_000, extra_paise: 0 })).toBe('₹50 short');
+    expect(differenceText({ short_paise: 5_000, extra_paise: 3_050 })).toBe(
+      '₹50 short and ₹30.50 too much',
+    );
+    expect(differenceText({ short_paise: 0, extra_paise: 0 })).toBe('');
   });
 });

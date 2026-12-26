@@ -31,6 +31,61 @@ export interface WorkMember {
   member_id: string;
   display_name: string;
   status: 'active' | 'disabled';
+  /** With +91. Null when none is saved. */
+  phone: string | null;
+}
+
+/** On duty now. */
+export interface OnDuty {
+  since: string;
+  /** The office still has to accept the start. */
+  waiting: boolean;
+}
+
+export interface ListedPhlebotomist {
+  member: WorkMember;
+  duty: OnDuty | null;
+}
+
+export interface PhlebotomistPeopleResult {
+  kind: 'phlebotomist_people';
+  /** Everyone with the role, active or not, by name. */
+  people: ListedPhlebotomist[];
+}
+
+/** A booking without the names of the patients. */
+export interface VisitBooking {
+  booking_ref: string;
+  slot_starts_at: string;
+  slot_ends_at: string;
+  area: string;
+  pincode: string;
+  /** How many people are on it. */
+  people: number;
+}
+
+/** One trip to a home, with every booking there. */
+export interface DoorVisit {
+  recorded_at: string;
+  /** Samples of at least one booking. */
+  collected: boolean;
+  bookings: (VisitBooking & { collected: boolean; reason: string | null })[];
+}
+
+export interface PhlebotomistPersonResult {
+  kind: 'phlebotomist_person';
+  member: WorkMember;
+  /** Active, and has the role now. */
+  is_phlebotomist: boolean;
+  duty: OnDuty | null;
+  today: string;
+  /** In order of time. */
+  visits_today: (VisitBooking & { status: string })[];
+  month: string;
+  visits_completed: number;
+  visits_failed: number;
+  /** Those of the month, the newest first. */
+  visits: DoorVisit[];
 }
 
 export interface DutyRequest extends DutyMark {
@@ -306,6 +361,19 @@ export type PayReopenResult =
 export class PhlebotomistsService {
   private readonly api = inject(ApiClient);
 
+  getPeople(): Promise<PhlebotomistPeopleResult> {
+    return firstValueFrom(this.api.get<PhlebotomistPeopleResult>('/staff/phlebotomists/people'));
+  }
+
+  /** One person: on duty or not, the visits of today, and those of a month (YYYY-MM). */
+  getPerson(memberId: string, month: string): Promise<PhlebotomistPersonResult> {
+    return firstValueFrom(
+      this.api.get<PhlebotomistPersonResult>(`/staff/phlebotomists/people/${memberId}`, {
+        params: { month },
+      }),
+    );
+  }
+
   /** Both days are included; 31 days at most. */
   getWork(from: string, to: string): Promise<PhlebotomistWorkResult> {
     return firstValueFrom(
@@ -313,11 +381,15 @@ export class PhlebotomistsService {
     );
   }
 
-  /** Both days are included; 31 days at most. */
-  getSettlement(from: string, to: string): Promise<PhlebotomistSettlementResult> {
+  /** Both days are included; 31 days at most. With a person: only this one, also without any money. */
+  getSettlement(
+    from: string,
+    to: string,
+    memberId?: string,
+  ): Promise<PhlebotomistSettlementResult> {
     return firstValueFrom(
       this.api.get<PhlebotomistSettlementResult>('/staff/phlebotomists/settlement', {
-        params: { from, to },
+        params: { from, to, ...(memberId && { member_id: memberId }) },
       }),
     );
   }
@@ -332,11 +404,11 @@ export class PhlebotomistsService {
     );
   }
 
-  /** Everyone's days of a month (YYYY-MM). */
-  getAttendance(month: string): Promise<PhlebotomistAttendanceResult> {
+  /** The days of a month (YYYY-MM), of everyone or of one person. */
+  getAttendance(month: string, memberId?: string): Promise<PhlebotomistAttendanceResult> {
     return firstValueFrom(
       this.api.get<PhlebotomistAttendanceResult>('/staff/phlebotomists/attendance', {
-        params: { month },
+        params: { month, ...(memberId && { member_id: memberId }) },
       }),
     );
   }
@@ -371,10 +443,12 @@ export class PhlebotomistsService {
     );
   }
 
-  /** The extra pay of a month (YYYY-MM). */
-  getPay(month: string): Promise<PhlebotomistPayResult> {
+  /** The extra pay of a month (YYYY-MM), of everyone or of one person. */
+  getPay(month: string, memberId?: string): Promise<PhlebotomistPayResult> {
     return firstValueFrom(
-      this.api.get<PhlebotomistPayResult>('/staff/phlebotomists/pay', { params: { month } }),
+      this.api.get<PhlebotomistPayResult>('/staff/phlebotomists/pay', {
+        params: { month, ...(memberId && { member_id: memberId }) },
+      }),
     );
   }
 

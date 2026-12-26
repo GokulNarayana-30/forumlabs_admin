@@ -24,6 +24,11 @@ export interface StaffMembersListResult {
   next_cursor: string | null;
 }
 
+export interface StaffMemberResult {
+  kind: 'staff_member';
+  member: StaffMember;
+}
+
 export interface StaffMemberCreatedResult {
   kind: 'staff_member_created';
   member: StaffMember;
@@ -94,6 +99,8 @@ export class MembersService {
     lab_id?: string;
     role?: StaffRole;
     status?: 'active' | 'disabled';
+    /** Without whoever has this role and no other. */
+    exclude_only_role?: StaffRole;
     limit?: number;
     cursor?: string;
   }): Promise<StaffMembersListResult> {
@@ -101,6 +108,7 @@ export class MembersService {
     if (params?.lab_id) queryParams['lab_id'] = params.lab_id;
     if (params?.role) queryParams['role'] = params.role;
     if (params?.status) queryParams['status'] = params.status;
+    if (params?.exclude_only_role) queryParams['exclude_only_role'] = params.exclude_only_role;
     if (params?.limit !== undefined) queryParams['limit'] = params.limit;
     if (params?.cursor) queryParams['cursor'] = params.cursor;
 
@@ -109,6 +117,10 @@ export class MembersService {
         params: queryParams,
       }),
     );
+  }
+
+  async getMember(memberId: string): Promise<StaffMemberResult> {
+    return firstValueFrom(this.api.get<StaffMemberResult>(`/staff/members/${memberId}`));
   }
 
   /**

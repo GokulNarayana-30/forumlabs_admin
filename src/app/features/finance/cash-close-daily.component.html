@@ -299,34 +299,38 @@
 
             <td role="cell" data-label="Actions" class="px-4 py-3 text-right">
               <div class="admin-row-actions">
-                <div class="flex items-center justify-end gap-1.5">
-                  <button
-                    type="button"
-                    (click)="openHandover(day)"
-                    [disabled]="day.state === 'reconciled'"
-                    class="rounded-full border border-surface-300 bg-surface-0 px-2.5 py-1 text-xs font-medium text-surface-700 hover:bg-surface-50 disabled:opacity-40"
-                  >
-                    Handover
-                  </button>
+                @if (isOwn(day)) {
+                  <span class="text-surface-600">{{ ownCashText }}</span>
+                } @else {
+                  <div class="flex items-center justify-end gap-1.5">
+                    <button
+                      type="button"
+                      (click)="openHandover(day)"
+                      [disabled]="day.state === 'reconciled'"
+                      class="rounded-full border border-surface-300 bg-surface-0 px-2.5 py-1 text-xs font-medium text-surface-700 hover:bg-surface-50 disabled:opacity-40"
+                    >
+                      Handover
+                    </button>
 
-                  <button
-                    type="button"
-                    (click)="openReconcile(day)"
-                    [disabled]="!isPastDay(day.date) || day.state !== 'handover_recorded'"
-                    class="rounded-full bg-green-600 px-2.5 py-1 text-xs font-medium text-surface-0 hover:bg-green-700 disabled:opacity-40"
-                  >
-                    Reconcile
-                  </button>
+                    <button
+                      type="button"
+                      (click)="openReconcile(day)"
+                      [disabled]="!isPastDay(day.date) || day.state !== 'handover_recorded'"
+                      class="rounded-full bg-green-600 px-2.5 py-1 text-xs font-medium text-surface-0 hover:bg-green-700 disabled:opacity-40"
+                    >
+                      Reconcile
+                    </button>
 
-                  <button
-                    *ngIf="day.state === 'reconciled'"
-                    type="button"
-                    (click)="openReopenModal(day)"
-                    class="rounded-full border border-amber-300 bg-surface-0 px-2.5 py-1 text-xs font-medium text-amber-800 hover:bg-amber-50"
-                  >
-                    Reopen
-                  </button>
-                </div>
+                    <button
+                      *ngIf="day.state === 'reconciled'"
+                      type="button"
+                      (click)="openReopenModal(day)"
+                      class="rounded-full border border-amber-300 bg-surface-0 px-2.5 py-1 text-xs font-medium text-amber-800 hover:bg-amber-50"
+                    >
+                      Reopen
+                    </button>
+                  </div>
+                }
               </div>
             </td>
           </tr>

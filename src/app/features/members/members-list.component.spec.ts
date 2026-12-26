@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { provideRouter } from '@angular/router';
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { MembersListComponent } from './members-list.component';
 import {
@@ -89,7 +90,7 @@ describe('MembersListComponent and Action Modals', () => {
         DeactivateMemberModalComponent,
         MemberCredentialsModalComponent,
       ],
-      providers: [{ provide: MembersService, useValue: mockMembersService }],
+      providers: [provideRouter([]), { provide: MembersService, useValue: mockMembersService }],
     }).compileComponents();
 
     fixture = TestBed.createComponent(MembersListComponent);
@@ -141,15 +142,26 @@ describe('MembersListComponent and Action Modals', () => {
   });
 
   it('filters members by role and status when selected', async () => {
-    component.onRoleFilterChange('phlebotomist');
-    expect(mockMembersService.listMembers).toHaveBeenCalledWith(
-      expect.objectContaining({ role: 'phlebotomist' }),
+    component.onRoleFilterChange('finance');
+    expect(mockMembersService.listMembers).toHaveBeenLastCalledWith(
+      expect.objectContaining({ role: 'finance' }),
     );
 
     component.onStatusFilterChange('active');
-    expect(mockMembersService.listMembers).toHaveBeenCalledWith(
-      expect.objectContaining({ status: 'active' }),
+    expect(mockMembersService.listMembers).toHaveBeenLastCalledWith(
+      expect.objectContaining({ role: 'finance', status: 'active' }),
     );
+  });
+
+  it('leaves out whoever is only a phlebotomist, except when that role is chosen', () => {
+    const asked = () => mockMembersService.listMembers.mock.lastCall![0];
+    expect(asked()).toEqual({ exclude_only_role: 'phlebotomist', limit: 100 });
+    component.onRoleFilterChange('finance');
+    expect(asked().exclude_only_role).toBe('phlebotomist');
+    component.onRoleFilterChange('phlebotomist');
+    expect(asked()).toEqual({ role: 'phlebotomist', limit: 100 });
+    const link = (fixture.nativeElement as HTMLElement).querySelector('a')!;
+    expect(link.getAttribute('href')).toBe('/phlebotomists');
   });
 
   it('creates new staff member with masked password and adds to directory', async () => {
@@ -168,22 +180,22 @@ describe('MembersListComponent and Action Modals', () => {
     expect(pwdInput.type).toBe('password');
 
     // Fill form
-    createModal.displayName.set('Vikram NewPhlebo');
+    createModal.displayName.set('Vikram NewAgent');
     createModal.email.set('vikram.new@forumlabs.in');
     createModal.phone.set('+919876543299');
     createModal.password.set('SecretPassword123!');
-    createModal.selectedRoles.set(['phlebotomist']);
+    createModal.selectedRoles.set(['support']);
 
     const newMember: StaffMember = {
       member_id: '44444444-4444-4444-8444-444444444444',
       user_id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
       email: 'vikram.new@forumlabs.in',
-      display_name: 'Vikram NewPhlebo',
+      display_name: 'Vikram NewAgent',
       signature_title: null,
       registration_no: null,
       phone: '+919876543299',
       status: 'active',
-      roles: ['phlebotomist'],
+      roles: ['support'],
       created_at: '2026-10-18T13:00:00Z',
       is_self: false,
     };
@@ -200,13 +212,24 @@ describe('MembersListComponent and Action Modals', () => {
     expect(mockMembersService.createMember).toHaveBeenCalledWith(
       expect.objectContaining({
         email: 'vikram.new@forumlabs.in',
-        display_name: 'Vikram NewPhlebo',
-        roles: ['phlebotomist'],
+        display_name: 'Vikram NewAgent',
+        roles: ['support'],
       }),
     );
     expect(createModal.visible).toBe(false);
-    expect(component.members()[0].display_name).toBe('Vikram NewPhlebo');
+    expect(component.members()[0].display_name).toBe('Vikram NewAgent');
     expect(component.successMessage()).toContain('created successfully');
+  });
+
+  it('says where a new phlebotomist is listed, and lists one who has a second role here', () => {
+    const before = component.members().length;
+    component.onMemberCreated(otherStaff);
+    expect(component.members()).toHaveLength(before);
+    expect(component.successMessage()).toBe(
+      'Karan Phlebotomist created successfully. Phlebotomists are listed under Phlebotomists.',
+    );
+    component.onMemberCreated({ ...otherStaff, roles: ['phlebotomist', 'finance'] });
+    expect(component.members()).toHaveLength(before + 1);
   });
 
   it('enforces self-modification protection in ManageRolesModalComponent', async () => {
@@ -356,6 +379,7 @@ describe('MembersListComponent and Action Modals', () => {
     expect(mockMembersService.listMembers).toHaveBeenLastCalledWith({
       role: undefined,
       status: undefined,
+      exclude_only_role: 'phlebotomist',
       limit: 100,
       cursor: 'page-2',
     });

@@ -7,6 +7,9 @@ import { StaffStateService } from '../../core/state/staff-state.service';
 import { UiTagComponent } from '../../shared/ui';
 import { formatInr } from '../marketing/inr';
 import { dutyPlaceText, dutyReasonText } from './duty-text';
+import { isPersonLike } from './people-search';
+import { PeopleSearchComponent } from './people-search.component';
+import { PersonNameComponent } from './person-name.component';
 import { PhlebotomistTabsComponent } from './phlebotomist-tabs.component';
 import {
   DutyMark,
@@ -22,19 +25,21 @@ const UPI_ID = /^[A-Za-z0-9._-]{2,64}@[A-Za-z][A-Za-z0-9.]{1,31}$/;
 
 /** What the phlebotomists did, who is on duty, who has money to hand in, and which starts and ends wait for the office. */
 @Component({
-  selector: 'app-phlebotomists',
+  selector: 'app-phlebotomist-work',
   standalone: true,
   imports: [
     DatePipe,
     FormsModule,
+    PeopleSearchComponent,
+    PersonNameComponent,
     PhlebotomistTabsComponent,
     RouterLink,
     UiTagComponent,
     WorkPeriodButtonsComponent,
   ],
-  templateUrl: './phlebotomists.component.html',
+  templateUrl: './phlebotomist-work.component.html',
 })
-export class PhlebotomistsComponent implements OnInit {
+export class PhlebotomistWorkComponent implements OnInit {
   private readonly service = inject(PhlebotomistsService);
   private readonly staff = inject(StaffStateService);
 
@@ -45,6 +50,11 @@ export class PhlebotomistsComponent implements OnInit {
   readonly successMessage = signal('');
   /** Whose days are open. */
   readonly openMember = signal<string | null>(null);
+  readonly search = signal('');
+  /** The starts and ends that wait for the office stay above the list, whoever is searched for. */
+  readonly shown = computed(() =>
+    (this.work()?.phlebotomists ?? []).filter((p) => isPersonLike(p.member, this.search())),
+  );
   readonly isSaving = signal(false);
   /** The settings as they are typed. */
   readonly cashLimit = signal('');

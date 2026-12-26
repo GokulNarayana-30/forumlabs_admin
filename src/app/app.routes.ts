@@ -73,8 +73,17 @@ export const routes: Routes = [
         canActivate: [roleGuard],
         data: { roles: ['booking_dispatch', 'finance'] },
         loadComponent: () =>
-          import('./features/phlebotomists/phlebotomists.component').then(
-            (m) => m.PhlebotomistsComponent,
+          import('./features/phlebotomists/phlebotomist-list.component').then(
+            (m) => m.PhlebotomistListComponent,
+          ),
+      },
+      {
+        path: 'phlebotomists/work',
+        canActivate: [roleGuard],
+        data: { roles: ['booking_dispatch', 'finance'] },
+        loadComponent: () =>
+          import('./features/phlebotomists/phlebotomist-work.component').then(
+            (m) => m.PhlebotomistWorkComponent,
           ),
       },
       {
@@ -102,6 +111,16 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/phlebotomists/phlebotomist-pay.component').then(
             (m) => m.PhlebotomistPayComponent,
+          ),
+      },
+      {
+        // After the pages above, which would be read as a person otherwise.
+        path: 'phlebotomists/:memberId',
+        canActivate: [roleGuard],
+        data: { roles: ['booking_dispatch', 'finance'] },
+        loadComponent: () =>
+          import('./features/phlebotomists/phlebotomist-person.component').then(
+            (m) => m.PhlebotomistPersonComponent,
           ),
       },
       {

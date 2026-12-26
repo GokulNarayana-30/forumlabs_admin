@@ -1,5 +1,5 @@
 import { formatInr } from '../marketing/inr';
-import type { SettlementDay } from './phlebotomists.service';
+import type { PhlebotomistSettlement, SettlementDay } from './phlebotomists.service';
 
 /** "₹1,500 in cash and ₹450 by UPI", without what is zero. */
 function amounts(parts: readonly [paise: number, how: string][]): string {
@@ -44,4 +44,23 @@ export function settlementDayTag(day: SettlementDay): { label: string; severity:
     case 'open':
       return { label: 'Not handed in', severity: 'warn' };
   }
+}
+
+/** What somebody still has from days that are not on the screen, in paise. */
+export function leftFromOtherDays({
+  to_hand_in,
+  left_paise,
+}: Pick<PhlebotomistSettlement, 'to_hand_in' | 'left_paise'>): number {
+  return Math.max(0, to_hand_in.cash_paise + to_hand_in.own_upi_paise - left_paise);
+}
+
+/** "₹50 short", "₹30 too much", both, or empty. */
+export function differenceText({
+  short_paise,
+  extra_paise,
+}: Pick<PhlebotomistSettlement, 'short_paise' | 'extra_paise'>): string {
+  return amounts([
+    [short_paise, 'short'],
+    [extra_paise, 'too much'],
+  ]);
 }

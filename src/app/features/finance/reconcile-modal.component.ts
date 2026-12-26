@@ -9,7 +9,13 @@ import {
   signal,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { CashCloseService, CashDay, hasOwnUpi, paiseToRupees } from './cash-close.service';
+import {
+  CashCloseService,
+  CashDay,
+  OWN_CASH_TEXT,
+  hasOwnUpi,
+  paiseToRupees,
+} from './cash-close.service';
 import { errorText } from '../../core/api/error-text';
 
 @Component({
@@ -76,6 +82,8 @@ export class ReconcileModalComponent implements OnChanges {
           this.errorMessage.set('The day has not ended yet.');
         } else if (res.reason === 'already_reconciled') {
           this.errorMessage.set('This day has already been reconciled.');
+        } else if (res.reason === 'own_cash') {
+          this.errorMessage.set(OWN_CASH_TEXT);
         } else {
           this.errorMessage.set(`Reconciliation not allowed: ${res.reason}`);
         }

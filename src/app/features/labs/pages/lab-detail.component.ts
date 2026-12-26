@@ -5,8 +5,8 @@ import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { errorText } from '../../../core/api/error-text';
 import type { StaffRole } from '../../../core/state/staff-state.service';
-import { ALL_STAFF_ROLES, type RoleOption } from '../../members/members-list.component';
 import { MembersService, type StaffMember } from '../../members/members.service';
+import { ALL_STAFF_ROLES, type RoleOption } from '../../members/staff-role-options';
 import { LabsService, type LabRecord } from '../services/labs.service';
 import { labMapLink, mapPointFromLinkField } from '../services/lab-map-link';
 

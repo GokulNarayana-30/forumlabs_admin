@@ -64,6 +64,7 @@ describe('MembersService', () => {
     const result = await service.listMembers({
       role: 'super_admin',
       status: 'active',
+      exclude_only_role: 'phlebotomist',
       limit: 25,
       cursor: 'cur-1',
     });
@@ -72,11 +73,19 @@ describe('MembersService', () => {
       params: {
         role: 'super_admin',
         status: 'active',
+        exclude_only_role: 'phlebotomist',
         limit: 25,
         cursor: 'cur-1',
       },
     });
     expect(result).toEqual(listRes);
+  });
+
+  it('getMember sends GET /staff/members/:member_id', async () => {
+    const answer = { kind: 'staff_member', member: sampleMember };
+    mockApiClient.get.mockReturnValue(of(answer));
+    expect(await service.getMember(sampleMember.member_id)).toEqual(answer);
+    expect(mockApiClient.get).toHaveBeenCalledWith(`/staff/members/${sampleMember.member_id}`);
   });
 
   it('createMember sends POST /staff/members without idempotent cache', async () => {

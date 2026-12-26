@@ -6,7 +6,12 @@ import { StaffStateService } from '../../core/state/staff-state.service';
 import { UiTagComponent } from '../../shared/ui';
 import { todayIstDayKey } from '../../shared/utils/ist-date';
 import { formatInr } from '../marketing/inr';
-import { monthLabel, payDayPaid, payDayVisits, payRateText, shiftMonth } from './pay-text';
+import { MonthButtonsComponent } from './month-buttons.component';
+import { PayDaysComponent } from './pay-days.component';
+import { monthLabel, payRateText, shiftMonth } from './pay-text';
+import { isPersonLike } from './people-search';
+import { PeopleSearchComponent } from './people-search.component';
+import { PersonNameComponent } from './person-name.component';
 import { PhlebotomistTabsComponent } from './phlebotomist-tabs.component';
 import {
   PayRateInput,
@@ -20,7 +25,16 @@ import { typedPaise } from './typed-paise';
 @Component({
   selector: 'app-phlebotomist-pay',
   standalone: true,
-  imports: [DatePipe, FormsModule, PhlebotomistTabsComponent, UiTagComponent],
+  imports: [
+    DatePipe,
+    FormsModule,
+    MonthButtonsComponent,
+    PayDaysComponent,
+    PeopleSearchComponent,
+    PersonNameComponent,
+    PhlebotomistTabsComponent,
+    UiTagComponent,
+  ],
   templateUrl: './phlebotomist-pay.component.html',
 })
 export class PhlebotomistPayComponent implements OnInit {
@@ -44,6 +58,10 @@ export class PhlebotomistPayComponent implements OnInit {
   readonly sheets = computed(
     () => this.pay()?.sheets.filter((s) => s.days.length > 0 || s.state === 'approved') ?? [],
   );
+  readonly search = signal('');
+  readonly shown = computed(() =>
+    this.sheets().filter((s) => isPersonLike(s.member, this.search())),
+  );
   /** The first day of the rate that counts today. */
   readonly rateNow = computed(
     () => this.pay()?.rates.find((rate) => rate.starts_on <= this.today)?.starts_on,
@@ -58,8 +76,6 @@ export class PhlebotomistPayComponent implements OnInit {
   readonly inr = formatInr;
   readonly monthLabel = monthLabel;
   readonly rateText = payRateText;
-  readonly dayVisits = payDayVisits;
-  readonly dayPaid = payDayPaid;
 
   private generation = 0;
 
@@ -82,8 +98,8 @@ export class PhlebotomistPayComponent implements OnInit {
     }
   }
 
-  showMonth(by: number): void {
-    this.month.update((month) => shiftMonth(month, by));
+  showMonth(month: string): void {
+    this.month.set(month);
     this.pay.set(null);
     this.successMessage.set('');
     void this.load();

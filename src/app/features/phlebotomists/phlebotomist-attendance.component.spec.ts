@@ -15,7 +15,12 @@ import {
 
 const THIS_MONTH = todayIstDayKey().slice(0, 7);
 const PATH = '/staff/phlebotomists/attendance';
-const RAVI = { member_id: 'm-1', display_name: 'Ravi Kumar', status: 'active' as const };
+const RAVI = {
+  member_id: 'm-1',
+  display_name: 'Ravi Kumar',
+  status: 'active' as const,
+  phone: '+919876543210',
+};
 
 /** September 2026 begins on a Tuesday. It is the 24th; Ravi began on the 7th. */
 const TODAY = '2026-09-24';
@@ -179,16 +184,36 @@ describe('PhlebotomistAttendanceComponent', () => {
     });
     const el = await open(attendance({ people: [person(), sunita] }));
     expect(api.get).toHaveBeenCalledExactlyOnceWith(PATH, { params: { month: THIS_MONTH } });
-    expect(text(el.querySelector('[data-testid="attendance-month"]'))).toBe(monthLabel(THIS_MONTH));
+    expect(text(el.querySelector('[data-testid="month"]'))).toBe(monthLabel(THIS_MONTH));
     expect(text(row(el))).toBe(
       'Ravi Kumar1 day with visits, but no start1 day without an end 3 15 h 10 min 1 1 11 Show',
     );
     expect(text(row(el, 1))).toBe('Sunita RaoNo duty started yet 0 0 h 0 0 0 Show');
-    // Dispatch sees two of the four tabs.
+    // Dispatch sees three of the five tabs.
     expect(all(el, 'nav a').map((tab) => [text(tab), tab.ariaCurrent])).toEqual([
+      ['All phlebotomists', null],
       ['Work and duty', null],
       ['Attendance', 'page'],
     ]);
+  });
+
+  it('a search leaves whoever is like it, and a name opens the page of that person', async () => {
+    const sunita = person({
+      member: { ...RAVI, member_id: 'm-2', display_name: 'Sunita Rao', phone: null },
+    });
+    const el = await open(attendance({ people: [person(), sunita] }));
+    const names = () => all(el, '[data-testid="attendance-row"] a').map(text);
+    const search = el.querySelector<HTMLInputElement>('input[type="search"]')!;
+    await enter(search, 'rao');
+    expect(names()).toEqual(['Sunita Rao']);
+    await enter(search, '9876543210');
+    expect(names()).toEqual(['Ravi Kumar']);
+    expect(row(el).querySelector('a')!.getAttribute('href')).toBe(
+      '/phlebotomists/m-1?month=2026-09',
+    );
+    await enter(search, 'asha');
+    expect(names()).toEqual([]);
+    expect(text(el)).toContain('Nobody here matches “asha”.');
   });
 
   it('goes back as far as wanted, and a year ahead to plan leave', async () => {
@@ -251,7 +276,7 @@ describe('PhlebotomistAttendanceComponent', () => {
     expect(text(panel(el))).toContain('6:05 AM to … (end missing)');
     expect(buttons(panel(el))).toEqual([]);
     expect(buttons(el.querySelector('[data-testid="weekly-off"]')!)).toEqual([]);
-    expect(all(el, 'nav a')).toHaveLength(4);
+    expect(all(el, 'nav a')).toHaveLength(5);
   });
 
   describe('the times of a day', () => {
