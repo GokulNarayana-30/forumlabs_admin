@@ -221,6 +221,12 @@
                                 <span class="text-surface-600">no accepted start</span>
                               }
                             </div>
+                            @if (day.entered; as entered) {
+                              <div class="mt-1 text-surface-700">
+                                Times entered by {{ entered.by ?? 'the office' }}:
+                                {{ entered.note }}
+                              </div>
+                            }
                             <div class="mt-1 text-surface-700">
                               @if (day.first_visit_at) {
                                 First visit {{ day.first_visit_at | date: 'h:mm a' : '+0530' }}

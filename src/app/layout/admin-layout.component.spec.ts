@@ -6,7 +6,7 @@ import { StaffStateService, StaffRole } from '../core/state/staff-state.service'
 import { AuthService } from '../core/auth/auth.service';
 import { SupportChatSocketService } from '../features/tickets/services/support-chat-socket.service';
 import { formatRoleLabel, formatUserInitials, STAFF_ROLE_LABELS } from '../core/auth/role-labels';
-import { ALL_STAFF_ROLES } from '../core/auth/staff-role-matrix.spec';
+import { ALL_STAFF_ROLES } from '../../testing/staff-roles';
 
 describe('AdminLayoutComponent', () => {
   let fixture: ComponentFixture<AdminLayoutComponent>;

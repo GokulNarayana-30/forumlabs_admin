@@ -48,6 +48,7 @@ const work = (change: Partial<PhlebotomistWorkResult> = {}): PhlebotomistWorkRes
     {
       member: RAVI,
       duty_days: 1,
+      duty_minutes: 0,
       visits_completed: 7,
       visits_failed: 2,
       cash_collected_paise: 12500000,
@@ -60,6 +61,7 @@ const work = (change: Partial<PhlebotomistWorkResult> = {}): PhlebotomistWorkRes
           first_visit_at: null,
           shifts: [{ started_at: '2026-12-25T01:10:00.000Z', ended_at: null }],
           marks: [mark()],
+          entered: null,
         },
       ],
     },
@@ -220,8 +222,12 @@ describe('PhlebotomistsComponent', () => {
     expect(el.querySelector('[data-testid="duty-requests"]')).not.toBeNull();
   });
 
-  it('dispatch has this page only; finance also gets the one about extra pay', async () => {
-    expect((await open()).querySelector('nav')).toBeNull();
+  it('dispatch has two of the pages; finance also gets those about money', async () => {
+    const el = await open();
+    expect(Array.from(el.querySelectorAll('nav a')).map((a) => a.getAttribute('href'))).toEqual([
+      '/phlebotomists',
+      '/phlebotomists/attendance',
+    ]);
   });
 
   it('finance reads everything and decides nothing', async () => {
@@ -229,6 +235,7 @@ describe('PhlebotomistsComponent', () => {
     const el = await open(work({ requests: [{ ...asked, date: '2026-12-25', member: RAVI }] }));
     expect(Array.from(el.querySelectorAll('nav a')).map((a) => a.getAttribute('href'))).toEqual([
       '/phlebotomists',
+      '/phlebotomists/attendance',
       '/phlebotomists/settlement',
       '/phlebotomists/pay',
     ]);
@@ -268,6 +275,17 @@ describe('PhlebotomistsComponent', () => {
                 first_visit_at: '2026-12-24T02:15:00.000Z',
                 shifts: [{ started_at: '2026-12-24T01:10:00.000Z', ended_at: null }],
                 marks: [fromHome, refused],
+                entered: null,
+              },
+              {
+                date: '2026-12-23',
+                on_duty: false,
+                first_visit_at: null,
+                shifts: [
+                  { started_at: '2026-12-23T00:30:00.000Z', ended_at: '2026-12-23T08:30:00.000Z' },
+                ],
+                marks: [],
+                entered: { note: 'Phone was off', by: 'Meena', at: '2026-12-24T05:00:00.000Z' },
               },
             ],
           },
@@ -282,6 +300,7 @@ describe('PhlebotomistsComponent', () => {
       'Start 6:40 AM: 560041 Jayanagar, 4.6 km from Forum Labs',
       'End 6:40 AM: No location from the phone',
       'Refused by Asha Office',
+      'Wed 23 Dec: 6:00 AM to 2:00 PM Times entered by Meena: Phone was off',
     ]) {
       expect(text(days)).toContain(part);
     }

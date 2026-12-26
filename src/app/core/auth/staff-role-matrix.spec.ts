@@ -10,22 +10,7 @@ import { SupportChatSocketService } from '../../features/tickets/services/suppor
 import { routes, refundFinanceGuard } from '../../app.routes';
 import { routes as ticketChildRoutes } from '../../features/tickets/tickets.routes';
 import { routes as patientChildRoutes } from '../../features/patients/patients.routes';
-
-export const ALL_STAFF_ROLES = [
-  'super_admin',
-  'booking_dispatch',
-  'phlebotomist',
-  'lab_staff',
-  'pathologist',
-  'report_approver',
-  'catalog_manager',
-  'support',
-  'finance',
-  'marketing',
-  'lab_admin',
-] as const;
-
-export type CanonicalStaffRole = (typeof ALL_STAFF_ROLES)[number];
+import { ALL_STAFF_ROLES, type CanonicalStaffRole } from '../../../testing/staff-roles';
 
 export interface RoleMatrixExpectation {
   role: CanonicalStaffRole;
@@ -108,6 +93,7 @@ export const ROLE_MATRIX_EXPECTATIONS: readonly RoleMatrixExpectation[] = [
       'dispatch',
       'dispatch/calendar',
       'phlebotomists',
+      'phlebotomists/attendance',
       'phlebotomists/settlement',
       'phlebotomists/pay',
       'slots',
@@ -164,6 +150,7 @@ export const ROLE_MATRIX_EXPECTATIONS: readonly RoleMatrixExpectation[] = [
       'dispatch',
       'dispatch/calendar',
       'phlebotomists',
+      'phlebotomists/attendance',
       'slots',
       'samples',
     ],
@@ -244,6 +231,7 @@ export const ROLE_MATRIX_EXPECTATIONS: readonly RoleMatrixExpectation[] = [
       'dispatch',
       'dispatch/calendar',
       'phlebotomists',
+      'phlebotomists/attendance',
       'phlebotomists/settlement',
       'phlebotomists/pay',
       'slots',
@@ -313,6 +301,7 @@ export const ROLE_MATRIX_EXPECTATIONS: readonly RoleMatrixExpectation[] = [
       'dispatch',
       'dispatch/calendar',
       'phlebotomists',
+      'phlebotomists/attendance',
       'phlebotomists/settlement',
       'phlebotomists/pay',
       'slots',
@@ -380,6 +369,7 @@ export const ROLE_MATRIX_EXPECTATIONS: readonly RoleMatrixExpectation[] = [
       'dispatch',
       'dispatch/calendar',
       'phlebotomists',
+      'phlebotomists/attendance',
       'phlebotomists/settlement',
       'phlebotomists/pay',
       'slots',
@@ -442,6 +432,7 @@ export const ROLE_MATRIX_EXPECTATIONS: readonly RoleMatrixExpectation[] = [
       'dispatch',
       'dispatch/calendar',
       'phlebotomists',
+      'phlebotomists/attendance',
       'phlebotomists/settlement',
       'phlebotomists/pay',
       'slots',
@@ -503,6 +494,7 @@ export const ROLE_MATRIX_EXPECTATIONS: readonly RoleMatrixExpectation[] = [
       'dispatch',
       'dispatch/calendar',
       'phlebotomists',
+      'phlebotomists/attendance',
       'phlebotomists/settlement',
       'phlebotomists/pay',
       'slots',
@@ -562,6 +554,7 @@ export const ROLE_MATRIX_EXPECTATIONS: readonly RoleMatrixExpectation[] = [
       'dispatch',
       'dispatch/calendar',
       'phlebotomists',
+      'phlebotomists/attendance',
       'phlebotomists/settlement',
       'phlebotomists/pay',
       'slots',
@@ -610,6 +603,7 @@ export const ROLE_MATRIX_EXPECTATIONS: readonly RoleMatrixExpectation[] = [
     ],
     allowedRoutes: [
       'phlebotomists',
+      'phlebotomists/attendance',
       'phlebotomists/settlement',
       'phlebotomists/pay',
       'finance/cash-close',
@@ -696,6 +690,7 @@ export const ROLE_MATRIX_EXPECTATIONS: readonly RoleMatrixExpectation[] = [
       'dispatch',
       'dispatch/calendar',
       'phlebotomists',
+      'phlebotomists/attendance',
       'phlebotomists/settlement',
       'phlebotomists/pay',
       'slots',
@@ -753,6 +748,7 @@ export const ROLE_MATRIX_EXPECTATIONS: readonly RoleMatrixExpectation[] = [
       'dispatch',
       'dispatch/calendar',
       'phlebotomists',
+      'phlebotomists/attendance',
       'phlebotomists/settlement',
       'phlebotomists/pay',
       'slots',
@@ -795,6 +791,7 @@ const OWN_ROUTES_FOR_PARTNER_DENIAL = [
   'dispatch',
   'dispatch/calendar',
   'phlebotomists',
+  'phlebotomists/attendance',
   'phlebotomists/settlement',
   'phlebotomists/pay',
   'slots',

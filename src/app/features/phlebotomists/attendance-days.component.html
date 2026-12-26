@@ -1,0 +1,326 @@
+@let p = person();
+@let saving = isSaving();
+<div class="space-y-4 font-normal text-surface-700">
+  <p>
+    @if (p.counted_from) {
+      Counts from {{ p.counted_from | date: 'd MMM y' }}, the first day on duty.
+    } @else {
+      Counting begins with the first day on duty. There was none yet.
+    }
+    Choose a day to see its times{{ canChange() ? ' or to change it' : '' }}.
+  </p>
+
+  <div
+    class="grid grid-cols-1 gap-1 sm:grid-cols-7"
+    role="group"
+    [attr.aria-label]="'Days of ' + p.member.display_name"
+  >
+    @for (name of names; track name) {
+      <span aria-hidden="true" class="hidden text-center font-semibold text-surface-600 sm:block">{{
+        name.slice(0, 3)
+      }}</span>
+    }
+    @for (blank of blanks(); track blank) {
+      <span class="hidden sm:block"></span>
+    }
+    @for (week of weeks(); track $index) {
+      @for (d of week; track d.date) {
+        <button
+          type="button"
+          data-testid="attendance-day"
+          [attr.aria-pressed]="chosen() === d.date"
+          (click)="choose(d)"
+          class="flex items-baseline gap-x-3 gap-y-0.5 rounded-lg border px-2 py-1.5 text-left hover:border-primary-500 sm:min-h-18 sm:flex-col sm:items-start"
+          [class]="look(d) + (chosen() === d.date ? ' ring-2 ring-primary-600' : '')"
+        >
+          <span class="w-14 shrink-0 font-semibold sm:w-auto"
+            >{{ d.date | date: 'd' }}
+            <span class="sm:sr-only">{{ d.date | date: 'EEE' }}</span></span
+          >
+          &ngsp;<span>{{ text(d) }}</span
+          >&ngsp;<span>{{ hours(d) }}</span>
+        </button>
+      }
+      @if (chosenIn(week); as d) {
+        <section
+          data-testid="attendance-panel"
+          class="col-span-full space-y-2 rounded-xl border border-surface-200 bg-surface-0 p-4"
+        >
+          <h4 class="font-semibold text-surface-900">
+            {{ d.date | date: 'EEEE d MMMM'
+            }}{{ text(d) ? ': ' + text(d) : d.status === 'upcoming' ? ': still to come' : '' }}
+          </h4>
+          @if (d.shifts.length > 0) {
+            <p>
+              @for (shift of d.shifts; track shift.started_at) {
+                {{ $first ? '' : 'and ' }}{{ shift.started_at | date: 'h:mm a' : '+0530' }} to
+                {{ shift.ended_at ? (shift.ended_at | date: 'h:mm a' : '+0530') : '…' }}
+              }
+              @if (hours(d)) {
+                ({{ hours(d) }})
+              }
+            </p>
+          }
+          @if (d.visits > 0) {
+            <p>{{ d.visits }} {{ d.visits === 1 ? 'visit' : 'visits' }}</p>
+          }
+          @if (d.entered; as entered) {
+            <p>
+              Entered by {{ entered.by ?? 'the office' }},
+              {{ entered.at | date: 'd MMM, h:mm a' : '+0530' }}: {{ entered.note }}
+            </p>
+          }
+          @if (d.status === 'not_counted') {
+            <p>
+              @if (p.counted_from && d.date > p.counted_from) {
+                After the last day on duty, so this day does not count.
+              } @else {
+                Before the first day on duty, so this day does not count.
+                {{ canChange() ? 'When you enter its times, counting begins here.' : '' }}
+              }
+            </p>
+          }
+          @if (d.status === 'no_start') {
+            <p>
+              Visits were recorded, but duty was not started. Enter the times to count this day.
+            </p>
+          }
+          @if (d.hours_open === 'waiting') {
+            <p>
+              The office has to accept the start or the end first, under
+              <a routerLink="/phlebotomists" class="font-semibold text-primary-700 underline"
+                >Work and duty</a
+              >.
+            </p>
+          }
+
+          @if (canChange()) {
+            @switch (form()) {
+              @case ('times') {
+                <form (ngSubmit)="saveTimes(d)" class="space-y-3 border-t border-surface-200 pt-3">
+                  @for (shift of shifts(); track $index) {
+                    <div class="flex flex-wrap items-end gap-3">
+                      <label class="font-medium">
+                        Start
+                        <input
+                          type="time"
+                          [name]="'start' + $index"
+                          [ngModel]="shift.start"
+                          (ngModelChange)="setTime($index, { start: $event })"
+                          class="mt-1 block rounded-lg border border-surface-300 bg-surface-0 px-3 py-2 text-sm text-surface-900"
+                        />
+                      </label>
+                      <label class="font-medium">
+                        End
+                        <input
+                          type="time"
+                          [name]="'end' + $index"
+                          [ngModel]="shift.end"
+                          (ngModelChange)="setTime($index, { end: $event })"
+                          class="mt-1 block rounded-lg border border-surface-300 bg-surface-0 px-3 py-2 text-sm text-surface-900"
+                        />
+                      </label>
+                      @if (shifts().length > 1) {
+                        <button
+                          type="button"
+                          (click)="removeTime($index)"
+                          class="py-2 font-semibold text-primary-700 underline"
+                        >
+                          Remove
+                        </button>
+                      }
+                    </div>
+                  }
+                  @if (shifts().length < maxShifts) {
+                    <button
+                      type="button"
+                      (click)="addTime()"
+                      class="font-semibold text-primary-700 underline"
+                    >
+                      Add another time of this day
+                    </button>
+                  }
+                  <label class="block font-medium">
+                    Why
+                    <input
+                      type="text"
+                      name="note"
+                      maxlength="200"
+                      autocomplete="off"
+                      placeholder="Forgot to press End"
+                      [ngModel]="note()"
+                      (ngModelChange)="note.set($event)"
+                      class="mt-1 block w-full max-w-md rounded-lg border border-surface-300 bg-surface-0 px-3 py-2 text-sm text-surface-900"
+                    />
+                    <span class="mt-1 block font-normal text-surface-500"
+                      >{{ p.member.display_name }} sees these times and this text in the app.</span
+                    >
+                  </label>
+                  <ng-container
+                    [ngTemplateOutlet]="buttons"
+                    [ngTemplateOutletContext]="{ $implicit: 'Save the times' }"
+                  />
+                </form>
+              }
+              @case ('leave') {
+                <form (ngSubmit)="saveLeave(d)" class="space-y-3 border-t border-surface-200 pt-3">
+                  <label class="block font-medium">
+                    From {{ d.date | date: 'd MMM' }} to
+                    <input
+                      type="date"
+                      name="until"
+                      required
+                      [min]="d.date"
+                      [ngModel]="until()"
+                      (ngModelChange)="until.set($event)"
+                      class="mt-1 block rounded-lg border border-surface-300 bg-surface-0 px-3 py-2 text-sm text-surface-900"
+                    />
+                    <span class="mt-1 block font-normal text-surface-500"
+                      >Both days are included. For one day leave it as it is.</span
+                    >
+                  </label>
+                  <ng-container
+                    [ngTemplateOutlet]="buttons"
+                    [ngTemplateOutletContext]="{
+                      $implicit: d.status === 'leave' ? 'Take the leave back' : 'Mark leave',
+                    }"
+                  />
+                </form>
+              }
+              @default {
+                <div class="flex flex-wrap gap-2 pt-1">
+                  @if (d.date < today()) {
+                    <button
+                      type="button"
+                      (click)="editTimes(d)"
+                      class="rounded-full border border-surface-300 bg-surface-0 px-4 py-2 font-medium text-surface-700 hover:bg-surface-50"
+                    >
+                      {{
+                        d.hours_open === 'no_end'
+                          ? 'Enter the end'
+                          : d.shifts.length > 0
+                            ? 'Correct the times'
+                            : 'Enter the times'
+                      }}
+                    </button>
+                  }
+                  @if (d.entered) {
+                    <button
+                      type="button"
+                      [disabled]="saving"
+                      (click)="changed.emit({ what: 'take_times_back', date: d.date })"
+                      class="rounded-full border border-surface-300 bg-surface-0 px-4 py-2 font-medium text-surface-700 hover:bg-surface-50 disabled:opacity-50"
+                    >
+                      Use the times of the app again
+                    </button>
+                  }
+                  @if (d.status === 'leave' || canMarkLeave(d)) {
+                    <button
+                      type="button"
+                      (click)="editLeave(d)"
+                      class="rounded-full border border-surface-300 bg-surface-0 px-4 py-2 font-medium text-surface-700 hover:bg-surface-50"
+                    >
+                      {{ d.status === 'leave' ? 'Take the leave back' : 'Mark leave' }}
+                    </button>
+                  }
+                </div>
+              }
+            }
+          }
+        </section>
+      }
+    }
+  </div>
+
+  <section data-testid="weekly-off" class="space-y-2">
+    <h4 class="font-semibold text-surface-900">Weekly day off</h4>
+    <ul class="space-y-1">
+      @for (entry of p.weekly_off; track entry.starts_on) {
+        <li>
+          <span class="font-semibold"
+            >From {{ entry.starts_on | date: 'd MMM y' }}: {{ weekdaysText(entry.weekdays) }}</span
+          >
+          <span class="text-surface-500">
+            (set by {{ entry.set_by ?? 'the office' }},
+            {{ entry.set_at | date: 'd MMM y' : '+0530' }})</span
+          >
+        </li>
+      } @empty {
+        <li>Not set, so a day without a start counts as absent.</li>
+      }
+    </ul>
+    @if (canChange()) {
+      @if (form() === 'weekly_off') {
+        <form (ngSubmit)="saveWeeklyOff()" class="space-y-3">
+          <div class="flex flex-wrap gap-2" role="group" aria-label="Weekly day off">
+            @for (name of names; track name) {
+              @let off = weekdays().includes($index + 1);
+              <button
+                type="button"
+                [attr.aria-pressed]="off"
+                (click)="toggleWeekday($index + 1)"
+                class="rounded-full border px-3 py-1.5 font-medium"
+                [class]="
+                  off
+                    ? 'border-primary-600 bg-primary-600 text-surface-0'
+                    : 'border-surface-300 bg-surface-0 text-surface-700 hover:bg-surface-50'
+                "
+              >
+                {{ name }}
+              </button>
+            }
+          </div>
+          <label class="block font-medium">
+            From
+            <input
+              type="date"
+              name="startsOn"
+              required
+              [ngModel]="startsOn()"
+              (ngModelChange)="startsOn.set($event)"
+              class="mt-1 block rounded-lg border border-surface-300 bg-surface-0 px-3 py-2 text-sm text-surface-900"
+            />
+            <span class="mt-1 block font-normal text-surface-500"
+              >The days before stay as they are. Choose no weekday when there is no fixed day
+              off.</span
+            >
+          </label>
+          <ng-container
+            [ngTemplateOutlet]="buttons"
+            [ngTemplateOutletContext]="{ $implicit: 'Save the day off' }"
+          />
+        </form>
+      } @else {
+        <button
+          type="button"
+          (click)="editWeeklyOff()"
+          class="rounded-full border border-surface-300 bg-surface-0 px-4 py-2 font-medium text-surface-700 hover:bg-surface-50"
+        >
+          {{ p.weekly_off.length > 0 ? 'Change' : 'Set the weekly day off' }}
+        </button>
+      }
+    }
+  </section>
+</div>
+
+<ng-template #buttons let-label>
+  @if (problem()) {
+    <p class="text-red-700" role="alert">{{ problem() }}</p>
+  }
+  <div class="flex flex-wrap gap-2">
+    <button
+      type="submit"
+      [disabled]="saving"
+      class="rounded-full bg-primary-600 px-4 py-2 font-semibold text-surface-0 hover:bg-primary-700 disabled:opacity-50"
+    >
+      {{ label }}
+    </button>
+    <button
+      type="button"
+      (click)="form.set(null)"
+      class="rounded-full border border-surface-300 bg-surface-0 px-4 py-2 font-medium text-surface-700 hover:bg-surface-50"
+    >
+      Cancel
+    </button>
+  </div>
+</ng-template>

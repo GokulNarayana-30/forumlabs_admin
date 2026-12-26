@@ -38,13 +38,29 @@ export interface DutyRequest extends DutyMark {
   member: WorkMember;
 }
 
+/** The office entered the times of a day; they count instead of those of the app. */
+export interface EnteredTimes {
+  /** Why. The phlebotomist sees it. */
+  note: string;
+  by: string | null;
+  at: string;
+}
+
+export interface DutyShift {
+  started_at: string;
+  /** Null while on duty, and when nobody recorded the end. */
+  ended_at: string | null;
+}
+
 export interface DutyDay {
   date: string;
   on_duty: boolean;
   /** When they arrived at the first home, or recorded that visit. */
   first_visit_at: string | null;
-  shifts: { started_at: string; ended_at: string | null }[];
+  shifts: DutyShift[];
+  /** What the app recorded, also when the office entered other times. */
   marks: DutyMark[];
+  entered: EnteredTimes | null;
 }
 
 /** Money of Forum that somebody has now, whatever days are on the screen. */
@@ -59,6 +75,7 @@ export interface MoneyToHandIn {
 export interface PhlebotomistWork {
   member: WorkMember;
   duty_days: number;
+  duty_minutes: number;
   visits_completed: number;
   visits_failed: number;
   cash_collected_paise: number;
@@ -88,6 +105,93 @@ export interface PhlebotomistWorkResult extends PhlebotomistSettings {
 export type DutyDecisionResult =
   | { kind: 'duty_decided'; mark_id: string; state: 'approved' | 'refused' }
   | { kind: 'own_request' };
+
+export type AttendanceStatus =
+  | 'worked'
+  /** The office still has to accept the start. */
+  | 'waiting'
+  /** Visits, but duty was not started. */
+  | 'no_start'
+  | 'weekly_off'
+  | 'leave'
+  | 'absent'
+  /** Today, up to now. */
+  | 'not_started'
+  | 'upcoming'
+  /** Before the first day on duty, or after the last one of somebody who left. */
+  | 'not_counted';
+
+export interface AttendanceDay {
+  date: string;
+  status: AttendanceStatus;
+  /** Of the shifts that ended. */
+  minutes: number;
+  visits: number;
+  /** Why the hours are not known yet. */
+  hours_open: 'on_duty' | 'waiting' | 'no_end' | null;
+  shifts: DutyShift[];
+  entered: EnteredTimes | null;
+}
+
+/** The weekdays that somebody has off from a day on, until the next entry. */
+export interface WeeklyOffEntry {
+  starts_on: string;
+  /** 1 is Monday, 7 is Sunday. None: no fixed day off. */
+  weekdays: number[];
+  set_by: string | null;
+  set_at: string;
+}
+
+/** One person in one month. The sums have the days up to today. */
+export interface PhlebotomistAttendance {
+  member: WorkMember;
+  /** The first day on duty ever; null when there was none yet. */
+  counted_from: string | null;
+  days_worked: number;
+  minutes_worked: number;
+  days_weekly_off: number;
+  days_leave: number;
+  days_absent: number;
+  /** For the office to look at. */
+  days_waiting: number;
+  days_without_start: number;
+  days_without_end: number;
+  /** The newest first. */
+  weekly_off: WeeklyOffEntry[];
+  /** Every day of the month. */
+  days: AttendanceDay[];
+}
+
+export interface PhlebotomistAttendanceResult {
+  kind: 'phlebotomist_attendance';
+  month: string;
+  today: string;
+  people: PhlebotomistAttendance[];
+}
+
+/** HH:MM in India. */
+export interface EnteredShift {
+  start: string;
+  end: string;
+}
+
+/** What the office can change about one person. */
+export type AttendanceChange =
+  | { what: 'times'; date: string; shifts: EnteredShift[]; note: string }
+  | { what: 'take_times_back'; date: string }
+  /** Both days are included. */
+  | { what: 'leave'; from: string; to: string; on_leave: boolean }
+  | { what: 'weekly_off'; starts_on: string; weekdays: number[] };
+
+export interface AttendanceChangeResult {
+  kind:
+    | 'duty_times_entered'
+    | 'duty_times_taken_back'
+    | 'leave_saved'
+    | 'weekly_off_saved'
+    /** Nothing was saved: somebody else has to do it. */
+    | 'own_attendance';
+}
 
 /** Collected + extra = handed in + short + left. */
 export interface SettledMoney {
@@ -226,6 +330,37 @@ export class PhlebotomistsService {
         { idempotent: true },
       ),
     );
+  }
+
+  /** Everyone's days of a month (YYYY-MM). */
+  getAttendance(month: string): Promise<PhlebotomistAttendanceResult> {
+    return firstValueFrom(
+      this.api.get<PhlebotomistAttendanceResult>('/staff/phlebotomists/attendance', {
+        params: { month },
+      }),
+    );
+  }
+
+  changeAttendance(memberId: string, change: AttendanceChange): Promise<AttendanceChangeResult> {
+    const person = `/staff/phlebotomists/attendance/${memberId}`;
+    const put = (path: string, body: object) =>
+      this.api.put<AttendanceChangeResult>(`${person}/${path}`, body, { idempotent: true });
+    const request = () => {
+      switch (change.what) {
+        case 'times':
+          return put(`${change.date}/times`, { shifts: change.shifts, note: change.note });
+        case 'take_times_back':
+          // The shared client has a key only for requests with a body. Taking back twice changes nothing.
+          return this.api.delete<AttendanceChangeResult>(`${person}/${change.date}/times`, {
+            headers: { 'Idempotency-Key': crypto.randomUUID() },
+          });
+        case 'leave':
+          return put('leave', { from: change.from, to: change.to, on_leave: change.on_leave });
+        case 'weekly_off':
+          return put('weekly-off', { starts_on: change.starts_on, weekdays: change.weekdays });
+      }
+    };
+    return firstValueFrom(request());
   }
 
   saveSettings(change: Partial<PhlebotomistSettings>): Promise<PhlebotomistSettings> {
