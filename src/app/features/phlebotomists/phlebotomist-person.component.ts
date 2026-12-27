@@ -9,6 +9,7 @@ import { todayIstDayKey } from '../../shared/utils/ist-date';
 import { codeLabel, orderStatusLabel } from '../bookings/services/bookings.service';
 import { ofEarlierDay } from '../field/late-visit';
 import { formatInr } from '../marketing/inr';
+import { ChangePhoneModalComponent } from '../members/change-phone-modal.component';
 import { DeactivateMemberModalComponent } from '../members/deactivate-member-modal.component';
 import { MembersService, StaffMember } from '../members/members.service';
 import { ResetPasswordModalComponent } from '../members/reset-password-modal.component';
@@ -50,6 +51,7 @@ interface PersonPage {
   standalone: true,
   imports: [
     AttendanceDaysComponent,
+    ChangePhoneModalComponent,
     DatePipe,
     DeactivateMemberModalComponent,
     MonthButtonsComponent,
@@ -84,6 +86,7 @@ export class PhlebotomistPersonComponent implements OnInit {
   readonly errorMessage = signal('');
   readonly successMessage = signal('');
   readonly showsAllVisits = signal(false);
+  readonly isPhoneOpen = signal(false);
   readonly isPasswordOpen = signal(false);
   readonly isDeactivateOpen = signal(false);
 
@@ -200,6 +203,13 @@ export class PhlebotomistPersonComponent implements OnInit {
         return `${name} could not be made active again: ${codeLabel(result.reason).toLowerCase()}.`;
       return { saved: `${name} is active again and can sign in.` };
     }, 'Could not make this person active again');
+  }
+
+  async onPhoneChanged(name: string): Promise<void> {
+    await this.load();
+    this.successMessage.set(
+      `The phone number of ${name} is saved. Customers call it while a visit is open.`,
+    );
   }
 
   onPasswordChanged(name: string): void {

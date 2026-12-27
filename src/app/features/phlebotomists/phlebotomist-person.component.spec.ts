@@ -179,7 +179,7 @@ const account = (change: Partial<StaffMember> = {}): StaffMember => ({
 
 describe('PhlebotomistPersonComponent', () => {
   let harness: RouterTestingHarness;
-  let api: Record<'get' | 'put' | 'post', ReturnType<typeof vi.fn>>;
+  let api: Record<'get' | 'put' | 'post' | 'patch', ReturnType<typeof vi.fn>>;
   let roles: string[];
   /** What the server answers, by path: a value or an observable. */
   let server: Record<string, (params: Record<string, string>) => unknown>;
@@ -217,6 +217,7 @@ describe('PhlebotomistPersonComponent', () => {
       }),
       put: vi.fn(() => of({ kind: 'leave_saved' })),
       post: vi.fn(),
+      patch: vi.fn(),
     };
   });
 
@@ -317,6 +318,7 @@ describe('PhlebotomistPersonComponent', () => {
     expect(part(el, 'person-money')).toBeNull();
     expect(part(el, 'person-pay')).toBeNull();
     expect(text(el)).not.toContain('₹');
+    expect(button(el, 'Change phone number')).toBeUndefined();
     expect(button(el, 'Change password')).toBeUndefined();
     expect(button(el, 'Deactivate')).toBeUndefined();
     // A press on the number of a booking finds it in Bookings, on its day in India.
@@ -535,6 +537,52 @@ describe('PhlebotomistPersonComponent', () => {
       await press(part(el, 'attendance-panel')!, 'Mark leave');
       expect(said(el, 'alert')).toBe('Somebody else has to change your own times.');
       expect(asked()).toEqual([]);
+    });
+
+    it('a super admin adds the number that customers call, and changes it', async () => {
+      server[MEMBER] = () => ({ kind: 'staff_member', member: account({ phone: null }) });
+      server[PERSON] = () => person({ member: { ...RAVI, phone: null } });
+      const el = await open();
+      expect(text(part(el, 'person-head'))).toContain('No phone number saved');
+      const dialog = () => el.querySelector('app-change-phone-modal [role="dialog"]')!;
+      async function type(value: string): Promise<void> {
+        const box = dialog().querySelector<HTMLInputElement>('#changedPhone')!;
+        box.value = value;
+        box.dispatchEvent(new Event('input'));
+        await settle();
+      }
+      await press(el, 'Add phone number');
+      expect(text(dialog())).toContain('Customers see this number in the app and call it');
+      for (const wrong of ['', '98765', '1876543210']) {
+        await type(wrong);
+        expect(button(dialog(), 'Save')!.disabled, wrong).toBe(true);
+      }
+      await type('98765 43210');
+      api.patch.mockReturnValue(throwError(() => new Error('offline')));
+      await press(dialog(), 'Save');
+      expect(said(dialog(), 'alert')).not.toBe('');
+
+      server[MEMBER] = () => ({ kind: 'staff_member', member: account() });
+      server[PERSON] = () => person();
+      api.patch.mockReturnValue(of({ kind: 'staff_member_updated', member: account() }));
+      await press(dialog(), 'Save');
+      expect(api.patch).toHaveBeenLastCalledWith(
+        `${MEMBER}/phone`,
+        { phone: '+919876543210' },
+        expect.anything(),
+      );
+      expect(dialog()).toBeNull();
+      expect(said(el, 'status')).toBe(
+        'The phone number of Ravi Kumar is saved. Customers call it while a visit is open.',
+      );
+      expect(text(part(el, 'person-head'))).toContain('+919876543210');
+
+      // The saved number is in the box, and saving the same one is no change.
+      await press(el, 'Change phone number');
+      expect(dialog().querySelector<HTMLInputElement>('#changedPhone')!.value).toBe('9876543210');
+      expect(button(dialog(), 'Save')!.disabled).toBe(true);
+      await press(dialog(), 'Cancel');
+      expect(dialog()).toBeNull();
     });
 
     it('a super admin sets a new password', async () => {

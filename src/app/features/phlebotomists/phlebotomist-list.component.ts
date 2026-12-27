@@ -85,7 +85,7 @@ export class PhlebotomistListComponent implements OnInit {
     // The server leaves the number out when it belongs to another account, and says so only this way.
     const phone = member.phone
       ? ''
-      : ' The phone number was not saved: it belongs to another account already.';
+      : ' The phone number was not saved: it belongs to another account too. Add it on their page.';
     this.successMessage.set(
       `${member.display_name} was added, and signs in to the phlebotomist app with ${member.email} and the password that you chose.${phone}`,
     );

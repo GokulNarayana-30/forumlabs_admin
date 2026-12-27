@@ -88,29 +88,12 @@
               (Optional)
             }
           </label>
-          <div
-            class="mt-1 flex w-full rounded-lg border border-surface-300 bg-surface-0 text-xs text-surface-900 focus-within:border-primary-500 focus-within:ring-1 focus-within:ring-primary-500"
-          >
-            <span
-              data-testid="phone-prefix"
-              class="select-none rounded-l-lg border-r border-surface-300 bg-surface-50 px-3 py-2 font-medium text-surface-700"
-              aria-hidden="true"
-              >+91</span
-            >
-            <input
-              id="memberPhone"
-              type="tel"
-              inputmode="numeric"
-              autocomplete="off"
-              placeholder="9876543210"
-              maxlength="10"
-              aria-label="Phone number, 10 digits after +91"
-              [ngModel]="phoneDigits()"
-              (ngModelChange)="setPhoneDigits($event)"
-              [disabled]="isSubmitting() || pending()"
-              class="block w-full rounded-r-lg bg-transparent p-2 focus:outline-none"
-            />
-          </div>
+          <app-phone-box
+            boxId="memberPhone"
+            [phone]="phone()"
+            [disabled]="isSubmitting() || pending()"
+            (changed)="phone.set($event)"
+          />
         </div>
       </div>
 

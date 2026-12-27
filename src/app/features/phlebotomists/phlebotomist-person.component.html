@@ -70,6 +70,13 @@
         <div class="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            (click)="isPhoneOpen.set(true)"
+            class="rounded-full border border-surface-300 bg-surface-0 px-4 py-2 text-xs font-medium text-surface-700 hover:bg-surface-50"
+          >
+            {{ account.phone ? 'Change phone number' : 'Add phone number' }}
+          </button>
+          <button
+            type="button"
             (click)="isPasswordOpen.set(true)"
             class="rounded-full border border-surface-300 bg-surface-0 px-4 py-2 text-xs font-medium text-surface-700 hover:bg-surface-50"
           >
@@ -349,6 +356,12 @@
   }
 
   @if (page()?.account; as account) {
+    <app-change-phone-modal
+      [visible]="isPhoneOpen()"
+      [member]="account"
+      (closed)="isPhoneOpen.set(false)"
+      (phoneChanged)="onPhoneChanged(account.display_name)"
+    />
     <app-reset-password-modal
       [visible]="isPasswordOpen()"
       [member]="account"

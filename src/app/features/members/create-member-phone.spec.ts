@@ -55,11 +55,10 @@ describe('Add Staff Member: fixed +91 phone prefix', () => {
     expect(component.phone()).toBe('+919876543210');
   });
 
-  it('never keeps more than 10 digits', () => {
-    return open().then(({ component }) => {
-      component.setPhoneDigits('98765432109999');
-      expect(component.phone()).toBe('+919876543210');
-    });
+  it('never keeps more than 10 digits', async () => {
+    const { component, type } = await open();
+    await type('98765432109999');
+    expect(component.phone()).toBe('+919876543210');
   });
 
   it('clearing the box sends no phone at all (the field is optional), not a bare +91', async () => {

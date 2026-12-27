@@ -3,7 +3,6 @@ import { PendingAuthOperations } from '../../core/auth/pending-auth-operations.s
 import { isUncertainError } from '../finance/refunds.service';
 import {
   Component,
-  computed,
   EventEmitter,
   Input,
   Output,
@@ -16,6 +15,7 @@ import {
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MembersService, StaffMember } from './members.service';
+import { INDIAN_MOBILE, PhoneBoxComponent } from './phone-box.component';
 import { ALL_STAFF_ROLES, RoleOption } from './staff-role-options';
 import { StaffRole } from '../../core/state/staff-state.service';
 import { errorText } from '../../core/api/error-text';
@@ -23,7 +23,7 @@ import { errorText } from '../../core/api/error-text';
 @Component({
   selector: 'app-create-member-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, PhoneBoxComponent],
   templateUrl: './create-member-modal.component.html',
 })
 export class CreateMemberModalComponent implements OnChanges, OnDestroy {
@@ -75,16 +75,6 @@ export class CreateMemberModalComponent implements OnChanges, OnDestroy {
   readonly email = signal<string>('');
   /** The full number sent to the server (`+91` and 10 digits), or empty. */
   readonly phone = signal<string>('');
-  /** What the box shows: only the 10 digits, since `+91` is fixed in front of it. */
-  readonly phoneDigits = computed(() => this.phone().replace(/^\+91/, ''));
-
-  /** Keeps digits only (a pasted +91 or spaces are dropped), at most 10, and stores `+91` + digits. */
-  setPhoneDigits(value: string): void {
-    let digits = (value ?? '').replace(/\D/g, '');
-    if (digits.length > 10 && digits.startsWith('91')) digits = digits.slice(2);
-    digits = digits.slice(0, 10);
-    this.phone.set(digits ? `+91${digits}` : '');
-  }
   readonly password = signal<string>('');
   readonly selectedRoles = signal<StaffRole[]>(['support']);
 
@@ -147,10 +137,10 @@ export class CreateMemberModalComponent implements OnChanges, OnDestroy {
 
     const phoneStr = this.phone().trim();
     if (this.phlebotomist && !phoneStr) {
-      this.errorMessage.set('Phone number is required. It cannot be added later');
+      this.errorMessage.set('Phone number is required. Customers call it during a visit');
       return;
     }
-    if (phoneStr && !/^\+91[6-9][0-9]{9}$/.test(phoneStr)) {
+    if (phoneStr && !INDIAN_MOBILE.test(phoneStr)) {
       this.errorMessage.set('Phone number must be 10 digits, starting with 6, 7, 8 or 9');
       return;
     }

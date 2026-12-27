@@ -166,6 +166,14 @@ export class MembersService {
     return this.mutate('patch', `/staff/members/${memberId}/credentials`, body);
   }
 
+  /** The number on the account; for a phlebotomist the one that customers call. */
+  async changePhone(
+    memberId: string,
+    phone: string,
+  ): Promise<StaffMemberUpdatedResult | StaffChangeNotAllowedResult> {
+    return this.mutate('patch', `/staff/members/${memberId}/phone`, { phone });
+  }
+
   /**
    * Reset staff member password.
    * Sends operation_id without generic Idempotency-Key/idempotent:true

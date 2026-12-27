@@ -179,6 +179,16 @@ describe('MembersService', () => {
     expect(result).toEqual(updateRes);
   });
 
+  it('changePhone sends PATCH /staff/members/:member_id/phone with Idempotency-Key', async () => {
+    mockApiClient.patch.mockReturnValue(of({ kind: 'staff_member_updated', member: sampleMember }));
+    await service.changePhone('11111111-1111-4111-8111-111111111111', '+919876543210');
+    expect(mockApiClient.patch).toHaveBeenCalledWith(
+      '/staff/members/11111111-1111-4111-8111-111111111111/phone',
+      { phone: '+919876543210' },
+      { headers: { 'Idempotency-Key': expect.stringMatching(/^[0-9a-f-]{36}$/) } },
+    );
+  });
+
   it('resetPassword sends POST /staff/members/:member_id/password without idempotent cache', async () => {
     const resetRes: StaffPasswordResetResult = {
       kind: 'staff_password_reset',

@@ -220,7 +220,7 @@ describe('PhlebotomistListComponent', () => {
       await fill(el);
       expect(text(dialog(el).querySelector('h3'))).toBe('Add phlebotomist');
       expect(all(dialog(el), 'input[type="checkbox"]')).toEqual([]);
-      // The number cannot be added later, so it is needed now.
+      // Customers call it, so it is needed.
       expect(button(dialog(el), 'Add')!.disabled).toBe(true);
       await type(dialog(el), '#memberPhone', '98111 22233');
 
@@ -266,7 +266,7 @@ describe('PhlebotomistListComponent', () => {
       api.post.mockReturnValue(created(null));
       await press(dialog(el), 'Add');
       expect(text(el.querySelector('[role="status"]'))).toContain(
-        'The phone number was not saved: it belongs to another account already.',
+        'The phone number was not saved: it belongs to another account too. Add it on their page.',
       );
     });
   });
