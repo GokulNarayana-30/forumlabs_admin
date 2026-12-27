@@ -191,6 +191,66 @@ describe('field screens: choosing a day', () => {
     expect(q('view-only-note')).toBeNull(); // the status chip is shown instead of the note
   });
 
+  describe('visits that were not done on their day', () => {
+    /** 10:00 AM in India on a day before or after today. */
+    const booked = (id: string, days: number, status: string): FieldVisit => ({
+      ...visit(status, '2026-10-20T06:00:00Z'),
+      order_id: id,
+      booking_ref: id,
+      slot_starts_at: `${shiftDate(istToday(), days)}T04:30:00Z`,
+      slot_ends_at: `${shiftDate(istToday(), days)}T05:30:00Z`,
+    });
+    const show = async (day: string, visits: FieldVisit[]) => {
+      svc.getTodayVisits.mockResolvedValue({
+        kind: 'field_visits',
+        date: day,
+        total_count: visits.length,
+        visits,
+      });
+      component.onDateChange(day);
+      await refresh();
+    };
+    const labels = () =>
+      Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid="earlier-day"]'),
+      ).map((e) => e.textContent!.trim());
+
+    it('stand first in the list of today with their day, and have the buttons', async () => {
+      await show(istToday(), [
+        booked('today', 0, 'collected'),
+        booked('late', -5, 'phlebotomist_assigned'),
+      ]);
+      expect(component.visits().map((v) => v.order_id)).toEqual(['late', 'today']);
+      expect(labels()).toEqual([expect.stringMatching(/^Late, booked for \w{3}, \d{1,2} \w+$/)]);
+      expect(q('collect-pay-btn')).toBeTruthy();
+      expect(q('view-only-note')).toBeNull();
+    });
+
+    it('go to the end once they are done', async () => {
+      await show(istToday(), [
+        booked('done late', -5, 'collected'),
+        booked('today', 0, 'phlebotomist_assigned'),
+        booked('late', -1, 'arrived'),
+      ]);
+      expect(component.visits().map((v) => v.order_id)).toEqual(['late', 'today', 'done late']);
+      expect(labels()).toEqual([
+        expect.stringMatching(/^Late, booked for /),
+        expect.stringMatching(/^Booked for /),
+      ]);
+    });
+
+    it('say on their own day that they are in the list of today', async () => {
+      await show(shiftDate(istToday(), -5), [booked('late', -5, 'phlebotomist_assigned')]);
+      expect(labels()).toEqual([]);
+      expect(q('view-only-note')!.textContent!.trim()).toBe(
+        "Late: it is in today's list until it is done",
+      );
+
+      await show(shiftDate(istToday(), -5), [booked('waits', -5, 'recollection_required')]);
+      expect(q('view-only-note')!.textContent).toContain('View only');
+    });
+  });
+
   it('the date picker loads the chosen day and Today returns to the live day', async () => {
     const input = q('date-input') as HTMLInputElement;
     input.value = '2026-09-15';

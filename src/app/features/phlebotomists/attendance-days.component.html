@@ -3,9 +3,10 @@
 <div class="space-y-4 font-normal text-surface-700">
   <p>
     @if (p.counted_from) {
-      Counts from {{ p.counted_from | date: 'd MMM y' }}, the first day on duty.
+      Counts from {{ p.counted_from | date: 'd MMM y' }}, the first day on duty. Days with a shift
+      before it count too.
     } @else {
-      Counting begins with the first day on duty. There was none yet.
+      Never on duty yet, so only days with a shift count.
     }
     Choose a day to see its times{{ canChange() ? ' or to change it' : '' }}.
   </p>
@@ -39,6 +40,9 @@
           >
           &ngsp;<span>{{ text(d) }}</span
           >&ngsp;<span>{{ hours(d) }}</span>
+          @if (d.late_minutes) {
+            &ngsp;<span class="font-semibold text-amber-800">{{ late(d.late_minutes) }}</span>
+          }
         </button>
       }
       @if (chosenIn(week); as d) {
@@ -48,8 +52,11 @@
         >
           <h3 class="font-semibold text-surface-900">
             {{ d.date | date: 'EEEE d MMMM'
-            }}{{ text(d) ? ': ' + text(d) : d.status === 'upcoming' ? ': still to come' : '' }}
+            }}{{ d.status === 'upcoming' ? ': still to come' : text(d) ? ': ' + text(d) : '' }}
           </h3>
+          @if (d.planned; as planned) {
+            <p>Shift: {{ shiftText(planned) }}</p>
+          }
           @if (d.shifts.length > 0) {
             <p>
               @for (shift of d.shifts; track shift.started_at) {
@@ -58,6 +65,9 @@
               }
               @if (hours(d)) {
                 ({{ hours(d) }})
+              }
+              @if (d.late_minutes) {
+                <span class="font-semibold text-amber-800">{{ late(d.late_minutes) }}</span>
               }
             </p>
           }
@@ -75,7 +85,7 @@
               @if (p.counted_from && d.date > p.counted_from) {
                 After the last day on duty, so this day does not count.
               } @else {
-                Before the first day on duty, so this day does not count.
+                Before the first day on duty and without a shift, so this day does not count.
                 {{ canChange() ? 'When you enter its times, counting begins here.' : '' }}
               }
             </p>
@@ -232,13 +242,13 @@
     }
   </div>
 
-  <section data-testid="weekly-off" class="space-y-2">
-    <h3 class="font-semibold text-surface-900">Weekly day off</h3>
+  <section data-testid="plan" class="space-y-2">
+    <h3 class="font-semibold text-surface-900">Shift and week off</h3>
     <ul class="space-y-1">
       @for (entry of p.weekly_off; track entry.starts_on) {
         <li>
           <span class="font-semibold"
-            >From {{ entry.starts_on | date: 'd MMM y' }}: {{ weekdaysText(entry.weekdays) }}</span
+            >From {{ entry.starts_on | date: 'd MMM y' }}: {{ planText(entry) }}</span
           >
           <span class="text-surface-500">
             (set by {{ entry.set_by ?? 'the office' }},
@@ -246,59 +256,15 @@
           >
         </li>
       } @empty {
-        <li>Not set, so a day without a start counts as absent.</li>
+        <li>Not planned yet.</li>
       }
     </ul>
     @if (canChange()) {
-      @if (form() === 'weekly_off') {
-        <form (ngSubmit)="saveWeeklyOff()" class="space-y-3">
-          <div class="flex flex-wrap gap-2" role="group" aria-label="Weekly day off">
-            @for (name of names; track name) {
-              @let off = weekdays().includes($index + 1);
-              <button
-                type="button"
-                [attr.aria-pressed]="off"
-                (click)="toggleWeekday($index + 1)"
-                class="rounded-full border px-3 py-1.5 font-medium"
-                [class]="
-                  off
-                    ? 'border-primary-600 bg-primary-600 text-surface-0'
-                    : 'border-surface-300 bg-surface-0 text-surface-700 hover:bg-surface-50'
-                "
-              >
-                {{ name }}
-              </button>
-            }
-          </div>
-          <label class="block font-medium">
-            From
-            <input
-              type="date"
-              name="startsOn"
-              required
-              [ngModel]="startsOn()"
-              (ngModelChange)="startsOn.set($event)"
-              class="mt-1 block rounded-lg border border-surface-300 bg-surface-0 px-3 py-2 text-sm text-surface-900"
-            />
-            <span class="mt-1 block font-normal text-surface-500"
-              >The days before stay as they are. Choose no weekday when there is no fixed day
-              off.</span
-            >
-          </label>
-          <ng-container
-            [ngTemplateOutlet]="buttons"
-            [ngTemplateOutletContext]="{ $implicit: 'Save the day off' }"
-          />
-        </form>
-      } @else {
-        <button
-          type="button"
-          (click)="editWeeklyOff()"
-          class="rounded-full border border-surface-300 bg-surface-0 px-4 py-2 font-medium text-surface-700 hover:bg-surface-50"
-        >
-          {{ p.weekly_off.length > 0 ? 'Change' : 'Set the weekly day off' }}
-        </button>
-      }
+      <a
+        routerLink="/phlebotomists/shifts"
+        class="inline-block font-semibold text-primary-700 underline"
+        >Change it under Shifts</a
+      >
     }
   </section>
 </div>

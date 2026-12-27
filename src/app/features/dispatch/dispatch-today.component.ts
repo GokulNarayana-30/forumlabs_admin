@@ -108,21 +108,14 @@ export class DispatchTodayComponent implements OnInit {
   }
 
   async onAssigned(): Promise<void> {
+    // "Assign a phlebotomist." is done.
+    this.successMessage.set('');
     await this.loadToday();
   }
 
   /** The visit's own day in India, also when the work was left over from an earlier day. */
   visitDay(visit: DispatchVisit): string {
     return getIstTodayString(new Date(visit.slot_starts_at));
-  }
-
-  /** The day the assign window counts visits for: tomorrow for a later visit, else the day's roster. */
-  assignDay(): string {
-    const today = this.todayData()?.date ?? '';
-    const visit = this.assigningVisit();
-    if (!visit) return today;
-    const day = this.visitDay(visit);
-    return day > today ? day : today;
   }
 
   isOtherDay(visit: DispatchVisit): boolean {

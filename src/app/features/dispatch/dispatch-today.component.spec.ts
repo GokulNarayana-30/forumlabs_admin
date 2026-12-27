@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { describe, expect, it, beforeEach, vi } from 'vitest';
+import { AssignPhlebotomistModalComponent } from './assign-phlebotomist-modal.component';
 import { DispatchTodayComponent, getIstTodayString } from './dispatch-today.component';
 import { DispatchService, DispatchTodayResult } from './dispatch.service';
 
@@ -282,10 +284,24 @@ describe('DispatchTodayComponent', () => {
     });
   });
 
-  it('reloads operational metrics when modal emits assigned', async () => {
+  it('reloads after the assign window, and says when it only gave a new time', async () => {
+    const assignWindow = fixture.debugElement.query(By.directive(AssignPhlebotomistModalComponent))
+      .componentInstance as AssignPhlebotomistModalComponent;
     mockDispatchService.getTodayMetrics.mockClear();
-    await component.onAssigned();
-    expect(mockDispatchService.getTodayMetrics).toHaveBeenCalled();
+    assignWindow.slotChanged.emit(
+      'FL-2026-1001 is now booked for tomorrow. Assign a phlebotomist.',
+    );
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(mockDispatchService.getTodayMetrics).toHaveBeenCalledTimes(1);
+    const text = () => (fixture.nativeElement as HTMLElement).textContent;
+    expect(text()).toContain('FL-2026-1001 is now booked for tomorrow. Assign a phlebotomist.');
+
+    assignWindow.assigned.emit();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(mockDispatchService.getTodayMetrics).toHaveBeenCalledTimes(2);
+    expect(text()).not.toContain('Assign a phlebotomist.');
   });
 
   describe('IST date boundary logic (Asia/Kolkata)', () => {
@@ -387,16 +403,6 @@ describe('DispatchTodayComponent', () => {
           x.textContent?.trim(),
         ),
       ).toEqual(['Accepted', 'Not accepted yet']);
-    });
-
-    it("assigns against tomorrow's workload, and today's for a late visit", () => {
-      component.openAssignModal(component.todayData()!.tomorrow![2]!);
-      expect(component.assignDay()).toBe('2026-10-21');
-      component.openAssignModal({
-        ...mockTodayData.late[0]!,
-        slot_starts_at: '2026-10-18T02:30:00Z',
-      });
-      expect(component.assignDay()).toBe('2026-10-20');
     });
 
     it('stays hidden while the server does not send them', async () => {

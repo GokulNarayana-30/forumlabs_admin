@@ -1,0 +1,345 @@
+<div class="admin-page admin-phlebotomists space-y-6">
+  <div class="admin-page-header flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div>
+      <h1 class="text-2xl font-bold text-surface-900 tracking-tight">Phlebotomists</h1>
+      <p class="text-xs text-surface-500">
+        Who works in which shift, and who has which week off. A plan counts until you change it.
+      </p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Week">
+      <button
+        type="button"
+        aria-label="Week before"
+        (click)="moveWeek(-1)"
+        class="rounded-full border border-surface-300 bg-surface-0 px-4 py-2 text-xs font-medium text-surface-700 hover:bg-surface-50"
+      >
+        &larr;
+      </button>
+      <span
+        data-testid="week"
+        aria-live="polite"
+        class="min-w-36 text-center text-sm font-semibold text-surface-900"
+        >{{ days()[0] | date: 'd MMM' }} to {{ days()[6] | date: 'd MMM y' }}</span
+      >
+      <button
+        type="button"
+        aria-label="Week after"
+        [disabled]="days()[6] >= lastDay"
+        (click)="moveWeek(1)"
+        class="rounded-full border border-surface-300 bg-surface-0 px-4 py-2 text-xs font-medium text-surface-700 hover:bg-surface-50 disabled:opacity-50"
+      >
+        &rarr;
+      </button>
+      @if (week() !== thisWeek) {
+        <button
+          type="button"
+          (click)="showWeek(thisWeek)"
+          class="rounded-full border border-surface-300 bg-surface-0 px-4 py-2 text-xs font-medium text-surface-700 hover:bg-surface-50"
+        >
+          This week
+        </button>
+      }
+      <button
+        type="button"
+        (click)="load()"
+        [disabled]="isLoading()"
+        class="inline-flex items-center gap-1.5 rounded-full bg-primary-600 px-4 py-2 text-xs font-medium text-surface-0 hover:bg-primary-700 disabled:opacity-50"
+      >
+        <i class="pi pi-refresh" [class.pi-spin]="isLoading()" aria-hidden="true"></i>
+        <span>Refresh</span>
+      </button>
+    </div>
+  </div>
+
+  <app-phlebotomist-tabs />
+
+  <!-- In view also from the people further down, where the change was made. -->
+  @if (errorMessage()) {
+    <div
+      class="sticky top-0 z-10 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+      role="alert"
+    >
+      {{ errorMessage() }}
+    </div>
+  }
+  @if (successMessage()) {
+    <div
+      class="sticky top-0 z-10 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700"
+      role="status"
+    >
+      {{ successMessage() }}
+    </div>
+  }
+
+  @if (shifts(); as s) {
+    <section class="rounded-2xl border border-surface-200 bg-surface-0 shadow-sm">
+      <h2
+        class="border-b border-surface-200 px-4 py-3 text-xs font-semibold uppercase tracking-wider text-surface-700"
+      >
+        The two shifts
+      </h2>
+      <ul class="divide-y divide-surface-200 text-sm text-surface-800">
+        @for (hours of s.shifts; track hours.shift) {
+          <li data-testid="shift-hours" class="px-4 py-3">
+            <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <div>
+                <span class="font-semibold">{{ label[hours.shift] }}:</span> {{ times(hours) }}
+                @for (later of hours.later; track later.starts_on) {
+                  <span class="block text-xs text-surface-600"
+                    >From {{ later.starts_on | date: 'EEE d MMM' }}: {{ times(later) }}</span
+                  >
+                }
+              </div>
+              @if (editing() !== hours.shift) {
+                <button
+                  type="button"
+                  [attr.aria-label]="'Change the times of the shift ' + label[hours.shift]"
+                  (click)="editHours(hours)"
+                  class="rounded-full border border-surface-300 bg-surface-0 px-4 py-2 text-xs font-medium text-surface-700 hover:bg-surface-50"
+                >
+                  Change times
+                </button>
+              }
+            </div>
+            @if (editing() === hours.shift) {
+              <form (ngSubmit)="saveHours(hours.shift)" class="mt-3 space-y-3">
+                <div class="flex flex-wrap items-end gap-3 text-xs font-medium text-surface-700">
+                  <label>
+                    Start
+                    <input
+                      type="time"
+                      name="start"
+                      [ngModel]="start()"
+                      (ngModelChange)="start.set($event)"
+                      class="mt-1 block rounded-lg border border-surface-300 bg-surface-0 px-3 py-2 text-sm text-surface-900"
+                    />
+                  </label>
+                  <label>
+                    End
+                    <input
+                      type="time"
+                      name="end"
+                      [ngModel]="end()"
+                      (ngModelChange)="end.set($event)"
+                      class="mt-1 block rounded-lg border border-surface-300 bg-surface-0 px-3 py-2 text-sm text-surface-900"
+                    />
+                  </label>
+                  <label>
+                    From
+                    <input
+                      type="date"
+                      name="hoursFrom"
+                      [min]="today"
+                      [max]="lastDay"
+                      [ngModel]="hoursFrom()"
+                      (ngModelChange)="hoursFrom.set($event)"
+                      class="mt-1 block rounded-lg border border-surface-300 bg-surface-0 px-3 py-2 text-sm text-surface-900"
+                    />
+                  </label>
+                </div>
+                @if (hoursProblem()) {
+                  <p class="text-xs text-red-700" role="alert">{{ hoursProblem() }}</p>
+                }
+                <div class="flex flex-wrap gap-2 text-xs">
+                  <button
+                    type="submit"
+                    [disabled]="isSaving()"
+                    class="rounded-full bg-primary-600 px-4 py-2 font-semibold text-surface-0 hover:bg-primary-700 disabled:opacity-50"
+                  >
+                    Save the times
+                  </button>
+                  <button
+                    type="button"
+                    (click)="editing.set(null)"
+                    class="rounded-full border border-surface-300 bg-surface-0 px-4 py-2 font-medium text-surface-700 hover:bg-surface-50"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            }
+          </li>
+        }
+      </ul>
+    </section>
+
+    <section class="overflow-hidden rounded-2xl border border-surface-200 bg-surface-0 shadow-sm">
+      @if (s.people.length === 0) {
+        <p class="p-8 text-center text-sm text-surface-500">
+          There are no phlebotomists yet. A super admin adds them under All phlebotomists.
+        </p>
+      } @else {
+        <div
+          class="flex flex-wrap items-center justify-between gap-3 border-b border-surface-200 px-4 py-3"
+        >
+          <p class="text-xs text-surface-700">
+            Tick the people who get the same shift or week off.
+            <button
+              type="button"
+              (click)="chooseShown()"
+              class="font-semibold text-primary-700 underline"
+            >
+              Tick all {{ shown().length }}
+            </button>
+          </p>
+          <app-people-search [(search)]="search" />
+        </div>
+        @if (shown().length === 0) {
+          <p class="p-8 text-center text-sm text-surface-500">
+            Nobody here matches “{{ search() }}”.
+          </p>
+        } @else {
+          <div class="overflow-x-auto">
+            <table
+              role="table"
+              class="admin-responsive-table min-w-full divide-y divide-surface-200 text-left text-xs [--admin-actions-width:auto]"
+            >
+              <thead class="bg-surface-50 font-semibold text-surface-700">
+                <tr role="row">
+                  <th scope="col" class="w-1/4 px-4 py-3">Phlebotomist</th>
+                  @for (day of days(); track day) {
+                    <th
+                      scope="col"
+                      class="px-2 py-3"
+                      [class]="day === today ? 'text-primary-800' : ''"
+                      [attr.aria-current]="day === today ? 'date' : null"
+                    >
+                      {{ day | date: 'EEE d MMM' }}
+                    </th>
+                  }
+                </tr>
+              </thead>
+              <tbody role="rowgroup" class="divide-y divide-surface-200 bg-surface-0">
+                @for (p of shown(); track p.member.member_id) {
+                  <tr
+                    role="row"
+                    data-testid="shift-row"
+                    class="grid-cols-4!"
+                    [class.bg-primary-50]="isChosen(p)"
+                  >
+                    <td role="cell" class="px-4 py-3">
+                      <div class="flex items-start gap-3">
+                        <input
+                          type="checkbox"
+                          [attr.aria-label]="'Tick ' + p.member.display_name"
+                          [checked]="isChosen(p)"
+                          (change)="toggle(p)"
+                          class="mt-0.5 size-4 shrink-0 accent-primary-600"
+                        />
+                        <app-person-name [member]="p.member" />
+                      </div>
+                    </td>
+                    @for (day of p.days; track $index) {
+                      <td
+                        role="cell"
+                        class="col-auto! px-2 py-3"
+                        [attr.data-label]="days()[$index] | date: 'EEE d'"
+                      >
+                        @if (day) {
+                          <span
+                            class="inline-block whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium"
+                            [class]="dayLooks[day]"
+                            >{{ dayLabels[day] }}</span
+                          >
+                        } @else {
+                          <span class="text-surface-500" aria-label="Nothing planned">–</span>
+                        }
+                      </td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      }
+    </section>
+
+    <p class="text-xs text-surface-500">
+      Nobody has a week off on Saturday or Sunday, when most visits are. Leave is marked under
+      Attendance.
+    </p>
+
+    @if (chosen().length > 0) {
+      <form
+        (ngSubmit)="savePlan()"
+        data-testid="plan-form"
+        class="sticky bottom-0 z-10 space-y-3 rounded-2xl border border-primary-300 bg-surface-0 p-4 text-xs shadow-lg"
+      >
+        <h2 class="text-sm font-semibold text-surface-900">
+          {{ names() }}
+        </h2>
+        <div class="grid grid-cols-2 items-end gap-3 font-medium text-surface-700 sm:flex">
+          <label>
+            Shift
+            <select
+              name="shift"
+              [ngModel]="shift()"
+              (ngModelChange)="shift.set($event)"
+              class="mt-1 block w-full rounded-lg border border-surface-300 bg-surface-0 px-3 py-2 text-sm text-surface-900"
+            >
+              <option value="">Stays as it is</option>
+              @for (name of shiftNames; track name[0]) {
+                <option [value]="name[0]">{{ name[1] }}</option>
+              }
+              <option value="none">No fixed shift</option>
+            </select>
+          </label>
+          <label>
+            Week off
+            <select
+              name="weekOff"
+              [ngModel]="weekOff()"
+              (ngModelChange)="weekOff.set($event)"
+              class="mt-1 block w-full rounded-lg border border-surface-300 bg-surface-0 px-3 py-2 text-sm text-surface-900"
+            >
+              <option value="">Stays as it is</option>
+              @for (name of weekdaysOff; track name) {
+                <option [value]="$index + 1">{{ name }}</option>
+              }
+              <option value="none">No week off</option>
+            </select>
+          </label>
+          <label>
+            From
+            <input
+              type="date"
+              name="startsOn"
+              [max]="lastDay"
+              [ngModel]="startsOn()"
+              (ngModelChange)="startsOn.set($event)"
+              class="mt-1 block w-full rounded-lg border border-surface-300 bg-surface-0 px-3 py-2 text-sm text-surface-900"
+            />
+          </label>
+          <div class="flex gap-2">
+            <button
+              type="submit"
+              [disabled]="isSaving()"
+              class="rounded-full bg-primary-600 px-4 py-2.5 font-semibold text-surface-0 hover:bg-primary-700 disabled:opacity-50"
+            >
+              Save
+            </button>
+            <button
+              type="button"
+              (click)="clear()"
+              class="rounded-full border border-surface-300 bg-surface-0 px-4 py-2.5 font-medium text-surface-700 hover:bg-surface-50"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+        @if (startsOn() && startsOn() < today) {
+          <p class="text-amber-800">Days that are over change too, also under Attendance.</p>
+        }
+        @if (laterPlans(); as later) {
+          <p class="text-amber-800">Another plan comes later and stays: {{ later }}.</p>
+        }
+        @if (problem()) {
+          <p class="text-red-700" role="alert">{{ problem() }}</p>
+        }
+      </form>
+    }
+  } @else if (isLoading()) {
+    <p class="p-12 text-center text-sm text-surface-500">Loading…</p>
+  }
+</div>

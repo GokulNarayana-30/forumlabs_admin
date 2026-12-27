@@ -30,7 +30,6 @@ import {
   orderStatusLabel,
   paymentStatusLabel,
 } from '../../services/bookings.service';
-import { todayIstDayKey } from '../../../../shared/utils/ist-date';
 import { formatPaise } from '../../../../shared/utils/money';
 import { StaffStateService } from '../../../../core/state/staff-state.service';
 import { isAssignableStatus } from '../../../dispatch/assignable-status';
@@ -122,8 +121,6 @@ export class BookingListComponent implements OnInit {
 
   readonly assignDialogVisible = signal<boolean>(false);
   readonly assigningVisit = signal<AssignableVisit | null>(null);
-  /** The India date of that visit: whose day the roster and the visit counts are for. */
-  readonly assigningDate = signal<string>('');
   readonly labModalVisible = signal<boolean>(false);
   readonly labAssignOrderId = signal<string | null>(null);
 
@@ -529,10 +526,10 @@ export class BookingListComponent implements OnInit {
   }
 
   openAssign(order: StaffOrderListItemDto): void {
-    this.assigningDate.set(todayIstDayKey(new Date(order.slot.starts_at)));
     this.assigningVisit.set({
       order_id: order.order_id,
       booking_ref: order.booking_ref,
+      status: order.status,
       slot_starts_at: order.slot.starts_at,
       slot_ends_at: order.slot.ends_at,
       address: order.address,

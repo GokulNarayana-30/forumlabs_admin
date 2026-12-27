@@ -93,7 +93,7 @@
             }
           </fieldset>
 
-          @if (paymentMethod() !== 'cash') {
+          @if (paymentMethod() === 'upi') {
             <div class="space-y-1.5">
               <label for="upi-ref" class="text-xs font-bold text-surface-700 block">
                 UPI Reference ID <span class="text-surface-400 font-normal">(Optional)</span>

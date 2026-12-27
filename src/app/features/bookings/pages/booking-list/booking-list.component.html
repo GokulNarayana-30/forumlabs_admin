@@ -501,8 +501,8 @@
 <app-assign-phlebotomist-modal
   [(visible)]="assignDialogVisible"
   [visit]="assigningVisit()"
-  [targetDate]="assigningDate()"
   (assigned)="onAssigned()"
+  (slotChanged)="onSlotChanged($event)"
 />
 
 <!-- Add another person to a visit -->
@@ -518,7 +518,7 @@
   [booking]="changeSlotBooking()"
   [visible]="changeSlotVisible()"
   (visibleChange)="changeSlotVisible.set($event)"
-  (changed)="onSlotChanged($event)"
+  (changed)="onSlotChanged($event.message)"
 />
 
 <!-- Booking Detail Drawer -->

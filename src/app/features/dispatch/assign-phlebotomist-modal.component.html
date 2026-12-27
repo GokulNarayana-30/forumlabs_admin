@@ -1,4 +1,32 @@
-@if (visible) {
+@if (visible && needsTime(); as late) {
+  <app-change-slot-modal
+    #timeWindow
+    [visible]="true"
+    [booking]="late"
+    (changed)="onNewTime($event)"
+    (visibleChange)="onTimeWindowClosed()"
+  >
+    <p
+      slotNote
+      data-testid="day-is-over"
+      class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900"
+    >
+      This visit was booked for {{ late.slot_starts_at | date: 'EEE d MMM' : '+0530' }}, and that
+      day is over. Choose a new time first, so that the customer sees the right one. Then you choose
+      the phlebotomist.
+    </p>
+    <button
+      slotAction
+      type="button"
+      data-testid="keep-old-time"
+      [disabled]="timeWindow.saving()"
+      (click)="choosePhlebotomist()"
+      class="rounded-full border border-surface-300 px-4 py-1.5 text-xs font-medium text-surface-700 disabled:opacity-50"
+    >
+      Keep the old time
+    </button>
+  </app-change-slot-modal>
+} @else if (visible) {
   <div
     class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-surface-900/40 backdrop-blur-xs"
   >
@@ -9,7 +37,7 @@
         <h3 class="text-base font-bold text-surface-900">Assign Phlebotomist</h3>
         <button
           type="button"
-          (click)="close()"
+          (click)="cancel()"
           class="text-surface-400 hover:text-surface-700 text-lg leading-none p-1"
         >
           &times;
@@ -50,6 +78,24 @@
                 }}</span>
               </div>
             }
+          </div>
+        }
+
+        @if (newSlot()) {
+          <div
+            role="status"
+            data-testid="new-time-saved"
+            class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800"
+          >
+            The new time is saved, and the customer is told. Now choose the phlebotomist.
+          </div>
+        } @else if (visit && isDayOver(visit)) {
+          <div
+            data-testid="old-time-kept"
+            class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900"
+          >
+            The day of this visit is over. It stands as late at the top of the phlebotomist's list
+            for today. The app gives them no alert for it, so call them.
           </div>
         }
 
@@ -132,7 +178,7 @@
       >
         <button
           type="button"
-          (click)="close()"
+          (click)="cancel()"
           class="px-4 py-2 rounded-xl text-xs font-medium text-surface-700 hover:bg-surface-200 transition-colors"
         >
           Cancel

@@ -16,7 +16,9 @@ import { TubeScanModalComponent } from '../../tube-scan-modal.component';
 import { errorText } from '../../../../core/api/error-text';
 import { FieldDateBarComponent } from '../../components/field-date-bar/field-date-bar.component';
 import { formatFieldDate, istToday } from '../../field-date';
+import { ofEarlierDay } from '../../late-visit';
 import { refusalText } from '../../refusal-text';
+import { isAssignableStatus } from '../../../dispatch/assignable-status';
 
 /** Minutes the collector can pick for 'On the Way' (the API accepts 1 to 180). */
 export const ETA_CHOICES = [10, 15, 20, 30, 45, 60] as const;
@@ -89,9 +91,10 @@ export class FieldTodayComponent implements OnInit {
       const res = await this.fieldService.getTodayVisits(date);
       // A reply for an older request or another date is dropped.
       if (seq !== this.loadSeq) return;
-      // Sort visits stably by slot_starts_at
-      const sorted = [...res.visits].sort((a, b) =>
-        a.slot_starts_at.localeCompare(b.slot_starts_at),
+      // By time, so that the late ones of earlier days come first; one that is done goes to the end.
+      const doneLate = (v: FieldVisit) => Number(ofEarlierDay(v, date)?.isOpen === false);
+      const sorted = [...res.visits].sort(
+        (a, b) => doneLate(a) - doneLate(b) || a.slot_starts_at.localeCompare(b.slot_starts_at),
       );
       this.visits.set(sorted);
       this.loadedDate.set(date);
@@ -229,14 +232,14 @@ export class FieldTodayComponent implements OnInit {
     );
   }
 
-  isActionable(status: string): boolean {
-    return [
-      'confirmed',
-      'phlebotomist_assigned',
-      'on_the_way',
-      'arrived',
-      'recollection_scheduled',
-    ].includes(status);
+  readonly ofEarlierDay = ofEarlierDay;
+
+  /** Why there are no buttons on a visit that is not done. */
+  viewOnlyText(visit: FieldVisit): string {
+    if (this.canAccept()) return 'The other steps open on the day of the visit';
+    return isAssignableStatus(visit.status)
+      ? "Late: it is in today's list until it is done"
+      : 'View only: visits can be acted on only on the day';
   }
 
   getPatientTests(visit: FieldVisit, patientRowId: string): FieldVisitTest[] {

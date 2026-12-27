@@ -1,6 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BookingsService, type CollectionSlotDay } from '../../services/bookings.service';
-import { ChangeSlotModalComponent, type ChangeSlotBooking } from './change-slot-modal.component';
+import {
+  ChangeSlotModalComponent,
+  type ChangeSlotBooking,
+  type NewSlot,
+} from './change-slot-modal.component';
 
 describe('ChangeSlotModalComponent', () => {
   let fixture: ComponentFixture<ChangeSlotModalComponent>;
@@ -77,7 +81,7 @@ describe('ChangeSlotModalComponent', () => {
   });
 
   it('saves the chosen time and says what happened', async () => {
-    const said: string[] = [];
+    const said: NewSlot[] = [];
     component.changed.subscribe((m) => said.push(m));
     await open();
     times()[0]!.click();
@@ -85,8 +89,13 @@ describe('ChangeSlotModalComponent', () => {
     save().click();
     await fixture.whenStable();
     expect(service.changeSlot).toHaveBeenCalledExactlyOnceWith('ord-1', 'slot-20-0700');
-    expect(said).toHaveLength(1);
-    expect(said[0]).toContain('FL-2026-1001 is now booked for 20 Dec 2026');
+    expect(said).toEqual([
+      {
+        message: expect.stringContaining('FL-2026-1001 is now booked for 20 Dec 2026'),
+        slot_starts_at: '2026-12-20T01:30:00.000Z',
+        slot_ends_at: '2026-12-20T03:30:00.000Z',
+      },
+    ]);
     expect(component.visible).toBe(false);
   });
 
@@ -103,7 +112,7 @@ describe('ChangeSlotModalComponent', () => {
   });
 
   it('a refusal is never shown as a success', async () => {
-    const said: string[] = [];
+    const said: NewSlot[] = [];
     component.changed.subscribe((m) => said.push(m));
     service.changeSlot.mockResolvedValue({
       kind: 'slot_change_not_allowed',

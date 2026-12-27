@@ -96,6 +96,15 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'phlebotomists/shifts',
+        canActivate: [roleGuard],
+        data: { roles: ['booking_dispatch'] },
+        loadComponent: () =>
+          import('./features/phlebotomists/phlebotomist-shifts.component').then(
+            (m) => m.PhlebotomistShiftsComponent,
+          ),
+      },
+      {
         path: 'phlebotomists/settlement',
         canActivate: [roleGuard],
         data: { roles: ['finance'] },

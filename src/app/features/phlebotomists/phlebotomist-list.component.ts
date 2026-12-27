@@ -1,8 +1,6 @@
-import { DatePipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { errorText } from '../../core/api/error-text';
 import { StaffStateService } from '../../core/state/staff-state.service';
-import { UiTagComponent } from '../../shared/ui';
 import { CreateMemberModalComponent } from '../members/create-member-modal.component';
 import type { StaffMember } from '../members/members.service';
 import { isPersonLike } from './people-search';
@@ -10,8 +8,9 @@ import { PeopleSearchComponent } from './people-search.component';
 import { PersonNameComponent } from './person-name.component';
 import { PhlebotomistTabsComponent } from './phlebotomist-tabs.component';
 import { ListedPhlebotomist, PhlebotomistsService } from './phlebotomists.service';
+import { PresenceComponent } from './presence.component';
 
-type Group = 'active' | 'on_duty' | 'not_active';
+type Group = 'active' | 'on_duty' | 'not_here' | 'not_active';
 
 /** Everyone with the phlebotomist role. A super admin adds people here; a name opens the page of that person. */
 @Component({
@@ -19,11 +18,10 @@ type Group = 'active' | 'on_duty' | 'not_active';
   standalone: true,
   imports: [
     CreateMemberModalComponent,
-    DatePipe,
     PeopleSearchComponent,
     PersonNameComponent,
     PhlebotomistTabsComponent,
-    UiTagComponent,
+    PresenceComponent,
   ],
   templateUrl: './phlebotomist-list.component.html',
 })
@@ -47,6 +45,11 @@ export class PhlebotomistListComponent implements OnInit {
     const groups: { id: Group; label: string; people: ListedPhlebotomist[] }[] = [
       { id: 'active', label: 'Active', people: active },
       { id: 'on_duty', label: 'On duty now', people: active.filter((p) => p.duty) },
+      {
+        id: 'not_here',
+        label: 'Not here',
+        people: active.filter((p) => p.presence?.state === 'not_here'),
+      },
       {
         id: 'not_active',
         label: 'Not active',

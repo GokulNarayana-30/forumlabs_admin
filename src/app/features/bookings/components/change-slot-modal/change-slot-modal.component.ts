@@ -30,9 +30,20 @@ export interface ChangeSlotBooking {
   slot_starts_at: string;
 }
 
+/** The new time of a booking, as it was saved. */
+export interface NewSlot {
+  /** A sentence for the page to show: which booking, and its new time. */
+  message: string;
+  slot_starts_at: string;
+  slot_ends_at: string;
+}
+
 /**
  * Gives a booking a new collection time (audit H5): moves a visit, or books the new collection after a failed visit
  * or a rejected sample. The server decides which from the booking's status and checks the slot again.
+ *
+ * The assign window opens it first for a visit whose day is over, with a `slotNote` that says why and one more
+ * button, `slotAction`.
  */
 @Component({
   selector: 'app-change-slot-modal',
@@ -71,6 +82,8 @@ export interface ChangeSlotBooking {
               <i class="pi pi-times"></i>
             </button>
           </div>
+
+          <ng-content select="[slotNote]" />
 
           @if (loading()) {
             <div class="p-8 text-center text-xs text-surface-500">Loading open times...</div>
@@ -148,7 +161,7 @@ export interface ChangeSlotBooking {
             </div>
           }
 
-          <div class="flex justify-end gap-2 pt-2 border-t border-surface-200">
+          <div class="flex flex-wrap justify-end gap-2 pt-2 border-t border-surface-200">
             <button
               type="button"
               (click)="close()"
@@ -157,6 +170,7 @@ export interface ChangeSlotBooking {
             >
               Close
             </button>
+            <ng-content select="[slotAction]" />
             <button
               type="button"
               data-testid="confirm-change-slot"
@@ -178,8 +192,7 @@ export class ChangeSlotModalComponent implements OnChanges, OnDestroy {
   @Input() visible = false;
   @Input() booking: ChangeSlotBooking | null = null;
   @Output() readonly visibleChange = new EventEmitter<boolean>();
-  /** A sentence for the page to show: which booking, and its new time. */
-  @Output() readonly changed = new EventEmitter<string>();
+  @Output() readonly changed = new EventEmitter<NewSlot>();
 
   readonly loading = signal(false);
   readonly saving = signal(false);
@@ -261,10 +274,12 @@ export class ChangeSlotModalComponent implements OnChanges, OnDestroy {
     try {
       const res = await this.bookingsService.changeSlot(booking.order_id, slotId);
       if (generation !== this.generation) return;
-      if (res.kind === 'slot_changed' && res.slot_starts_at) {
-        this.changed.emit(
-          `${booking.booking_ref} is now booked for ${formatIstDate(res.slot_starts_at)}. Assign a phlebotomist.`,
-        );
+      if (res.kind === 'slot_changed' && res.slot_starts_at && res.slot_ends_at) {
+        this.changed.emit({
+          message: `${booking.booking_ref} is now booked for ${formatIstDate(res.slot_starts_at)}. Assign a phlebotomist.`,
+          slot_starts_at: res.slot_starts_at,
+          slot_ends_at: res.slot_ends_at,
+        });
         this.close();
         return;
       }

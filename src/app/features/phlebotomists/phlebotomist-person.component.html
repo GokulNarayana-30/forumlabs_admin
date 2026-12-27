@@ -37,22 +37,13 @@
           } @else if (!p.is_phlebotomist) {
             <ui-tag value="Not a phlebotomist any more" />
           }
-          @if (p.duty; as duty) {
-            @let since = duty.since | date: 'h:mm a' : '+0530';
-            @if (duty.waiting) {
-              <ui-tag severity="warn" [value]="'Start at ' + since + ' waits for the office'" />
-              @if (canDispatch()) {
-                <a
-                  routerLink="/phlebotomists/work"
-                  class="font-semibold text-primary-700 hover:underline"
-                  >Accept or refuse</a
-                >
-              }
-            } @else {
-              <ui-tag severity="success" [value]="'On duty since ' + since" />
-            }
-          } @else if (p.is_phlebotomist) {
-            <ui-tag value="Not on duty" />
+          <app-presence [duty]="p.duty" [presence]="p.presence" />
+          @if (p.duty?.waiting && canDispatch()) {
+            <a
+              routerLink="/phlebotomists/work"
+              class="font-semibold text-primary-700 hover:underline"
+              >Accept or refuse</a
+            >
           }
         </div>
         <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-surface-700">
@@ -121,6 +112,13 @@
         @for (b of p.visits_today; track b.booking_ref) {
           <li class="flex items-center justify-between gap-x-4 px-4 py-3">
             <div class="min-w-0">
+              @if (ofEarlierDay(b, p.today); as earlier) {
+                <span
+                  class="block font-semibold"
+                  [class]="earlier.isOpen ? 'text-amber-800' : 'text-surface-700'"
+                  >{{ earlier.text }}</span
+                >
+              }
               <span class="block font-semibold text-surface-900"
                 >{{ b.slot_starts_at | date: 'h:mm a' : '+0530' }} to
                 {{ b.slot_ends_at | date: 'h:mm a' : '+0530' }}</span
@@ -161,13 +159,15 @@
           <ui-stat-card
             label="Days worked"
             [value]="a.days_worked"
-            [hint]="hoursText(a.minutes_worked)"
+            [hint]="
+              hoursText(a.minutes_worked) + (a.days_late > 0 ? ', late on ' + a.days_late : '')
+            "
           />
           <ui-stat-card
             label="Absent"
             [value]="a.days_absent"
             [tone]="a.days_absent > 0 ? 'red' : 'neutral'"
-            [hint]="'Leave ' + a.days_leave + ', weekly days off ' + a.days_weekly_off"
+            [hint]="'Leave ' + a.days_leave + ', week offs ' + a.days_weekly_off"
           />
           <ui-stat-card label="Visits done" [value]="p.visits_completed" />
           <ui-stat-card label="Not collected" [value]="p.visits_failed" />

@@ -5,8 +5,8 @@ import { FieldService } from '../../services/field.service';
 import { StaffOrderListItemDto } from '../../../bookings/services/bookings.service';
 import { errorText } from '../../../../core/api/error-text';
 
-/** Own UPI: the customer paid to the UPI of the phlebotomist, who hands the money in like cash. */
-export type PaymentMethod = 'cash' | 'upi' | 'own_upi';
+/** Money that went to the phlebotomist's own UPI is cash: they hand in the same amount (owner, 2026-12-26). */
+export type PaymentMethod = 'cash' | 'upi';
 
 export interface CollectPaymentPayload {
   kind: 'collected';
@@ -19,7 +19,6 @@ export interface CollectPaymentPayload {
         method: 'upi';
         amount_paise: number;
         upi_reference?: string;
-        own_upi?: true;
       };
 }
 import { refusalText } from '../../refusal-text';
@@ -43,13 +42,12 @@ export class CollectPaymentModalComponent {
   @Output() readonly collected = new EventEmitter<void>();
 
   readonly paymentMethods: { id: PaymentMethod; label: string; hint?: string }[] = [
-    { id: 'cash', label: 'Cash' },
-    { id: 'upi', label: 'UPI to Forum' },
     {
-      id: 'own_upi',
-      label: 'My own UPI',
-      hint: "Only when Forum's UPI does not work. You hand this money in like cash.",
+      id: 'cash',
+      label: 'Cash',
+      hint: 'Also when the customer paid to your own UPI. You hand in the same amount at the lab.',
     },
+    { id: 'upi', label: 'UPI to Forum' },
   ];
   readonly paymentMethod = signal<PaymentMethod>('cash');
   readonly upiReference = signal<string>('');
@@ -108,7 +106,6 @@ export class CollectPaymentModalComponent {
         method: 'upi',
         amount_paise: this.totalPaise,
         ...(ref && { upi_reference: ref }),
-        ...(this.paymentMethod() === 'own_upi' && { own_upi: true }),
       },
     };
   }

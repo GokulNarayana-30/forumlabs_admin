@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { monthRange, periodRange } from './work-period';
+import { mondayOf, monthRange, periodRange } from './work-period';
 
 describe('periodRange', () => {
   it.each([
@@ -16,6 +16,15 @@ describe('periodRange', () => {
   ] as const)('%s on %s is %s to %s', (period, today, from, to) => {
     expect(periodRange(period, today)).toEqual({ from, to });
   });
+});
+
+it('a week begins on Monday, also over the new year', () => {
+  expect(['2026-12-28', '2027-01-01', '2027-01-03', '2027-01-04'].map(mondayOf)).toEqual([
+    '2026-12-28',
+    '2026-12-28',
+    '2026-12-28',
+    '2027-01-04',
+  ]);
 });
 
 describe('monthRange', () => {

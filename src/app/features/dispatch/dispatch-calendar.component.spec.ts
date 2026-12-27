@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { describe, expect, it, beforeEach, vi } from 'vitest';
+import { AssignPhlebotomistModalComponent } from './assign-phlebotomist-modal.component';
 import { DispatchCalendarComponent, getIstTodayString } from './dispatch-calendar.component';
 import {
   DispatchService,
@@ -143,6 +145,22 @@ describe('DispatchCalendarComponent', () => {
     expect(component.phlebotomists()[0].is_available).toBe(true);
     expect(toggle.checked).toBe(true);
     expect(component.errorMessage()).toContain('Failed to update phlebotomist availability');
+  });
+
+  it('loads the day again when a visit only got a new time, and says so until another day is shown', async () => {
+    mockDispatchService.getVisits.mockClear();
+    fixture.debugElement
+      .query(By.directive(AssignPhlebotomistModalComponent))
+      .componentInstance.slotChanged.emit('FL-CAL-001 is now booked for another day.');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const text = () => (fixture.nativeElement as HTMLElement).textContent;
+    expect(mockDispatchService.getVisits).toHaveBeenCalledTimes(1);
+    expect(text()).toContain('FL-CAL-001 is now booked for another day.');
+
+    await component.nextDay();
+    fixture.detectChanges();
+    expect(text()).not.toContain('FL-CAL-001 is now booked for another day.');
   });
 
   it('ignores older out-of-order load responses when date changes rapidly', async () => {

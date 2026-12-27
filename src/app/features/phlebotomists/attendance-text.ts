@@ -1,23 +1,12 @@
-import { formatDate } from '@angular/common';
 import { todayIstDayKey } from '../../shared/utils/ist-date';
 import type {
   AttendanceChange,
   AttendanceDay,
   AttendanceStatus,
-  EnteredShift,
   PhlebotomistAttendance,
+  ShiftTimes,
 } from './phlebotomists.service';
-
-/** Monday first, as on the server: 1 is Monday, 7 is Sunday. */
-export const WEEKDAYS = [
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-  'Sunday',
-] as const;
+import { SHIFT_LABELS, dayLabel } from './shift-text';
 
 /** "8 h 5 min", "176 h" or "45 min". The phlebotomist app writes it the same way. */
 export function hoursText(minutes: number): string {
@@ -27,17 +16,16 @@ export function hoursText(minutes: number): string {
   return hours === 0 ? `${rest} min` : `${hours} h ${rest} min`;
 }
 
-/** "Sunday" or "Tuesday and Sunday". */
-export function weekdaysText(weekdays: readonly number[]): string {
-  if (weekdays.length === 0) return 'no fixed day off';
-  return new Intl.ListFormat('en-IN').format(weekdays.map((day) => WEEKDAYS[day - 1]!));
+/** "25 min late". */
+export function lateText(minutes: number): string {
+  return `${hoursText(minutes)} late`;
 }
 
 const STATUS: Record<AttendanceStatus, string> = {
   worked: 'Worked',
   waiting: 'Waits for the office',
   no_start: 'Visits, but no start',
-  weekly_off: 'Weekly day off',
+  weekly_off: 'Week off',
   leave: 'Leave',
   absent: 'Absent',
   not_started: 'Not started yet',
@@ -45,9 +33,11 @@ const STATUS: Record<AttendanceStatus, string> = {
   not_counted: '',
 };
 
-/** What a day was. Empty for a day that lies ahead or does not count. */
+/** What a day was, or the shift that is planned for it. Empty for a day that does not count. */
 export function dayText(day: AttendanceDay): string {
-  return STATUS[day.status];
+  return day.status === 'upcoming' && day.planned
+    ? SHIFT_LABELS[day.planned.shift]
+    : STATUS[day.status];
 }
 
 /** "8 h 20 min", "end missing", "4 h, on duty now". */
@@ -86,7 +76,7 @@ export function clockInIndia(at: string): string {
 }
 
 /** What is wrong with the times that somebody typed, or null. The server has the same limits. */
-export function timesProblem(shifts: readonly EnteredShift[], note: string): string | null {
+export function timesProblem(shifts: readonly ShiftTimes[], note: string): string | null {
   if (shifts.some(({ start, end }) => !start || !end)) return 'Enter a start and an end.';
   if (shifts.some(({ start, end }) => end <= start))
     return 'The end has to be later than the start. After midnight it is the next day.';
@@ -105,8 +95,6 @@ export function attendanceNotes(person: PhlebotomistAttendance): string[] {
     person.days_without_end > 0 && `${days(person.days_without_end)} without an end`,
   ].filter((note) => note !== false);
 }
-
-const dayLabel = (day: string) => formatDate(day, 'EEE d MMM', 'en');
 
 /** What was saved, after a change. */
 export function attendanceSavedText(
@@ -130,7 +118,5 @@ export function attendanceSavedText(
           : ' Dispatch shows them as not available. Visits that they already have stay with them until you give them to somebody else there.';
       return `Saved: ${name} is on leave ${days}.${ahead}`;
     }
-    case 'weekly_off':
-      return `Saved for ${name}: ${weekdaysText(change.weekdays)} from ${dayLabel(change.starts_on)} on.`;
   }
 }

@@ -255,12 +255,13 @@ describe('PhlebotomistWorkComponent', () => {
     expect(el.querySelector('[data-testid="duty-requests"]')).not.toBeNull();
   });
 
-  it('dispatch has three of the pages; finance also gets those about money', async () => {
+  it('dispatch has four of the pages; finance also gets those about money', async () => {
     const el = await open();
     expect(Array.from(el.querySelectorAll('nav a')).map((a) => a.getAttribute('href'))).toEqual([
       '/phlebotomists',
       '/phlebotomists/work',
       '/phlebotomists/attendance',
+      '/phlebotomists/shifts',
     ]);
   });
 

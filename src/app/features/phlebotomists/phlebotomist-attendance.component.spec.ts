@@ -24,12 +24,15 @@ const RAVI = {
 
 /** September 2026 begins on a Tuesday. It is the 24th; Ravi began on the 7th. */
 const TODAY = '2026-09-24';
+const MORNING = { shift: 'morning', start: '05:30', end: '13:30' } as const;
 const SPECIAL: Record<string, Partial<AttendanceDay>> = {
   '18': {
     status: 'worked',
     minutes: 490,
     visits: 4,
     shifts: [{ started_at: '2026-09-18T00:40:00.000Z', ended_at: '2026-09-18T08:50:00.000Z' }],
+    planned: MORNING,
+    late_minutes: 40,
   },
   '19': {
     status: 'worked',
@@ -46,6 +49,7 @@ const SPECIAL: Record<string, Partial<AttendanceDay>> = {
   },
   '23': { status: 'no_start', visits: 2 },
   '24': { status: 'not_started' },
+  '25': { planned: MORNING },
 };
 const days = Array.from({ length: 30 }, (_, i): AttendanceDay => {
   const number = String(i + 1).padStart(2, '0');
@@ -57,6 +61,8 @@ const days = Array.from({ length: 30 }, (_, i): AttendanceDay => {
     hours_open: null,
     shifts: [],
     entered: null,
+    planned: null,
+    late_minutes: null,
     ...SPECIAL[number],
   };
 });
@@ -68,11 +74,18 @@ const person = (change: Partial<PhlebotomistAttendance> = {}): PhlebotomistAtten
   days_weekly_off: 1,
   days_leave: 1,
   days_absent: 11,
+  days_late: 4,
   days_waiting: 0,
   days_without_start: 1,
   days_without_end: 1,
   weekly_off: [
-    { starts_on: '2026-09-01', weekdays: [7], set_by: 'Meena', set_at: '2026-09-02T05:00:00.000Z' },
+    {
+      starts_on: '2026-09-01',
+      shift: 'morning',
+      weekdays: [3],
+      set_by: 'Meena',
+      set_at: '2026-09-02T05:00:00.000Z',
+    },
   ],
   days,
   ...change,
@@ -178,6 +191,7 @@ describe('PhlebotomistAttendanceComponent', () => {
       days_weekly_off: 0,
       days_leave: 0,
       days_absent: 0,
+      days_late: 0,
       days_without_start: 0,
       days_without_end: 0,
       weekly_off: [],
@@ -186,14 +200,15 @@ describe('PhlebotomistAttendanceComponent', () => {
     expect(api.get).toHaveBeenCalledExactlyOnceWith(PATH, { params: { month: THIS_MONTH } });
     expect(text(el.querySelector('[data-testid="month"]'))).toBe(monthLabel(THIS_MONTH));
     expect(text(row(el))).toBe(
-      'Ravi Kumar1 day with visits, but no start1 day without an end 3 15 h 10 min 1 1 11 Show',
+      'Ravi Kumar1 day with visits, but no start1 day without an end 3 15 h 10 min 4 1 1 11 Show',
     );
-    expect(text(row(el, 1))).toBe('Sunita RaoNo duty started yet 0 0 h 0 0 0 Show');
-    // Dispatch sees three of the five tabs.
+    expect(text(row(el, 1))).toBe('Sunita RaoNo duty started yet 0 0 h 0 0 0 0 Show');
+    // Dispatch sees four of the six tabs.
     expect(all(el, 'nav a').map((tab) => [text(tab), tab.ariaCurrent])).toEqual([
       ['All phlebotomists', null],
       ['Work and duty', null],
       ['Attendance', 'page'],
+      ['Shifts', null],
     ]);
   });
 
@@ -238,13 +253,13 @@ describe('PhlebotomistAttendanceComponent', () => {
     expect([1, 7, 18, 19, 20, 21, 23, 24, 25].map((number) => text(day(el, number)))).toEqual([
       '1 Tue',
       '7 Mon Absent',
-      '18 Fri Worked 8 h 10 min',
+      '18 Fri Worked 8 h 10 min 40 min late',
       '19 Sat Worked end missing',
-      '20 Sun Weekly day off',
+      '20 Sun Week off',
       '21 Mon Leave',
       '23 Wed Visits, but no start',
       '24 Thu Not started yet',
-      '25 Fri',
+      '25 Fri Morning',
     ]);
     // Seven weekdays and one empty place come before the first of September, a Tuesday.
     const cells = Array.from(day(el, 1).parentElement!.children);
@@ -256,7 +271,7 @@ describe('PhlebotomistAttendanceComponent', () => {
   it('a day says its times, its visits and who entered them', async () => {
     const el = await openDay(18);
     expect(text(panel(el))).toContain(
-      'Friday 18 September: Worked 6:10 AM to 2:20 PM (8 h 10 min) 4 visits',
+      'Friday 18 September: Worked Shift: Morning, 5:30 AM to 1:30 PM 6:10 AM to 2:20 PM (8 h 10 min) 40 min late4 visits',
     );
     day(el, 22).click();
     await settle();
@@ -275,7 +290,7 @@ describe('PhlebotomistAttendanceComponent', () => {
     const el = await openDay(19);
     expect(text(panel(el))).toContain('6:05 AM to … (end missing)');
     expect(buttons(panel(el))).toEqual([]);
-    expect(buttons(el.querySelector('[data-testid="weekly-off"]')!)).toEqual([]);
+    expect(all(el, '[data-testid="plan"] a')).toEqual([]);
     expect(all(el, 'nav a')).toHaveLength(5);
   });
 
@@ -358,7 +373,9 @@ describe('PhlebotomistAttendanceComponent', () => {
       expect(buttons(panel(el)).map(text)).toEqual(['Mark leave']);
       day(el, 25).click();
       await settle();
-      expect(text(panel(el))).toContain('Friday 25 September: still to come');
+      expect(text(panel(el))).toContain(
+        'Friday 25 September: still to come Shift: Morning, 5:30 AM to 1:30 PM',
+      );
       expect(buttons(panel(el)).map(text)).toEqual(['Mark leave']);
     });
   });
@@ -412,64 +429,28 @@ describe('PhlebotomistAttendanceComponent', () => {
       day(el, 3).click();
       await settle();
       expect(text(panel(el))).toContain(
-        'Before the first day on duty, so this day does not count.',
+        'Before the first day on duty and without a shift, so this day does not count.',
       );
       expect(buttons(panel(el)).map(text)).toEqual(['Enter the times']);
     });
   });
 
-  describe('the weekly day off', () => {
-    const off = (el: Element) => el.querySelector('[data-testid="weekly-off"]')!;
-    const chosen = (el: Element) =>
-      buttons(off(el))
-        .filter((b) => b.ariaPressed === 'true')
-        .map(text);
+  describe('the shift and the week off', () => {
+    const plan = (el: Element) => el.querySelector('[data-testid="plan"]')!;
 
-    it('is changed from today on, and starts with what counts now', async () => {
+    it('are listed with who set them, and lead to Shifts', async () => {
       const el = await open();
       await press(el, 'Show');
-      expect(text(off(el))).toContain('From 1 Sep 2026: Sunday (set by Meena, 2 Sep 2026)');
-      await press(off(el), 'Change');
-      expect(chosen(el)).toEqual(['Sunday']);
-      expect(off(el).querySelector<HTMLInputElement>('input[name="startsOn"]')!.value).toBe(TODAY);
-      await press(off(el), 'Wednesday');
-      await press(off(el), 'Sunday');
-      await press(off(el), 'Monday');
-      expect(chosen(el)).toEqual(['Monday', 'Wednesday']);
-      await press(off(el), 'Save the day off');
-      expect(api.put).toHaveBeenCalledExactlyOnceWith(
-        `${PATH}/m-1/weekly-off`,
-        { starts_on: TODAY, weekdays: [1, 3] },
-        { idempotent: true },
+      expect(text(plan(el))).toContain(
+        'From 1 Sep 2026: Morning shift, week off Wednesday (set by Meena, 2 Sep 2026)',
       );
-      expect(said(el, 'status')).toBe(
-        'Saved for Ravi Kumar: Monday and Wednesday from Thu 24 Sep on.',
-      );
+      expect(plan(el).querySelector('a')!.getAttribute('href')).toBe('/phlebotomists/shifts');
     });
 
-    it('the first one counts for the whole month on the screen, and cannot be all seven', async () => {
+    it('can be missing', async () => {
       const el = await open(attendance({ people: [person({ weekly_off: [] })] }));
       await press(el, 'Show');
-      expect(text(off(el))).toContain('Not set, so a day without a start counts as absent.');
-      await press(off(el), 'Set the weekly day off');
-      expect(off(el).querySelector<HTMLInputElement>('input[name="startsOn"]')!.value).toBe(
-        '2026-09-01',
-      );
-      for (const name of [
-        'Monday',
-        'Tuesday',
-        'Wednesday',
-        'Thursday',
-        'Friday',
-        'Saturday',
-        'Sunday',
-      ])
-        await press(off(el), name);
-      await press(off(el), 'Save the day off');
-      expect(said(off(el), 'alert')).toBe('Leave at least one day to work.');
-      await press(off(el), 'Cancel');
-      expect(off(el).querySelector('form')).toBeNull();
-      expect(api.put).not.toHaveBeenCalled();
+      expect(text(plan(el))).toContain('Not planned yet.');
     });
   });
 });

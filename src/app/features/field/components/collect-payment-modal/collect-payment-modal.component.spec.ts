@@ -103,24 +103,20 @@ describe('CollectPaymentModalComponent', () => {
     });
   });
 
-  it('offers the own UPI as the last way, and says that it is handed in like cash', async () => {
+  it('offers cash and UPI to Forum, and says that money on the own UPI is cash', () => {
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     const ways = Array.from(el.querySelectorAll<HTMLInputElement>('input[type="radio"]'));
-    expect(ways.map((way) => way.value)).toEqual(['cash', 'upi', 'own_upi']);
-    expect(ways.map((way) => way.checked)).toEqual([true, false, false]);
-    expect(ways[2]!.closest('label')!.textContent).toContain('You hand this money in like cash.');
+    expect(ways.map((way) => way.value)).toEqual(['cash', 'upi']);
+    expect(ways.map((way) => way.checked)).toEqual([true, false]);
+    expect(ways[0]!.closest('label')!.textContent).toContain(
+      'Also when the customer paid to your own UPI. You hand in the same amount at the lab.',
+    );
     expect(el.querySelector('#upi-ref')).toBeNull();
 
-    ways[2]!.click();
+    ways[1]!.click();
     fixture.detectChanges();
     expect(el.querySelector('#upi-ref')).not.toBeNull();
-    component.upiReference.set('998877');
-    await component.onSubmit();
-    expect(mockFieldService.recordEvent).toHaveBeenCalledExactlyOnceWith('order-123', {
-      kind: 'collected',
-      payment: { method: 'upi', amount_paise: 89900, upi_reference: '998877', own_upi: true },
-    });
   });
 
   it('omits payment payload when order is already paid or zero paise', async () => {

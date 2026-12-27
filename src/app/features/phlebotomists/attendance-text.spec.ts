@@ -7,8 +7,8 @@ import {
   dayLook,
   dayText,
   hoursText,
+  lateText,
   timesProblem,
-  weekdaysText,
 } from './attendance-text';
 import type { AttendanceDay, PhlebotomistAttendance } from './phlebotomists.service';
 
@@ -20,6 +20,8 @@ const day = (change: Partial<AttendanceDay> = {}): AttendanceDay => ({
   hours_open: null,
   shifts: [],
   entered: null,
+  planned: null,
+  late_minutes: null,
   ...change,
 });
 
@@ -34,10 +36,8 @@ describe('the words about attendance', () => {
     ]);
   });
 
-  it('weekdays, 1 is Monday', () => {
-    expect(weekdaysText([7])).toBe('Sunday');
-    expect(weekdaysText([2, 7])).toBe('Tuesday and Sunday');
-    expect(weekdaysText([])).toBe('no fixed day off');
+  it('how late', () => {
+    expect([25, 65].map(lateText)).toEqual(['25 min late', '1 h 5 min late']);
   });
 
   it('a day: what it was, its hours, and amber for what the office has to look at', () => {
@@ -57,6 +57,9 @@ describe('the words about attendance', () => {
     ]);
     expect(said({ status: 'absent', minutes: 0 })).toEqual(['Absent', '']);
     expect(said({ status: 'upcoming', minutes: 0 })).toEqual(['', '']);
+    const planned = { shift: 'second', start: '13:00', end: '20:00' } as const;
+    expect(said({ status: 'upcoming', minutes: 0, planned })).toEqual(['Second', '']);
+    expect(said({ status: 'absent', minutes: 0, planned })).toEqual(['Absent', '']);
     expect(amber({})).toBe(false);
     expect(amber({ hours_open: 'on_duty' })).toBe(false);
     for (const open of ['no_end', 'waiting'] as const)
@@ -109,9 +112,6 @@ describe('the words about attendance', () => {
     ).toBe('Saved: the times of Ravi Kumar on Fri 18 Dec.');
     expect(saved({ what: 'take_times_back', date: '2026-12-18' })).toBe(
       'Taken back: on Fri 18 Dec the times of the app count for Ravi Kumar.',
-    );
-    expect(saved({ what: 'weekly_off', starts_on: '2026-12-28', weekdays: [7] })).toBe(
-      'Saved for Ravi Kumar: Sunday from Mon 28 Dec on.',
     );
     const leave = (from: string, to: string, on_leave = true) =>
       saved({ what: 'leave', from, to, on_leave });

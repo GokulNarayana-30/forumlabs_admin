@@ -61,8 +61,17 @@ const person = (change: Partial<PhlebotomistPersonResult> = {}): PhlebotomistPer
   member: RAVI,
   is_phlebotomist: true,
   duty: { since: '2026-12-26T01:10:00.000Z', waiting: false },
+  presence: { state: 'on_duty', planned: null, late_minutes: null, ended_at: null },
   today: TODAY,
-  visits_today: [{ ...booking('FL-3'), status: 'phlebotomist_assigned' }],
+  visits_today: [
+    {
+      ...booking('FL-3', {
+        slot_starts_at: `${TODAY}T01:00:00.000Z`,
+        slot_ends_at: `${TODAY}T02:00:00.000Z`,
+      }),
+      status: 'phlebotomist_assigned',
+    },
+  ],
   month: THIS_MONTH,
   visits_completed: 26,
   visits_failed: 1,
@@ -78,6 +87,8 @@ const day = (date: string, change: Partial<AttendanceDay> = {}): AttendanceDay =
   hours_open: null,
   shifts: [],
   entered: null,
+  planned: null,
+  late_minutes: null,
   ...change,
 });
 const attendance = (month: string): PhlebotomistAttendance => ({
@@ -88,6 +99,7 @@ const attendance = (month: string): PhlebotomistAttendance => ({
   days_weekly_off: 3,
   days_leave: 1,
   days_absent: 2,
+  days_late: 3,
   days_waiting: 0,
   days_without_start: 0,
   days_without_end: 1,
@@ -277,8 +289,8 @@ describe('PhlebotomistPersonComponent', () => {
       'Visits today 6:30 AM to 7:30 AM Jayanagar 560041, 1 person, FL-3Assigned',
     );
     expect(tiles(el)).toEqual([
-      'Days worked 20 160 h 10 min',
-      'Absent 2 Leave 1, weekly days off 3',
+      'Days worked 20 160 h 10 min, late on 3',
+      'Absent 2 Leave 1, week offs 3',
       'Visits done 26',
       'Not collected 1',
       'Money taken ₹2,750.50 ₹450.50 of it on their own UPI',
@@ -328,6 +340,21 @@ describe('PhlebotomistPersonComponent', () => {
     expect(buttons(part(el, 'attendance-panel')!)).toEqual([]);
   });
 
+  it('names the day of the visits that were booked for an earlier one', async () => {
+    server[PERSON] = () =>
+      person({
+        visits_today: [
+          { ...booking('FL-4'), status: 'phlebotomist_assigned' },
+          { ...booking('FL-5'), status: 'collected' },
+        ],
+      });
+    const rows = all(part(await open(), 'visits-today')!, 'li').map(text);
+    expect(rows).toEqual([
+      'Late, booked for Fri, 18 Dec6:30 AM to 7:30 AM Jayanagar 560041, 1 person, FL-4Assigned',
+      'Booked for Fri, 18 Dec6:30 AM to 7:30 AM Jayanagar 560041, 1 person, FL-5Collected',
+    ]);
+  });
+
   it('says when a start waits for the office, and dispatch gets there with one press', async () => {
     server[PERSON] = () =>
       person({ duty: { since: '2026-12-26T01:10:00.000Z', waiting: true }, visits_today: [] });
@@ -346,6 +373,16 @@ describe('PhlebotomistPersonComponent', () => {
     expect(text(part(await open(), 'person-head'))).not.toContain('Accept or refuse');
   });
 
+  it('says for somebody who is not on duty what is planned today', async () => {
+    const planned = { shift: 'morning', start: '06:00', end: '14:00' } as const;
+    server[PERSON] = () =>
+      person({
+        duty: null,
+        presence: { state: 'not_here', planned, late_minutes: null, ended_at: null },
+      });
+    expect(text(part(await open(), 'person-head'))).toContain('Not here: shift 6:00 AM to 2:00 PM');
+  });
+
   it.each<[Partial<PhlebotomistPersonResult>, string]>([
     [
       { member: { ...RAVI, status: 'disabled', phone: null } },
@@ -354,7 +391,8 @@ describe('PhlebotomistPersonComponent', () => {
     [{}, 'Ravi KumarNot a phlebotomist any more+919876543210'],
   ])('somebody who left keeps the page: %o', async (change, head) => {
     roles = ['finance'];
-    server[PERSON] = () => person({ is_phlebotomist: false, duty: null, ...change });
+    server[PERSON] = () =>
+      person({ is_phlebotomist: false, duty: null, presence: null, ...change });
     expect(text(part(await open(), 'person-head'))).toBe(head);
   });
 
@@ -531,6 +569,7 @@ describe('PhlebotomistPersonComponent', () => {
           member: { ...RAVI, status: 'disabled' },
           is_phlebotomist: false,
           duty: null,
+          presence: null,
         });
       api.post.mockReturnValue(of({ kind: 'staff_member_updated', member: left }));
       await press(el, 'Confirm Deactivation');

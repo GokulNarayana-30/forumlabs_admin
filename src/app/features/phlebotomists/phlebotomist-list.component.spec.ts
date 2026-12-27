@@ -5,17 +5,35 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient, ApiClientError } from '../../core/api/api-client.service';
 import { StaffStateService } from '../../core/state/staff-state.service';
 import { PhlebotomistListComponent } from './phlebotomist-list.component';
-import type { ListedPhlebotomist, OnDuty, WorkMember } from './phlebotomists.service';
+import type {
+  ListedPhlebotomist,
+  OnDuty,
+  PlannedShift,
+  Presence,
+  WorkMember,
+} from './phlebotomists.service';
 
 const PATH = '/staff/phlebotomists/people';
+const MORNING: PlannedShift = { shift: 'morning', start: '06:00', end: '14:00' };
 const listed = (
   member_id: string,
   display_name: string,
   duty: OnDuty | null = null,
   change: Partial<WorkMember> = {},
+  presence: Partial<Presence> = {},
 ): ListedPhlebotomist => ({
   member: { member_id, display_name, status: 'active', phone: null, ...change },
   duty,
+  presence:
+    change.status === 'disabled'
+      ? null
+      : {
+          state: duty ? 'on_duty' : 'no_shift',
+          planned: null,
+          late_minutes: null,
+          ended_at: null,
+          ...presence,
+        },
 });
 const ASHA = listed('m-1', 'Asha Nair');
 const FARHAN = listed(
@@ -30,7 +48,9 @@ const RAVI = listed(
   'Ravi Kumar',
   { since: '2026-12-26T01:10:00.000Z', waiting: false },
   { phone: '+919876543210' },
+  { planned: MORNING, late_minutes: 40 },
 );
+const SUNITA = listed('m-5', 'Sunita Rao', null, {}, { state: 'not_here', planned: MORNING });
 
 describe('PhlebotomistListComponent', () => {
   let fixture: ComponentFixture<PhlebotomistListComponent>;
@@ -40,7 +60,7 @@ describe('PhlebotomistListComponent', () => {
   const answer = (...people: ListedPhlebotomist[]) => of({ kind: 'phlebotomist_people', people });
   beforeEach(() => {
     roles = ['booking_dispatch'];
-    api = { get: vi.fn(() => answer(ASHA, FARHAN, OLD, RAVI)), post: vi.fn() };
+    api = { get: vi.fn(() => answer(ASHA, FARHAN, OLD, RAVI, SUNITA)), post: vi.fn() };
   });
 
   async function open(): Promise<HTMLElement> {
@@ -101,11 +121,13 @@ describe('PhlebotomistListComponent', () => {
     expect(rows(el)).toEqual([
       'Asha NairNo phone numberNot on duty',
       'Farhan Ali+919812345678Start at 7:30 AM waits for the office',
-      'Ravi Kumar+919876543210On duty since 6:40 AM',
+      'Ravi Kumar+919876543210On duty since 6:40 AM40 min late',
+      'Sunita RaoNo phone numberNot here: shift 6:00 AM to 2:00 PM',
     ]);
     expect(groups(el)).toEqual([
-      ['Active (3)', 'true'],
+      ['Active (4)', 'true'],
       ['On duty now (2)', 'false'],
+      ['Not here (1)', 'false'],
       ['Not active (1)', 'false'],
     ]);
     const links = all(el, '[data-testid="person-row"]')[2]!.querySelectorAll('a');
@@ -116,10 +138,12 @@ describe('PhlebotomistListComponent', () => {
     expect(text(el.querySelector('nav [aria-current="page"]'))).toBe('All phlebotomists');
   });
 
-  it('shows who is on duty now, and who is not active any more', async () => {
+  it('shows who is on duty now, who is missing, and who is not active any more', async () => {
     const el = await open();
     await press(el, 'On duty now (2)');
     expect(rows(el)).toHaveLength(2);
+    await press(el, 'Not here (1)');
+    expect(rows(el)).toEqual(['Sunita RaoNo phone numberNot here: shift 6:00 AM to 2:00 PM']);
     await press(el, 'Not active (1)');
     expect(rows(el)).toEqual(['Kiran RaoNot active any moreNo phone number']);
   });
@@ -127,11 +151,12 @@ describe('PhlebotomistListComponent', () => {
   it('finds people by name or phone, and says in which group they are', async () => {
     const el = await open();
     await type(el, 'input[type="search"]', '98765 43');
-    expect(rows(el)).toEqual(['Ravi Kumar+919876543210On duty since 6:40 AM']);
+    expect(rows(el)).toEqual(['Ravi Kumar+919876543210On duty since 6:40 AM40 min late']);
     await type(el, 'input[type="search"]', 'kiran');
     expect(groups(el).map(([label]) => label)).toEqual([
       'Active (0)',
       'On duty now (0)',
+      'Not here (0)',
       'Not active (1)',
     ]);
     expect(text(el)).toContain('Nobody here matches “kiran”.');

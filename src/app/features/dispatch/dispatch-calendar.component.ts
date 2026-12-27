@@ -48,6 +48,7 @@ export class DispatchCalendarComponent implements OnInit, OnDestroy {
   readonly phlebotomists = signal<DispatchPhlebotomistRosterItem[]>([]);
   readonly isLoading = signal<boolean>(false);
   readonly errorMessage = signal<string>('');
+  readonly successMessage = signal<string>('');
 
   readonly assignModalVisible = signal<boolean>(false);
   readonly assigningVisit = signal<DispatchVisit | null>(null);
@@ -96,6 +97,7 @@ export class DispatchCalendarComponent implements OnInit, OnDestroy {
     this.assignModalVisible.set(false);
     this.isLoading.set(true);
     this.errorMessage.set('');
+    this.successMessage.set('');
 
     try {
       const [visitsRes, rosterRes] = await Promise.all([
@@ -212,5 +214,11 @@ export class DispatchCalendarComponent implements OnInit, OnDestroy {
 
   async onAssigned(): Promise<void> {
     await this.loadData();
+  }
+
+  /** With its new time the visit is most likely not in the list of this day any more. */
+  async onSlotChanged(message: string): Promise<void> {
+    await this.loadData();
+    this.successMessage.set(message);
   }
 }

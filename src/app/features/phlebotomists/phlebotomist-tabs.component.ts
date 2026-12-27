@@ -19,6 +19,7 @@ const TABS = [
     label: 'Attendance',
     roles: ['booking_dispatch', 'finance'],
   },
+  { path: '/phlebotomists/shifts', label: 'Shifts', roles: ['booking_dispatch'] },
   { path: '/phlebotomists/settlement', label: 'Settlement', roles: ['finance'] },
   { path: '/phlebotomists/pay', label: 'Extra pay', roles: ['finance'] },
 ];

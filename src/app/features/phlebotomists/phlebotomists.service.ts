@@ -42,9 +42,44 @@ export interface OnDuty {
   waiting: boolean;
 }
 
+export type ShiftName = 'morning' | 'second';
+
+/** HH:MM in India. */
+export interface ShiftTimes {
+  start: string;
+  end: string;
+}
+
+/** The shift that the office planned for a day. */
+export interface PlannedShift extends ShiftTimes {
+  shift: ShiftName;
+}
+
+/** What somebody does today, against what the office planned. */
+export interface Presence {
+  state:
+    | 'on_duty'
+    /** Was on duty today. */
+    | 'ended'
+    | 'weekly_off'
+    | 'leave'
+    /** No shift is planned. */
+    | 'no_shift'
+    /** The shift begins later, or has just begun. */
+    | 'later'
+    /** The shift has begun, and duty was not started. */
+    | 'not_here';
+  planned: PlannedShift | null;
+  /** How long after the start of the shift duty was started; null when that was in time. */
+  late_minutes: number | null;
+  ended_at: string | null;
+}
+
 export interface ListedPhlebotomist {
   member: WorkMember;
   duty: OnDuty | null;
+  /** Null for whoever is not a phlebotomist any more. */
+  presence: Presence | null;
 }
 
 export interface PhlebotomistPeopleResult {
@@ -78,6 +113,7 @@ export interface PhlebotomistPersonResult {
   /** Active, and has the role now. */
   is_phlebotomist: boolean;
   duty: OnDuty | null;
+  presence: Presence | null;
   today: string;
   /** In order of time. */
   visits_today: (VisitBooking & { status: string })[];
@@ -173,7 +209,7 @@ export type AttendanceStatus =
   /** Today, up to now. */
   | 'not_started'
   | 'upcoming'
-  /** Before the first day on duty, or after the last one of somebody who left. */
+  /** Before the first day on duty and without a shift, or after the last one of somebody who left. */
   | 'not_counted';
 
 export interface AttendanceDay {
@@ -186,11 +222,16 @@ export interface AttendanceDay {
   hours_open: 'on_duty' | 'waiting' | 'no_end' | null;
   shifts: DutyShift[];
   entered: EnteredTimes | null;
+  planned: PlannedShift | null;
+  /** How long after the start of the shift duty was started; null when that was in time. */
+  late_minutes: number | null;
 }
 
-/** The weekdays that somebody has off from a day on, until the next entry. */
-export interface WeeklyOffEntry {
+/** The shift and the week off that somebody has from a day on, until the next entry. */
+export interface PlanEntry {
   starts_on: string;
+  /** Null: no fixed shift. */
+  shift: ShiftName | null;
   /** 1 is Monday, 7 is Sunday. None: no fixed day off. */
   weekdays: number[];
   set_by: string | null;
@@ -207,12 +248,13 @@ export interface PhlebotomistAttendance {
   days_weekly_off: number;
   days_leave: number;
   days_absent: number;
+  days_late: number;
   /** For the office to look at. */
   days_waiting: number;
   days_without_start: number;
   days_without_end: number;
   /** The newest first. */
-  weekly_off: WeeklyOffEntry[];
+  weekly_off: PlanEntry[];
   /** Every day of the month. */
   days: AttendanceDay[];
 }
@@ -224,28 +266,59 @@ export interface PhlebotomistAttendanceResult {
   people: PhlebotomistAttendance[];
 }
 
-/** HH:MM in India. */
-export interface EnteredShift {
-  start: string;
-  end: string;
-}
-
 /** What the office can change about one person. */
 export type AttendanceChange =
-  | { what: 'times'; date: string; shifts: EnteredShift[]; note: string }
+  | { what: 'times'; date: string; shifts: ShiftTimes[]; note: string }
   | { what: 'take_times_back'; date: string }
   /** Both days are included. */
-  | { what: 'leave'; from: string; to: string; on_leave: boolean }
-  | { what: 'weekly_off'; starts_on: string; weekdays: number[] };
+  | { what: 'leave'; from: string; to: string; on_leave: boolean };
 
 export interface AttendanceChangeResult {
   kind:
     | 'duty_times_entered'
     | 'duty_times_taken_back'
     | 'leave_saved'
-    | 'weekly_off_saved'
     /** Nothing was saved: somebody else has to do it. */
     | 'own_attendance';
+}
+
+/** The hours of a shift in the week, and those that come after its first day. */
+export interface ShiftHours extends PlannedShift {
+  later: (ShiftTimes & { starts_on: string })[];
+}
+
+/** What somebody has on a day; null when nothing is planned. */
+export type PlannedDay = ShiftName | 'weekly_off' | 'leave' | null;
+
+export interface PersonWeek {
+  member: WorkMember;
+  /** What counts on the first day of the week, and all that comes later. The newest first. */
+  plan: PlanEntry[];
+  /** Of the seven days. */
+  days: PlannedDay[];
+}
+
+export interface PhlebotomistShiftsResult {
+  kind: 'phlebotomist_shifts';
+  from: string;
+  to: string;
+  today: string;
+  shifts: ShiftHours[];
+  people: PersonWeek[];
+}
+
+/** From a day on, until the next change. What is not there stays as it is. */
+export interface ShiftPlanInput {
+  member_ids: string[];
+  starts_on: string;
+  /** Null: no fixed shift. */
+  shift?: ShiftName | null;
+  /** 1 is Monday, and 5 the last one that can be off. None: no week off. */
+  weekdays?: number[];
+}
+
+export interface ShiftHoursInput extends PlannedShift {
+  starts_on: string;
 }
 
 /** Collected + extra = handed in + short + left. */
@@ -428,11 +501,28 @@ export class PhlebotomistsService {
           });
         case 'leave':
           return put('leave', { from: change.from, to: change.to, on_leave: change.on_leave });
-        case 'weekly_off':
-          return put('weekly-off', { starts_on: change.starts_on, weekdays: change.weekdays });
       }
     };
     return firstValueFrom(request());
+  }
+
+  /** Who works in which shift, for the seven days from this one on. */
+  getShifts(from: string): Promise<PhlebotomistShiftsResult> {
+    return firstValueFrom(
+      this.api.get<PhlebotomistShiftsResult>('/staff/phlebotomists/shifts', { params: { from } }),
+    );
+  }
+
+  setShiftPlan(plan: ShiftPlanInput): Promise<unknown> {
+    return firstValueFrom(
+      this.api.put('/staff/phlebotomists/shifts/plan', plan, { idempotent: true }),
+    );
+  }
+
+  setShiftHours(hours: ShiftHoursInput): Promise<unknown> {
+    return firstValueFrom(
+      this.api.put('/staff/phlebotomists/shifts/hours', hours, { idempotent: true }),
+    );
   }
 
   saveSettings(change: Partial<PhlebotomistSettings>): Promise<PhlebotomistSettings> {

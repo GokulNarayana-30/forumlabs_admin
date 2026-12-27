@@ -3,20 +3,20 @@ import { Component, computed, input, linkedSignal, output, signal } from '@angul
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
-  WEEKDAYS,
   clockInIndia,
   dayHoursText,
   dayLook,
   dayText,
+  lateText,
   timesProblem,
-  weekdaysText,
 } from './attendance-text';
 import {
   AttendanceChange,
   AttendanceDay,
-  EnteredShift,
   PhlebotomistAttendance,
+  ShiftTimes,
 } from './phlebotomists.service';
+import { WEEKDAYS, planText, shiftText } from './shift-text';
 
 /** The server takes this many times for one day. */
 const MAX_SHIFTS = 5;
@@ -37,7 +37,7 @@ export class AttendanceDaysComponent {
   readonly changed = output<AttendanceChange>();
 
   readonly chosen = signal<string | null>(null);
-  readonly form = linkedSignal<unknown, 'times' | 'leave' | 'weekly_off' | null>({
+  readonly form = linkedSignal<unknown, 'times' | 'leave' | null>({
     source: () => [this.person(), this.chosen()],
     computation: () => null,
   });
@@ -47,18 +47,18 @@ export class AttendanceDaysComponent {
   });
 
   /** As they are typed. */
-  readonly shifts = signal<EnteredShift[]>([]);
+  readonly shifts = signal<ShiftTimes[]>([]);
   readonly note = signal('');
   readonly until = signal('');
-  readonly startsOn = signal('');
-  readonly weekdays = signal<number[]>([]);
 
   readonly names = WEEKDAYS;
   readonly maxShifts = MAX_SHIFTS;
   readonly text = dayText;
   readonly hours = dayHoursText;
   readonly look = dayLook;
-  readonly weekdaysText = weekdaysText;
+  readonly late = lateText;
+  readonly planText = planText;
+  readonly shiftText = shiftText;
   /** Empty places before the first day, so that every day is under its weekday. */
   readonly blanks = computed(() => {
     const first = new Date(`${this.person().days[0]!.date}T00:00:00Z`).getUTCDay();
@@ -95,7 +95,7 @@ export class AttendanceDaysComponent {
     this.form.set('times');
   }
 
-  setTime(at: number, change: Partial<EnteredShift>): void {
+  setTime(at: number, change: Partial<ShiftTimes>): void {
     this.shifts.update((shifts) => shifts.map((s, i) => (i === at ? { ...s, ...change } : s)));
   }
 
@@ -133,34 +133,5 @@ export class AttendanceDaysComponent {
       to: until,
       on_leave: day.status !== 'leave',
     });
-  }
-
-  /** The first one counts for the month on the screen. A later one is a change, and leaves the days before today alone. */
-  editWeeklyOff(): void {
-    const { weekly_off, days } = this.person();
-    const firstOfMonth = days[0]!.date;
-    const today = this.today();
-    this.startsOn.set(weekly_off.length === 0 || firstOfMonth > today ? firstOfMonth : today);
-    this.weekdays.set(weekly_off[0]?.weekdays ?? []);
-    this.form.set('weekly_off');
-  }
-
-  toggleWeekday(weekday: number): void {
-    this.weekdays.update((days) =>
-      days.includes(weekday) ? days.filter((day) => day !== weekday) : [...days, weekday].sort(),
-    );
-  }
-
-  saveWeeklyOff(): void {
-    const weekdays = this.weekdays();
-    this.problem.set(
-      weekdays.length === 7
-        ? 'Leave at least one day to work.'
-        : this.startsOn()
-          ? null
-          : 'Choose the first day.',
-    );
-    if (this.problem()) return;
-    this.changed.emit({ what: 'weekly_off', starts_on: this.startsOn(), weekdays });
   }
 }

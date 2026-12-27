@@ -3,6 +3,8 @@ import { BookingListComponent } from './booking-list.component';
 import { BookingsService } from '../../services/bookings.service';
 import { StaffStateService } from '../../../../core/state/staff-state.service';
 import { signal } from '@angular/core';
+import { By } from '@angular/platform-browser';
+import { AssignPhlebotomistModalComponent } from '../../../dispatch/assign-phlebotomist-modal.component';
 import { DispatchService } from '../../../dispatch/dispatch.service';
 
 describe('BookingListComponent', () => {
@@ -153,6 +155,8 @@ describe('BookingListComponent', () => {
   });
 
   it('opens the same assign window as Dispatch, filled with this booking and its India day', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-18T06:00:00Z') });
+    onTestFinished(() => void vi.useRealTimers());
     mockDispatchService.getPhlebotomistsRoster.mockClear();
     component.openAssign({
       ...mockOrders[0],
@@ -528,6 +532,25 @@ describe('BookingListComponent', () => {
       await component.onSlotChanged('Moved.');
       expect(mockBookingsService.getOrders).toHaveBeenCalledTimes(1);
       expect(component.successMessage()).toBe('Moved.');
+    });
+
+    it('comes first when a phlebotomist is assigned to a booking whose day is over', async () => {
+      mockBookingsService.getOpenSlots = vi.fn().mockResolvedValue([]);
+      component.openAssign({ ...mockOrders[0], status: 'confirmed' } as never);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      const dialog = (fixture.nativeElement as HTMLElement).querySelector(
+        'app-assign-phlebotomist-modal',
+      )!;
+      expect(dialog.querySelector('[data-testid="day-is-over"]')).not.toBeNull();
+      expect(dialog.querySelector('select')).toBeNull();
+
+      fixture.debugElement
+        .query(By.directive(AssignPhlebotomistModalComponent))
+        .componentInstance.slotChanged.emit('BK-1001 is now booked for another day.');
+      await fixture.whenStable();
+      expect(component.successMessage()).toBe('BK-1001 is now booked for another day.');
     });
   });
 

@@ -457,15 +457,15 @@
 <app-assign-phlebotomist-modal
   [(visible)]="assignModalVisible"
   [visit]="assigningVisit()"
-  [targetDate]="assignDay()"
   (assigned)="onAssigned()"
+  (slotChanged)="onSlotChanged($event)"
 />
 
 <!-- New collection time -->
 <app-change-slot-modal
   [booking]="changeSlotBooking()"
   [(visible)]="changeSlotVisible"
-  (changed)="onSlotChanged($event)"
+  (changed)="onSlotChanged($event.message)"
 />
 
 <!-- Visit that never ended -->

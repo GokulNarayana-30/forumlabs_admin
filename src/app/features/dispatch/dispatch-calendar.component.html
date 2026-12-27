@@ -31,6 +31,15 @@
     </div>
   }
 
+  @if (successMessage()) {
+    <div
+      class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-700"
+      role="status"
+    >
+      {{ successMessage() }}
+    </div>
+  }
+
   <!-- Controls: Date navigation & Filters -->
   <div
     class="bg-white p-4 rounded-2xl border border-surface-200 shadow-xs flex flex-wrap items-center justify-between gap-4"
@@ -243,8 +252,8 @@
 <app-assign-phlebotomist-modal
   [(visible)]="assignModalVisible"
   [visit]="assigningVisit()"
-  [targetDate]="selectedDate()"
   (assigned)="onAssigned()"
+  (slotChanged)="onSlotChanged($event)"
 />
 
 <!-- Assign Lab Modal -->

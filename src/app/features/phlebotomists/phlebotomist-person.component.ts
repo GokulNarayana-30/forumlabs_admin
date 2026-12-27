@@ -7,6 +7,7 @@ import { StaffStateService } from '../../core/state/staff-state.service';
 import { UiStatCardComponent, UiStatusBadgeComponent, UiTagComponent } from '../../shared/ui';
 import { todayIstDayKey } from '../../shared/utils/ist-date';
 import { codeLabel, orderStatusLabel } from '../bookings/services/bookings.service';
+import { ofEarlierDay } from '../field/late-visit';
 import { formatInr } from '../marketing/inr';
 import { DeactivateMemberModalComponent } from '../members/deactivate-member-modal.component';
 import { MembersService, StaffMember } from '../members/members.service';
@@ -25,6 +26,7 @@ import {
   PhlebotomistSettlement,
   PhlebotomistsService,
 } from './phlebotomists.service';
+import { PresenceComponent } from './presence.component';
 import { SettlementDaysComponent } from './settlement-days.component';
 import { differenceText, leftFromOtherDays } from './settlement-text';
 import { monthRange } from './work-period';
@@ -53,6 +55,7 @@ interface PersonPage {
     MonthButtonsComponent,
     NgTemplateOutlet,
     PayDaysComponent,
+    PresenceComponent,
     ResetPasswordModalComponent,
     RouterLink,
     SettlementDaysComponent,
@@ -114,6 +117,7 @@ export class PhlebotomistPersonComponent implements OnInit {
   readonly payStateText = payStateText;
   readonly statusLabel = orderStatusLabel;
   readonly reasonLabel = codeLabel;
+  readonly ofEarlierDay = ofEarlierDay;
 
   private generation = 0;
 
