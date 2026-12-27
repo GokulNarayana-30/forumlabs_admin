@@ -1,4 +1,4 @@
-import { marketingErrorMessage } from '../marketing-errors';
+import { marketingErrorMessage, refusedFields } from '../marketing-errors';
 import { formatInr } from '../inr';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -7,9 +7,16 @@ import { FormsModule } from '@angular/forms';
 import { UiButtonComponent } from '../../../shared/ui/ui-button.component';
 import { UiTagComponent } from '../../../shared/ui/ui-tag.component';
 import { UiDialogComponent } from '../../../shared/ui/ui-dialog.component';
-import { CouponsService, StaffCouponSummaryDto } from './coupons.service';
-
-export type CouponDerivedStatus = 'active' | 'paused' | 'expired';
+import {
+  COUPON_STATES,
+  CouponState,
+  couponCovers,
+  couponDates,
+  couponDiscount,
+  couponState,
+  coversNothing,
+} from './coupon-state';
+import { CouponCatalog, CouponsService, StaffCouponSummaryDto } from './coupons.service';
 
 @Component({
   selector: 'app-coupons-list',
@@ -36,11 +43,19 @@ export class CouponsListComponent implements OnInit {
   }
 
   readonly coupons = signal<StaffCouponSummaryDto[]>([]);
+  readonly catalog = signal<CouponCatalog | null>(null);
   readonly loading = signal<boolean>(true);
   readonly searchQuery = signal<string>('');
   readonly statusFilter = signal<string>('all');
   readonly actionLoadingId = signal<string | null>(null);
   readonly couponToEnd = signal<StaffCouponSummaryDto | null>(null);
+
+  protected readonly states = COUPON_STATES;
+  protected readonly couponState = couponState;
+  protected readonly couponDates = couponDates;
+  protected readonly couponDiscount = couponDiscount;
+  protected readonly couponCovers = couponCovers;
+  protected readonly coversNothing = coversNothing;
 
   readonly filteredCoupons = computed(() => {
     const query = this.searchQuery().toLowerCase().trim();
@@ -57,7 +72,7 @@ export class CouponsListComponent implements OnInit {
     }
 
     if (filter !== 'all') {
-      items = items.filter((c) => this.couponStatus(c) === filter);
+      items = items.filter((c) => couponState(c) === filter);
     }
 
     return items;
@@ -65,6 +80,11 @@ export class CouponsListComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadCoupons();
+    // Only for the names of what a coupon covers: the list works without them.
+    this.couponsService.getCatalog().subscribe({
+      next: (catalog) => this.catalog.set(catalog),
+      error: () => undefined,
+    });
   }
 
   loadCoupons(): void {
@@ -72,7 +92,9 @@ export class CouponsListComponent implements OnInit {
     this.loading.set(true);
     this.couponsService.listCoupons().subscribe({
       next: (res) => {
-        this.coupons.set(res.coupons);
+        // Ended ones go last. Only here, so that a row does not jump away under the pointer.
+        const ended = (c: StaffCouponSummaryDto) => Number(couponState(c) === 'ended');
+        this.coupons.set([...res.coupons].sort((a, b) => ended(a) - ended(b)));
         this.loading.set(false);
       },
       error: (err) => {
@@ -82,57 +104,21 @@ export class CouponsListComponent implements OnInit {
     });
   }
 
-  couponStatus(c: StaffCouponSummaryDto): CouponDerivedStatus {
-    if (!c.active) return 'paused';
-    if (c.valid_until && new Date().getTime() >= new Date(c.valid_until).getTime()) {
-      return 'expired';
-    }
-    return 'active';
-  }
-
-  statusSeverity(status: CouponDerivedStatus): string {
-    switch (status) {
-      case 'active':
-        return 'success';
-      case 'paused':
-        return 'warn';
-      case 'expired':
-        return 'secondary';
-      default:
-        return 'secondary';
-    }
-  }
-
-  formatDiscount(c: StaffCouponSummaryDto): string {
-    if (c.kind === 'flat') {
-      return `${formatInr(c.value)} OFF`;
-    }
-    const maxDiscount = c.max_discount_paise ? ` (up to ${formatInr(c.max_discount_paise)})` : '';
-    return `${c.value}% OFF${maxDiscount}`;
+  stateTag(state: CouponState) {
+    return COUPON_STATES.find((s) => s.state === state)!;
   }
 
   formatMinOrder(minAmountPaise: number): string {
-    if (!minAmountPaise || minAmountPaise === 0) return 'None';
-    return `Min ${formatInr(minAmountPaise)}`;
+    return minAmountPaise ? `Min ${formatInr(minAmountPaise)}` : 'None';
   }
 
-  formatRedemptionLimits(c: StaffCouponSummaryDto): { perUser: string; total: string } {
-    const perUser = c.per_user_limit ? `${c.per_user_limit} per user` : 'Unlimited';
-    const total = c.total_redemption_limit
-      ? `${c.redemption_count} / ${c.total_redemption_limit} used`
-      : `${c.redemption_count} used (Unlimited)`;
-    return { perUser, total };
-  }
-
-  formatValidity(validFrom: string | null, validUntil: string | null): string {
-    if (!validFrom && !validUntil) return 'Always valid';
-    const s = validFrom
-      ? new Date(validFrom).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })
-      : 'Open';
-    const e = validUntil
-      ? new Date(validUntil).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })
-      : 'No expiry';
-    return `${s} - ${e}`;
+  formatUses(c: StaffCouponSummaryDto): { total: string; perCustomer: string } {
+    return {
+      total: c.total_redemption_limit
+        ? `${c.redemption_count} of ${c.total_redemption_limit} used`
+        : `${c.redemption_count} used`,
+      perCustomer: c.per_user_limit ? `${c.per_user_limit} per customer` : 'No limit per customer',
+    };
   }
 
   toggleActive(c: StaffCouponSummaryDto): void {
@@ -155,13 +141,21 @@ export class CouponsListComponent implements OnInit {
         this.actionLoadingId.set(null);
       },
       error: (err) => {
-        this.actionError.set(marketingErrorMessage(err, 'Failed to update coupon.'));
+        this.actionError.set(this.refusal(err, c));
         this.actionLoadingId.set(null);
       },
     });
   }
 
+  /** The only date a button can be refused for is an end that passed while the list was open. */
+  private refusal(err: unknown, c: StaffCouponSummaryDto): string {
+    return refusedFields(err).includes('valid_until')
+      ? `${c.code} has ended. To use it again, edit it and give it a later end date.`
+      : marketingErrorMessage(err, `${c.code} could not be changed.`);
+  }
+
   promptEndCoupon(c: StaffCouponSummaryDto): void {
+    this.actionError.set(null);
     this.couponToEnd.set(c);
   }
 
@@ -187,7 +181,7 @@ export class CouponsListComponent implements OnInit {
         this.actionLoadingId.set(null);
       },
       error: (err) => {
-        this.actionError.set(marketingErrorMessage(err, 'Failed to update coupon.'));
+        this.actionError.set(this.refusal(err, c));
         this.actionLoadingId.set(null);
       },
     });

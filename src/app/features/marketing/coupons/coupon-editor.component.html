@@ -1,380 +1,425 @@
 <div class="p-6">
   <!-- Header -->
-  <div class="mb-6 flex items-center justify-between">
+  <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
     <div>
       <h1 class="text-2xl font-bold text-surface-900">
         {{ couponId ? 'Edit Coupon' : 'New Coupon' }}
       </h1>
       <p class="text-sm text-surface-500">
-        Configure discount rules, redemption caps, and review audit impact.
+        {{
+          couponId
+            ? 'A change counts for new bookings. Bookings already made keep their discount.'
+            : 'All customers can use it as soon as you save it, unless it starts on a later day.'
+        }}
       </p>
     </div>
     <div class="flex items-center gap-3">
-      <ui-button label="Cancel" severity="secondary" [outlined]="true" (onClick)="cancel()" />
-      <ui-button
-        [label]="couponId ? 'Update Coupon' : 'Create Coupon'"
-        severity="primary"
-        [loading]="saving()"
-        (onClick)="saveCoupon()"
-      />
+      <ui-button label="Cancel" severity="secondary" [outlined]="true" (onClick)="backToList()" />
+      @if (!loading() && !loadFailed()) {
+        <ui-button
+          [label]="couponId ? 'Update Coupon' : 'Create Coupon'"
+          severity="primary"
+          [loading]="saving()"
+          (onClick)="saveCoupon()"
+        />
+      }
     </div>
   </div>
 
-  <!-- Error alert -->
   @if (errorMessage()) {
     <div
+      role="alert"
+      data-testid="save-error"
       class="mb-6 rounded-lg bg-red-50 p-4 text-sm text-red-700 border border-red-200 flex items-center gap-2"
     >
-      <i class="pi pi-exclamation-triangle"></i>
+      <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
       <span>{{ errorMessage() }}</span>
     </div>
   }
 
-  <div class="grid grid-cols-1 gap-8 lg:grid-cols-12">
-    <!-- Form Area (8 cols) -->
-    <div class="space-y-6 lg:col-span-8">
-      <!-- 1. Code & Basic Details -->
-      <div class="rounded-xl border border-surface-200 bg-white p-5 shadow-sm space-y-4">
-        <h2 class="text-base font-semibold text-surface-900">1. Identification</h2>
+  @if (loading()) {
+    <div class="flex items-center justify-center p-12 text-surface-500">
+      <i class="pi pi-spin pi-spinner mr-2 text-xl" aria-hidden="true"></i>
+      <span>Loading coupon...</span>
+    </div>
+  } @else if (loadFailed()) {
+    <div
+      role="alert"
+      data-testid="load-error"
+      class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+    >
+      The coupon could not be loaded.
+      <button type="button" class="ml-3 text-primary-700 underline" (click)="loadCoupon(couponId!)">
+        Try again
+      </button>
+    </div>
+  } @else {
+    @if (stateNote(); as note) {
+      <p
+        data-testid="state-note"
+        class="mb-6 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800"
+      >
+        {{ note }}
+      </p>
+    }
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label class="block text-xs font-medium text-surface-700">Coupon Code *</label>
-            <input
-              type="text"
-              [(ngModel)]="form.code"
-              (input)="onCodeInput()"
-              [disabled]="isEditMode"
-              placeholder="e.g. WELCOME100"
-              class="mt-1 w-full rounded-lg border border-surface-300 p-2 text-sm font-mono font-bold uppercase focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 disabled:bg-surface-100 disabled:text-surface-500"
-            />
-            <p class="mt-1 text-[11px] text-surface-400">3-32 uppercase alphanumeric characters.</p>
-          </div>
+    <div class="grid grid-cols-1 gap-8 lg:grid-cols-12">
+      <!-- Form Area (8 cols) -->
+      <div class="space-y-6 lg:col-span-8">
+        <!-- 1. Code and text -->
+        <div class="rounded-xl border border-surface-200 bg-white p-5 shadow-sm space-y-4">
+          <h2 class="text-base font-semibold text-surface-900">1. Code and text</h2>
 
-          <div>
-            <label class="block text-xs font-medium text-surface-700">Display Title *</label>
-            <input
-              type="text"
-              [(ngModel)]="form.title"
-              placeholder="e.g. First Order Discount"
-              class="mt-1 w-full rounded-lg border border-surface-300 p-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-            />
-          </div>
-        </div>
-
-        <div>
-          <label class="block text-xs font-medium text-surface-700">Description *</label>
-          <textarea
-            rows="2"
-            [(ngModel)]="form.description"
-            placeholder="e.g. Flat Rs 100 off on your first home test booking."
-            class="mt-1 w-full rounded-lg border border-surface-300 p-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-          ></textarea>
-        </div>
-      </div>
-
-      <!-- 2. Discount Rules -->
-      <div class="rounded-xl border border-surface-200 bg-white p-5 shadow-sm space-y-4">
-        <h2 class="text-base font-semibold text-surface-900">2. Discount Calculation</h2>
-
-        <div class="grid grid-cols-2 gap-4">
-          <label
-            [class]="
-              form.kind === 'flat'
-                ? 'flex cursor-pointer items-center gap-3 rounded-lg border-2 border-primary-600 bg-primary-50/30 p-3'
-                : 'flex cursor-pointer items-center gap-3 rounded-lg border border-surface-200 p-3 hover:bg-surface-50'
-            "
-          >
-            <input
-              type="radio"
-              name="kind"
-              value="flat"
-              [(ngModel)]="form.kind"
-              class="text-primary-600 focus:ring-primary-500"
-            />
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <div class="text-sm font-semibold text-surface-900">Flat Amount (₹)</div>
-              <div class="text-xs text-surface-500">Fixed rupee deduction</div>
-            </div>
-          </label>
-
-          <label
-            [class]="
-              form.kind === 'percent'
-                ? 'flex cursor-pointer items-center gap-3 rounded-lg border-2 border-primary-600 bg-primary-50/30 p-3'
-                : 'flex cursor-pointer items-center gap-3 rounded-lg border border-surface-200 p-3 hover:bg-surface-50'
-            "
-          >
-            <input
-              type="radio"
-              name="kind"
-              value="percent"
-              [(ngModel)]="form.kind"
-              class="text-primary-600 focus:ring-primary-500"
-            />
-            <div>
-              <div class="text-sm font-semibold text-surface-900">Percentage (%)</div>
-              <div class="text-xs text-surface-500">Percentage of cart total</div>
-            </div>
-          </label>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div>
-            <label class="block text-xs font-medium text-surface-700">
-              {{ form.kind === 'flat' ? 'Discount Amount (₹) *' : 'Discount Percent (%) *' }}
-            </label>
-            <input
-              type="text"
-              [(ngModel)]="form.value"
-              [placeholder]="form.kind === 'flat' ? '100.00' : '20'"
-              class="mt-1 w-full rounded-lg border border-surface-300 p-2 text-sm font-mono focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-            />
-          </div>
-
-          @if (form.kind === 'percent') {
-            <div>
-              <label class="block text-xs font-medium text-surface-700"
-                >Max Discount (₹, Optional)</label
+              <label for="coupon-code" class="block text-xs font-medium text-surface-700"
+                >Coupon code *</label
               >
               <input
+                id="coupon-code"
                 type="text"
-                [(ngModel)]="form.max_discount_rupees"
-                placeholder="e.g. 500"
+                maxlength="32"
+                autocomplete="off"
+                [(ngModel)]="form.code"
+                (input)="onCodeInput()"
+                [disabled]="couponId !== null"
+                placeholder="e.g. WELCOME100"
+                class="mt-1 w-full rounded-lg border border-surface-300 p-2 text-sm font-mono font-bold uppercase focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 disabled:bg-surface-100 disabled:text-surface-500"
+              />
+              <p class="mt-1 text-xs text-surface-500">
+                {{
+                  couponId ? 'The code cannot be changed.' : '3 to 32 capital letters and numbers.'
+                }}
+              </p>
+            </div>
+
+            <div>
+              <label for="coupon-title" class="block text-xs font-medium text-surface-700"
+                >Title *</label
+              >
+              <input
+                id="coupon-title"
+                type="text"
+                maxlength="120"
+                [(ngModel)]="form.title"
+                placeholder="e.g. ₹100 off your first booking"
+                class="mt-1 w-full rounded-lg border border-surface-300 p-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label for="coupon-description" class="block text-xs font-medium text-surface-700"
+              >Description *</label
+            >
+            <textarea
+              id="coupon-description"
+              rows="2"
+              maxlength="500"
+              [(ngModel)]="form.description"
+              placeholder="e.g. On home collection bookings of ₹500 or more."
+              class="mt-1 w-full rounded-lg border border-surface-300 p-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+            ></textarea>
+            <p class="mt-1 text-xs text-surface-500">Customers read the title and this text.</p>
+          </div>
+        </div>
+
+        <!-- 2. Discount -->
+        <div class="rounded-xl border border-surface-200 bg-white p-5 shadow-sm space-y-4">
+          <h2 class="text-base font-semibold text-surface-900">2. Discount</h2>
+
+          <div class="grid grid-cols-2 gap-4">
+            <label
+              [class]="
+                form.kind === 'flat'
+                  ? 'flex cursor-pointer items-center gap-3 rounded-lg border-2 border-primary-600 bg-primary-50/30 p-3'
+                  : 'flex cursor-pointer items-center gap-3 rounded-lg border border-surface-200 p-3 hover:bg-surface-50'
+              "
+            >
+              <input
+                type="radio"
+                name="kind"
+                value="flat"
+                [(ngModel)]="form.kind"
+                class="text-primary-600 focus:ring-primary-500"
+              />
+              <div>
+                <div class="text-sm font-semibold text-surface-900">Amount (₹)</div>
+                <div class="text-xs text-surface-500">The same rupees off each booking</div>
+              </div>
+            </label>
+
+            <label
+              [class]="
+                form.kind === 'percent'
+                  ? 'flex cursor-pointer items-center gap-3 rounded-lg border-2 border-primary-600 bg-primary-50/30 p-3'
+                  : 'flex cursor-pointer items-center gap-3 rounded-lg border border-surface-200 p-3 hover:bg-surface-50'
+              "
+            >
+              <input
+                type="radio"
+                name="kind"
+                value="percent"
+                [(ngModel)]="form.kind"
+                class="text-primary-600 focus:ring-primary-500"
+              />
+              <div>
+                <div class="text-sm font-semibold text-surface-900">Percentage (%)</div>
+                <div class="text-xs text-surface-500">A share of all tests in the booking</div>
+              </div>
+            </label>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label for="coupon-value" class="block text-xs font-medium text-surface-700">
+                {{ form.kind === 'flat' ? 'Discount amount (₹) *' : 'Discount percent (%) *' }}
+              </label>
+              <input
+                id="coupon-value"
+                type="text"
+                inputmode="decimal"
+                autocomplete="off"
+                [(ngModel)]="form.value"
+                [placeholder]="form.kind === 'flat' ? 'e.g. 100' : 'e.g. 20'"
                 class="mt-1 w-full rounded-lg border border-surface-300 p-2 text-sm font-mono focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
               />
             </div>
-          }
 
-          <div>
-            <label class="block text-xs font-medium text-surface-700">Min Order Amount (₹)</label>
-            <input
-              type="text"
-              [(ngModel)]="form.min_amount_rupees"
-              placeholder="0"
-              class="mt-1 w-full rounded-lg border border-surface-300 p-2 text-sm font-mono focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-            />
-          </div>
-        </div>
-      </div>
-
-      <!-- 3. Limits & Validity -->
-      <div class="rounded-xl border border-surface-200 bg-white p-5 shadow-sm space-y-4">
-        <h2 class="text-base font-semibold text-surface-900">3. Redemption Limits & Schedule</h2>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label class="block text-xs font-medium text-surface-700"
-              >Per-User Limit (Empty = Unlimited)</label
-            >
-            <input
-              type="number"
-              min="1"
-              [(ngModel)]="form.per_user_limit"
-              placeholder="1"
-              class="mt-1 w-full rounded-lg border border-surface-300 p-2 text-sm font-mono focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-            />
-          </div>
-
-          <div>
-            <label class="block text-xs font-medium text-surface-700"
-              >Total Redemption Limit (Global Cap)</label
-            >
-            <input
-              type="number"
-              min="1"
-              [(ngModel)]="form.total_redemption_limit"
-              placeholder="Unlimited"
-              class="mt-1 w-full rounded-lg border border-surface-300 p-2 text-sm font-mono focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-            />
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label class="block text-xs font-medium text-surface-700"
-              >Valid From (IST, Optional)</label
-            >
-            <input
-              type="datetime-local"
-              [(ngModel)]="form.valid_from"
-              class="mt-1 w-full rounded-lg border border-surface-300 p-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-            />
-          </div>
-
-          <div>
-            <label class="block text-xs font-medium text-surface-700"
-              >Valid Until (IST, Optional)</label
-            >
-            <input
-              type="datetime-local"
-              [(ngModel)]="form.valid_until"
-              class="mt-1 w-full rounded-lg border border-surface-300 p-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-            />
-          </div>
-        </div>
-      </div>
-
-      <!-- 4. Scope & Applicability -->
-      <div class="rounded-xl border border-surface-200 bg-white p-5 shadow-sm space-y-4">
-        <h2 class="text-base font-semibold text-surface-900">4. Applicable Catalog Items</h2>
-
-        <div class="space-y-2">
-          <label class="flex items-center gap-3 cursor-pointer">
-            <input
-              type="radio"
-              name="applies_mode"
-              value="all"
-              [(ngModel)]="form.applies_mode"
-              class="text-primary-600 focus:ring-primary-500"
-            />
-            <span class="text-sm font-medium text-surface-800">All Tests & Packages</span>
-          </label>
-
-          <label class="flex items-center gap-3 cursor-pointer">
-            <input
-              type="radio"
-              name="applies_mode"
-              value="items"
-              [(ngModel)]="form.applies_mode"
-              class="text-primary-600 focus:ring-primary-500"
-            />
-            <span class="text-sm font-medium text-surface-800">Specific Test / Package IDs</span>
-          </label>
-
-          @if (form.applies_mode === 'items') {
-            <div class="pl-6 pt-1">
-              <input
-                type="text"
-                [(ngModel)]="form.applies_item_ids"
-                placeholder="Comma-separated item IDs (e.g. item-cbc, pkg-diabetes)"
-                class="w-full rounded-lg border border-surface-300 p-2 text-sm font-mono text-xs focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-              />
-            </div>
-          }
-
-          <label class="flex items-center gap-3 cursor-pointer">
-            <input
-              type="radio"
-              name="applies_mode"
-              value="categories"
-              [(ngModel)]="form.applies_mode"
-              class="text-primary-600 focus:ring-primary-500"
-            />
-            <span class="text-sm font-medium text-surface-800">Specific Category IDs</span>
-          </label>
-
-          @if (form.applies_mode === 'categories') {
-            <div class="pl-6 pt-1">
-              <input
-                type="text"
-                [(ngModel)]="form.applies_category_ids"
-                placeholder="Comma-separated category IDs (e.g. cat-cardio, cat-fever)"
-                class="w-full rounded-lg border border-surface-300 p-2 text-sm font-mono text-xs focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-              />
-            </div>
-          }
-        </div>
-      </div>
-    </div>
-
-    <!-- Right Column: Audit Preview & Summary (4 cols) -->
-    <div class="space-y-6 lg:col-span-4">
-      <!-- Quick Summary Card -->
-      <div class="rounded-xl border border-surface-200 bg-white p-5 shadow-sm space-y-3">
-        <h3 class="text-xs font-bold uppercase tracking-wider text-surface-500">Live Preview</h3>
-        <div class="rounded-lg border border-primary-200 bg-primary-50/50 p-4 text-center">
-          <span class="font-mono text-lg font-extrabold text-primary-700">
-            {{ form.code || 'COUPONCODE' }}
-          </span>
-          <div class="mt-2 text-xl font-bold text-surface-900">
-            @if (form.kind === 'flat') {
-              ₹{{ form.value || '0' }} OFF
-            } @else {
-              @if (validatedPercent(); as percent) {
-                {{ percent }}% OFF
-              } @else {
-                Enter a whole percent from 1 to 100
-              }
-              @if (form.max_discount_rupees) {
-                <span class="text-xs text-surface-500"
-                  >(up to ₹{{ form.max_discount_rupees }})</span
+            @if (form.kind === 'percent') {
+              <div>
+                <label for="coupon-max" class="block text-xs font-medium text-surface-700"
+                  >Max discount (₹)</label
                 >
-              }
-            }
-          </div>
-          <div class="mt-1 text-xs text-surface-500">
-            {{
-              form.min_amount_rupees && form.min_amount_rupees !== '0'
-                ? 'Min Order ₹' + form.min_amount_rupees
-                : 'No minimum order'
-            }}
-          </div>
-        </div>
-      </div>
-
-      <!-- Audit Preview Card (Shown on edit) -->
-      @if (isEditMode) {
-        @let audit = computeAuditPreview();
-        <div class="rounded-xl border border-surface-200 bg-white p-5 shadow-sm space-y-3">
-          <div class="flex items-center gap-2">
-            <i class="pi pi-history text-primary-600"></i>
-            <h3 class="text-xs font-bold uppercase tracking-wider text-surface-700">
-              Audit Difference Preview
-            </h3>
-          </div>
-          <p class="text-[11px] text-surface-500">
-            The server records bounded audit diffs. Free-text fields log changed field names only.
-          </p>
-
-          @if (
-            audit.allowlistedChanges.length === 0 && audit.changedTextPropertyNames.length === 0
-          ) {
-            <div class="rounded bg-surface-50 p-3 text-center text-xs text-surface-400">
-              No modifications detected.
-            </div>
-          } @else {
-            <!-- Allowlisted value diffs -->
-            @if (audit.allowlistedChanges.length > 0) {
-              <div class="space-y-1.5">
-                <span class="text-[10px] font-semibold text-surface-400 uppercase"
-                  >Value Changes</span
-                >
-                @for (change of audit.allowlistedChanges; track change.field) {
-                  <div
-                    class="flex items-center justify-between rounded bg-surface-50 px-2.5 py-1.5 text-xs font-mono"
-                  >
-                    <span class="text-surface-700 font-semibold">{{ change.field }}</span>
-                    <span class="text-surface-500">
-                      <span class="line-through text-red-500">{{ change.oldValue ?? 'null' }}</span>
-                      →
-                      <span class="text-green-600 font-bold">{{ change.newValue ?? 'null' }}</span>
-                    </span>
-                  </div>
-                }
+                <input
+                  id="coupon-max"
+                  type="text"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  [(ngModel)]="form.max_discount"
+                  placeholder="No maximum"
+                  class="mt-1 w-full rounded-lg border border-surface-300 p-2 text-sm font-mono focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                />
               </div>
             }
 
-            <!-- Text property changes (field names only!) -->
-            @if (audit.changedTextPropertyNames.length > 0) {
-              <div class="space-y-1.5 pt-2">
-                <span class="text-[10px] font-semibold text-surface-400 uppercase"
-                  >Text Fields Changed (Names Only)</span
+            <div>
+              <label for="coupon-min" class="block text-xs font-medium text-surface-700"
+                >Min order (₹)</label
+              >
+              <input
+                id="coupon-min"
+                type="text"
+                inputmode="decimal"
+                autocomplete="off"
+                [(ngModel)]="form.min_amount"
+                placeholder="No minimum"
+                class="mt-1 w-full rounded-lg border border-surface-300 p-2 text-sm font-mono focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+              />
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Limits and dates -->
+        <div class="rounded-xl border border-surface-200 bg-white p-5 shadow-sm space-y-4">
+          <h2 class="text-base font-semibold text-surface-900">3. Limits and dates</h2>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="coupon-per-user" class="block text-xs font-medium text-surface-700"
+                >Uses per customer</label
+              >
+              <input
+                id="coupon-per-user"
+                type="text"
+                inputmode="numeric"
+                autocomplete="off"
+                [(ngModel)]="form.per_user_limit"
+                placeholder="No limit"
+                class="mt-1 w-full rounded-lg border border-surface-300 p-2 text-sm font-mono focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+              />
+            </div>
+
+            <div>
+              <label for="coupon-total" class="block text-xs font-medium text-surface-700"
+                >Uses in all</label
+              >
+              <input
+                id="coupon-total"
+                type="text"
+                inputmode="numeric"
+                autocomplete="off"
+                [(ngModel)]="form.total_limit"
+                placeholder="No limit"
+                class="mt-1 w-full rounded-lg border border-surface-300 p-2 text-sm font-mono focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+              />
+              @if (existingCoupon(); as coupon) {
+                <p class="mt-1 text-xs text-surface-500">
+                  {{ coupon.redemption_count }} used so far.
+                </p>
+              }
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div>
+              <label for="coupon-from-day" class="block text-xs font-medium text-surface-700"
+                >First day</label
+              >
+              <input
+                id="coupon-from-day"
+                type="date"
+                [(ngModel)]="form.from_day"
+                class="mt-1 w-full rounded-lg border border-surface-300 p-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+              />
+            </div>
+            <div>
+              <label for="coupon-from-time" class="block text-xs font-medium text-surface-700"
+                >Start time</label
+              >
+              <input
+                id="coupon-from-time"
+                type="time"
+                [(ngModel)]="form.from_time"
+                class="mt-1 w-full rounded-lg border border-surface-300 p-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+              />
+            </div>
+            <div>
+              <label for="coupon-until-day" class="block text-xs font-medium text-surface-700"
+                >Last day</label
+              >
+              <input
+                id="coupon-until-day"
+                type="date"
+                [(ngModel)]="form.until_day"
+                (ngModelChange)="onLastDay()"
+                class="mt-1 w-full rounded-lg border border-surface-300 p-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+              />
+            </div>
+            <div>
+              <label for="coupon-until-time" class="block text-xs font-medium text-surface-700"
+                >End time</label
+              >
+              <input
+                id="coupon-until-time"
+                type="time"
+                [(ngModel)]="form.until_time"
+                class="mt-1 w-full rounded-lg border border-surface-300 p-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+              />
+            </div>
+          </div>
+          <p class="text-xs text-surface-500">
+            Indian time. All four may stay empty: no first day starts now, no last day never ends,
+            and without times the whole first and last day count.
+          </p>
+        </div>
+
+        <!-- 4. What it covers -->
+        <div class="rounded-xl border border-surface-200 bg-white p-5 shadow-sm space-y-4">
+          <h2 class="text-base font-semibold text-surface-900">4. What it covers</h2>
+
+          <div class="space-y-2">
+            <label class="flex items-center gap-3 cursor-pointer">
+              <input
+                type="radio"
+                name="applies_all"
+                [value]="true"
+                [(ngModel)]="form.applies_all"
+                class="text-primary-600 focus:ring-primary-500"
+              />
+              <span class="text-sm font-medium text-surface-800">All tests and packages</span>
+            </label>
+
+            <label class="flex items-center gap-3 cursor-pointer">
+              <input
+                type="radio"
+                name="applies_all"
+                [value]="false"
+                [(ngModel)]="form.applies_all"
+                class="text-primary-600 focus:ring-primary-500"
+              />
+              <span class="text-sm font-medium text-surface-800">Only some of them</span>
+            </label>
+          </div>
+
+          @if (!form.applies_all) {
+            <p class="text-xs text-surface-500">
+              The coupon works when at least one of these is in the booking. The discount is then
+              taken from all tests in the booking.
+            </p>
+            @if (catalogFailed()) {
+              <p role="alert" class="text-sm text-red-700">
+                The tests could not be loaded.
+                <button
+                  type="button"
+                  class="ml-2 text-primary-700 underline"
+                  (click)="loadCatalog()"
                 >
-                <div class="flex flex-wrap gap-1.5">
-                  @for (name of audit.changedTextPropertyNames; track name) {
-                    <span
-                      class="rounded bg-amber-50 px-2 py-0.5 text-xs font-mono text-amber-700 border border-amber-200"
-                    >
-                      {{ name }}
-                    </span>
+                  Try again
+                </button>
+              </p>
+            }
+            <app-coupon-scope
+              [catalog]="catalog()"
+              [(itemIds)]="form.item_ids"
+              [(categoryIds)]="form.category_ids"
+            />
+            @if (nobodyCanUseIt()) {
+              <p class="text-sm font-medium text-amber-700" data-testid="nobody">
+                Nobody can use this coupon: nothing chosen here is sold now.
+              </p>
+            }
+          }
+        </div>
+      </div>
+
+      <!-- Right Column: preview and what will change (4 cols) -->
+      <div class="space-y-6 lg:col-span-4">
+        <div class="rounded-xl border border-surface-200 bg-white p-5 shadow-sm space-y-3">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-surface-500">Preview</h2>
+          @let shown = preview();
+          <div class="rounded-lg border border-primary-200 bg-primary-50/50 p-4 text-center">
+            <span class="font-mono text-lg font-extrabold text-primary-700">
+              {{ form.code || 'COUPONCODE' }}
+            </span>
+            <div class="mt-2 text-xl font-bold text-surface-900" data-testid="preview-discount">
+              {{ shown.discount }}
+            </div>
+            <div class="mt-1 text-xs text-surface-500">
+              {{ shown.minimum }}
+            </div>
+          </div>
+        </div>
+
+        @if (couponId) {
+          @let now = check();
+          <div
+            data-testid="changes"
+            class="rounded-xl border border-surface-200 bg-white p-5 shadow-sm space-y-3"
+          >
+            <h2 class="text-xs font-bold uppercase tracking-wider text-surface-500">
+              What will change
+            </h2>
+            @if (now.values; as values) {
+              @for (change of changes(values); track change.label) {
+                <div class="rounded bg-surface-50 px-3 py-2 text-sm">
+                  <div class="font-semibold text-surface-800">{{ change.label }}</div>
+                  @if (change.from) {
+                    <div class="text-xs text-surface-500 line-through">{{ change.from }}</div>
+                    <div class="text-surface-800">{{ change.to }}</div>
+                  } @else {
+                    <div class="text-surface-800">New text</div>
                   }
                 </div>
-              </div>
+              } @empty {
+                <p class="text-sm text-surface-500">Nothing yet.</p>
+              }
+            } @else {
+              <p class="text-sm text-surface-500">{{ now.problem }}</p>
             }
-          }
-        </div>
-      }
+          </div>
+        }
+      </div>
     </div>
-  </div>
+  }
 </div>

@@ -67,6 +67,18 @@ describe('CouponsService', () => {
     req.flush({ coupons: [mockCouponSummary] });
   });
 
+  it('getCatalog reads what is on sale from the two open addresses', () => {
+    const catalog = {
+      items: [{ id: 't-1', name: 'CBC', kind: 'test', category_ids: ['cat-1'] }],
+      categories: [{ id: 'cat-1', name: 'Blood' }],
+    };
+    let got: unknown;
+    service.getCatalog().subscribe((res) => (got = res));
+    httpMock.expectOne((r) => r.url.endsWith('/catalog/items')).flush(catalog.items);
+    httpMock.expectOne((r) => r.url.endsWith('/catalog/categories')).flush(catalog.categories);
+    expect(got).toEqual(catalog);
+  });
+
   it('getCoupon issues GET /staff/coupons/:id', () => {
     service.getCoupon('cpn-001').subscribe((res) => {
       expect(res.id).toBe('cpn-001');

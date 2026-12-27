@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, forkJoin } from 'rxjs';
 import { ApiClient } from '../../../core/api/api-client.service';
 
 export interface StaffCouponSummaryDto {
@@ -64,6 +64,12 @@ export interface UpdateCouponDto {
   active?: boolean;
 }
 
+/** What is on sale now, by name: to say and to choose what a coupon covers. */
+export interface CouponCatalog {
+  items: { id: string; name: string; kind: string; category_ids: string[] }[];
+  categories: { id: string; name: string }[];
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -81,6 +87,14 @@ export class CouponsService {
     if (query?.page) params['page'] = String(query.page);
 
     return this.api.get<{ coupons: StaffCouponSummaryDto[] }>('/staff/coupons', { params });
+  }
+
+  /** The open catalogue addresses: marketing staff may not read the staff catalogue. */
+  getCatalog(): Observable<CouponCatalog> {
+    return forkJoin({
+      items: this.api.get<CouponCatalog['items']>('/catalog/items'),
+      categories: this.api.get<CouponCatalog['categories']>('/catalog/categories'),
+    });
   }
 
   getCoupon(id: string): Observable<StaffCouponDetailDto> {

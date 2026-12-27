@@ -15,3 +15,10 @@ export function marketingErrorMessage(error: unknown, fallback: string): string 
   }
   return fallback;
 }
+
+/** The fields the server refused, by its own names (`valid_until`); empty for every other failure. */
+export function refusedFields(error: unknown): string[] {
+  const fields = error instanceof ApiClientError ? error.details?.['fields'] : null;
+  if (!Array.isArray(fields)) return [];
+  return fields.map((field: { path?: string }) => (field.path ?? '').split('.')[0]);
+}

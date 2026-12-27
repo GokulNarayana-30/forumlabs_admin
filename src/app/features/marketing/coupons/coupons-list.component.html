@@ -4,12 +4,13 @@
     <div>
       <h1 class="text-2xl font-bold text-surface-900">Coupons & Discounts</h1>
       <p class="mt-1 text-sm text-surface-500">
-        Manage customer discount coupons, order value caps, and redemption limits.
+        Codes that take money off a booking. Pause stops a coupon for a while, End stops it for
+        good.
       </p>
     </div>
     <div>
       <a routerLink="new">
-        <ui-button label="+ Create Coupon" severity="primary" icon="pi pi-plus" />
+        <ui-button label="Create Coupon" severity="primary" icon="pi pi-plus" />
       </a>
     </div>
   </div>
@@ -39,9 +40,9 @@
         class="rounded-lg border border-surface-300 py-1.5 pl-3 pr-8 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
       >
         <option value="all">All</option>
-        <option value="active">Active</option>
-        <option value="paused">Paused</option>
-        <option value="expired">Expired</option>
+        @for (option of states; track option.state) {
+          <option [value]="option.state">{{ option.label }}</option>
+        }
       </select>
     </div>
   </div>
@@ -63,7 +64,7 @@
       </button>
     </div>
   }
-  @if (actionError()) {
+  @if (actionError() && !couponToEnd()) {
     <div
       role="alert"
       data-testid="action-error"
@@ -106,14 +107,15 @@
               <th scope="col" class="px-4 py-3">Title & Details</th>
               <th scope="col" class="px-4 py-3">Discount</th>
               <th scope="col" class="px-4 py-3">Min Order</th>
-              <th scope="col" class="px-4 py-3">Redemption Limits</th>
-              <th scope="col" class="px-4 py-3">Validity (IST)</th>
+              <th scope="col" class="px-4 py-3">Uses</th>
+              <th scope="col" class="px-4 py-3">Valid (IST)</th>
               <th scope="col" class="px-4 py-3">Status</th>
               <th scope="col" class="px-4 py-3 text-right">Actions</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-surface-200">
             @for (coupon of filteredCoupons(); track coupon.id) {
+              @let state = couponState(coupon);
               <tr class="hover:bg-surface-50/50" data-testid="coupon-row">
                 <!-- Code -->
                 <td class="px-4 py-3 font-mono font-bold text-primary-700">
@@ -129,8 +131,16 @@
                 </td>
 
                 <!-- Discount -->
-                <td class="px-4 py-3 font-semibold text-surface-900">
-                  {{ formatDiscount(coupon) }}
+                <td class="px-4 py-3">
+                  <div class="font-semibold text-surface-900">{{ couponDiscount(coupon) }}</div>
+                  <div class="text-xs text-surface-500">
+                    {{ couponCovers(coupon, catalog()) }}
+                  </div>
+                  @if (state !== 'ended' && coversNothing(coupon, catalog())) {
+                    <div class="mt-1 text-xs font-medium text-amber-700">
+                      Nobody can use it: nothing it covers is sold now.
+                    </div>
+                  }
                 </td>
 
                 <!-- Min Order -->
@@ -138,27 +148,21 @@
                   {{ formatMinOrder(coupon.min_amount_paise) }}
                 </td>
 
-                <!-- Redemption Limits -->
-                <td class="px-4 py-3 text-xs">
-                  <div class="text-surface-800 font-medium">
-                    {{ formatRedemptionLimits(coupon).total }}
-                  </div>
-                  <div class="text-surface-400 text-[11px]">
-                    {{ formatRedemptionLimits(coupon).perUser }}
-                  </div>
+                <!-- Uses -->
+                <td class="px-4 py-3 text-xs whitespace-nowrap">
+                  @let uses = formatUses(coupon);
+                  <div class="text-surface-800 font-medium">{{ uses.total }}</div>
+                  <div class="text-surface-500 text-[11px]">{{ uses.perCustomer }}</div>
                 </td>
 
                 <!-- Validity -->
                 <td class="px-4 py-3 text-xs text-surface-600">
-                  {{ formatValidity(coupon.valid_from, coupon.valid_until) }}
+                  {{ couponDates(coupon.valid_from, coupon.valid_until) }}
                 </td>
 
                 <!-- Status -->
-                <td class="px-4 py-3">
-                  <ui-tag
-                    [value]="couponStatus(coupon) | uppercase"
-                    [severity]="statusSeverity(couponStatus(coupon))"
-                  />
+                <td class="px-4 py-3 whitespace-nowrap">
+                  <ui-tag [value]="stateTag(state).label" [severity]="stateTag(state).severity" />
                 </td>
 
                 <!-- Actions -->
@@ -168,22 +172,22 @@
                       <ui-button label="Edit" size="small" [outlined]="true" severity="secondary" />
                     </a>
 
-                    <ui-button
-                      [label]="coupon.active ? 'Pause' : 'Resume'"
-                      size="small"
-                      [outlined]="true"
-                      [severity]="coupon.active ? 'warn' : 'success'"
-                      [loading]="actionLoadingId() === coupon.id"
-                      (onClick)="toggleActive(coupon)"
-                    />
+                    @if (state !== 'ended') {
+                      <ui-button
+                        [label]="coupon.active ? 'Pause' : 'Resume'"
+                        size="small"
+                        [outlined]="true"
+                        [severity]="coupon.active ? 'warn' : 'success'"
+                        [loading]="actionLoadingId() === coupon.id"
+                        (onClick)="toggleActive(coupon)"
+                      />
 
-                    @if (couponStatus(coupon) !== 'expired') {
                       <ui-button
                         label="End"
                         size="small"
                         [text]="true"
                         severity="danger"
-                        [loading]="actionLoadingId() === coupon.id"
+                        [disabled]="actionLoadingId() === coupon.id"
                         (onClick)="promptEndCoupon(coupon)"
                       />
                     }
@@ -199,20 +203,29 @@
 
   <!-- End Coupon Confirmation Dialog -->
   <ui-dialog
-    header="End Coupon Early?"
+    header="End this coupon?"
     [visible]="couponToEnd() !== null"
+    [style]="{ width: '32rem', maxWidth: '95vw' }"
     (visibleChange)="cancelEndCoupon()"
   >
     <div class="space-y-3 py-2">
       <p class="text-sm text-surface-700">
-        Are you sure you want to permanently end coupon
-        <span class="font-mono font-bold text-surface-900">{{ couponToEnd()?.code }}</span
-        >?
+        <span class="font-mono font-bold text-surface-900">{{ couponToEnd()?.code }}</span>
+        stops for all customers now. Bookings already made keep their discount.
       </p>
-      <p class="text-xs text-amber-700 bg-amber-50 p-2.5 rounded-lg border border-amber-200">
-        Ending this coupon immediately sets its expiry to now. Customers will no longer be able to
-        apply or redeem it.
+      <p class="rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-700">
+        An ended coupon has no Resume button. To stop it only for a while, use Pause. To use the
+        code again later, edit it and give it a new end date.
       </p>
+      @if (actionError()) {
+        <p
+          role="alert"
+          data-testid="action-error"
+          class="rounded-lg border border-red-200 bg-red-50 p-2.5 text-sm text-red-700"
+        >
+          {{ actionError() }}
+        </p>
+      }
     </div>
 
     <div dialog-footer class="flex justify-end gap-2">
@@ -223,7 +236,7 @@
         (onClick)="cancelEndCoupon()"
       />
       <ui-button
-        label="Confirm End"
+        label="End coupon"
         severity="danger"
         [loading]="actionLoadingId() !== null"
         (onClick)="confirmEndCoupon()"
