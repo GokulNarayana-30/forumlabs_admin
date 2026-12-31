@@ -152,6 +152,8 @@ export interface CampaignRecipientsPageDto {
 export interface CampaignPolicyDto {
   approval_threshold: number;
   allowed_image_hosts: string[];
+  /** What the link of an uploaded picture starts with. Null: uploading is not set up. Absent from an older API. */
+  uploaded_picture_prefix?: string | null;
   push_connected?: boolean;
   /** The IST hours offers may go out in, as `HH:mm`. Absent from an older API. */
   quiet_hours_start?: string;

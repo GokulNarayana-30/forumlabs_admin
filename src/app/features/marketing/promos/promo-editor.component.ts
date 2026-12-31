@@ -1,9 +1,10 @@
 import { imageUrlProblem } from '../image-url';
 import { marketingErrorMessage } from '../marketing-errors';
 import { CampaignsService } from '../campaigns/campaigns.service';
+import { PictureUploadComponent } from '../pictures/picture-upload.component';
 import { parsePincodes } from '../pincodes';
 import { instantToIstInput, istInputToInstant, instantOrOriginal } from '../ist-datetime';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal, viewChildren } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -52,12 +53,18 @@ export interface PromoFormState {
 @Component({
   selector: 'app-promo-editor',
   standalone: true,
-  imports: [CommonModule, RouterModule, FormsModule, UiButtonComponent],
+  imports: [CommonModule, RouterModule, FormsModule, UiButtonComponent, PictureUploadComponent],
   templateUrl: './promo-editor.component.html',
 })
 export class PromoEditorComponent implements OnInit {
   private readonly campaignsService = inject(CampaignsService);
   readonly allowedImageHosts = signal<string[] | null>(null);
+  readonly uploadedPicturePrefix = signal<string | null>(null);
+  readonly appPictureSize = { width: 800, height: 1000 };
+  readonly webPictureSize = { width: 1600, height: 800 };
+  private readonly pictureUploads = viewChildren(PictureUploadComponent);
+  /** Saving now would save the promotion without the picture that is on its way. */
+  readonly uploadingPicture = computed(() => this.pictureUploads().some((u) => u.busy()));
   readonly policyError = signal<string | null>(null);
 
   private readonly promosService = inject(PromosService);
@@ -177,7 +184,10 @@ export class PromoEditorComponent implements OnInit {
   loadImagePolicy(): void {
     this.policyError.set(null);
     this.campaignsService.getPolicy().subscribe({
-      next: (policy) => this.allowedImageHosts.set(policy.allowed_image_hosts),
+      next: (policy) => {
+        this.allowedImageHosts.set(policy.allowed_image_hosts);
+        this.uploadedPicturePrefix.set(policy.uploaded_picture_prefix ?? null);
+      },
       error: (err) =>
         this.policyError.set(marketingErrorMessage(err, 'Unable to load image policy.')),
     });
@@ -191,7 +201,7 @@ export class PromoEditorComponent implements OnInit {
     if (!this.form.image_url.trim()) return null;
     const hosts = this.allowedImageHosts();
     if (hosts === null) return this.policyError() || 'Image policy is loading. Try again shortly.';
-    return imageUrlProblem(this.form.image_url, hosts);
+    return imageUrlProblem(this.form.image_url, hosts, this.uploadedPicturePrefix());
   }
 
   /** The website picture exists only for home banners; a popup has none. */
@@ -203,7 +213,7 @@ export class PromoEditorComponent implements OnInit {
     if (this.form.placement !== 'home_carousel' || !this.form.web_image_url.trim()) return null;
     const hosts = this.allowedImageHosts();
     if (hosts === null) return this.policyError() || 'Image policy is loading. Try again shortly.';
-    return imageUrlProblem(this.form.web_image_url, hosts);
+    return imageUrlProblem(this.form.web_image_url, hosts, this.uploadedPicturePrefix());
   }
 
   loadPriceItems(): void {
@@ -261,7 +271,7 @@ export class PromoEditorComponent implements OnInit {
   }
 
   savePromo(): void {
-    if (this.saving()) return;
+    if (this.saving() || this.uploadingPicture()) return;
     this.savedPreview.set(null);
     if (
       (this.form.starts_at && !istInputToInstant(this.form.starts_at)) ||

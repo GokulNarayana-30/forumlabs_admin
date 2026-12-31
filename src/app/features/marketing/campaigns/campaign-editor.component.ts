@@ -1,4 +1,4 @@
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -7,6 +7,7 @@ import { UiButtonComponent } from '../../../shared/ui/ui-button.component';
 import { imageUrlProblem } from '../image-url';
 import { istInputToInstant } from '../ist-datetime';
 import { marketingErrorMessage } from '../marketing-errors';
+import { PictureUploadComponent } from '../pictures/picture-upload.component';
 import { parsePincodes } from '../pincodes';
 import {
   DEFAULT_SEND_WINDOW,
@@ -51,7 +52,7 @@ function tristateToBool(value: Tristate): boolean | undefined {
 @Component({
   selector: 'app-campaign-editor',
   standalone: true,
-  imports: [CommonModule, RouterModule, FormsModule, UiButtonComponent],
+  imports: [CommonModule, RouterModule, FormsModule, UiButtonComponent, PictureUploadComponent],
   templateUrl: './campaign-editor.component.html',
 })
 export class CampaignEditorComponent implements OnInit {
@@ -178,13 +179,24 @@ export class CampaignEditorComponent implements OnInit {
     },
   };
 
+  /** Android shows a wide picture under the text of a notification. */
+  readonly pictureSize = { width: 1200, height: 600 };
+  private readonly pictureUpload = viewChild(PictureUploadComponent);
+  /** Saving or sending now would leave out the picture that is on its way. */
+  readonly uploadingPicture = computed(() => this.pictureUpload()?.busy() ?? false);
+
+  usePicture(url: string): void {
+    this.form.imageUrl = url;
+    this.onFormChange();
+  }
+
   /** Why the image URL cannot be used, by the same rule the API applies; null when it is fine or empty. */
   imageProblem(): string | null {
     const url = this.form.imageUrl.trim();
     if (!url) return null;
     const policy = this.policy();
     if (!policy) return this.policyError() ?? 'Image rules are still loading.';
-    return imageUrlProblem(url, policy.allowed_image_hosts);
+    return imageUrlProblem(url, policy.allowed_image_hosts, policy.uploaded_picture_prefix);
   }
 
   ngOnInit(): void {
@@ -431,7 +443,10 @@ export class CampaignEditorComponent implements OnInit {
   saveDraft(callback?: (campaign: CampaignItem) => void, onFail?: () => void): void {
     this.errorMessage.set(null);
 
-    const problem = this.audienceProblem() ?? this.imageProblem();
+    const problem =
+      this.audienceProblem() ??
+      this.imageProblem() ??
+      (this.uploadingPicture() ? 'The picture is still uploading. Try again in a moment.' : null);
     if (problem) {
       this.errorMessage.set(problem);
       if (onFail) onFail();

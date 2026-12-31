@@ -1,3 +1,6 @@
+import { ChangeDetectorRef } from '@angular/core';
+import { By } from '@angular/platform-browser';
+import { PictureUploadComponent } from '../pictures/picture-upload.component';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, ActivatedRoute, Router } from '@angular/router';
 import { of, Subject } from 'rxjs';
@@ -258,6 +261,58 @@ describe('PromoEditorComponent', () => {
     expect(component.imageUrlError()).toBeNull();
     expect(fixture.nativeElement.querySelectorAll('img').length).toBeGreaterThan(0);
   });
+  describe('pictures from the computer', () => {
+    const PREFIX = 'https://unit.supabase.co/storage/v1/object/public/marketing-pictures/';
+    const LINK = `${PREFIX}${'a'.repeat(64)}.jpg`;
+    const uploads = () => fixture.debugElement.queryAll(By.directive(PictureUploadComponent));
+    const names = () => uploads().map((u) => u.componentInstance.name());
+    const withPrefix = (uploaded_picture_prefix?: string | null) => {
+      vi.mocked(TestBed.inject(CampaignsService).getPolicy).mockReturnValue(
+        of({ approval_threshold: 1, allowed_image_hosts: ['forum.test'], uploaded_picture_prefix }),
+      );
+      component.loadImagePolicy();
+      fixture.detectChanges();
+    };
+
+    it('fills in the link of the picture it belongs to, and that link is saved', () => {
+      withPrefix(PREFIX);
+      expect(names()).toEqual(['app-picture', 'web-picture']);
+      const other = LINK.replace('a.jpg', 'b.jpg');
+      uploads()[0].componentInstance.uploaded.emit(LINK);
+      uploads()[1].componentInstance.uploaded.emit(other);
+      fixture.detectChanges();
+      expect([component.imageUrlError(), component.webImageUrlError()]).toEqual([null, null]);
+
+      Object.assign(component.form, { internal_name: 'a', headline: 'b', body: 'c' });
+      mockPromosService.createPromo.mockReturnValue(of(mockExistingPromo));
+      component.savePromo();
+      expect(mockPromosService.createPromo).toHaveBeenCalledWith(
+        expect.objectContaining({ image_url: LINK, web_image_url: other }),
+      );
+    });
+
+    it('offers one upload for a pop-up, and none when the server cannot store pictures', () => {
+      withPrefix(PREFIX);
+      component.form.placement = 'home_popup';
+      fixture.debugElement.injector.get(ChangeDetectorRef).markForCheck();
+      fixture.detectChanges();
+      expect(names()).toEqual(['app-picture']);
+      for (const missing of [null, undefined]) {
+        withPrefix(missing);
+        expect(uploads()[0].componentInstance.available()).toBe(false);
+      }
+    });
+
+    it('does not save while a picture is on its way', () => {
+      withPrefix(PREFIX);
+      Object.assign(component.form, { internal_name: 'a', headline: 'b', body: 'c' });
+      uploads()[0].componentInstance.busy.set(true);
+      fixture.detectChanges();
+      component.savePromo();
+      expect(mockPromosService.createPromo).not.toHaveBeenCalled();
+    });
+  });
+
   it('sends the exact selected catalog IDs and renders the saved server preview', () => {
     mockPromosService.createPromo.mockReturnValue(of(mockExistingPromo));
     mockPromosService.previewPromo.mockReturnValue(

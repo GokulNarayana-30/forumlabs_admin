@@ -27,6 +27,7 @@
         icon="pi pi-save"
         severity="secondary"
         [loading]="saving()"
+        [disabled]="uploadingPicture()"
         (onClick)="saveDraft()"
       ></ui-button>
     </div>
@@ -132,6 +133,16 @@
               <span>{{ imageProblem() }}</span>
             </div>
           }
+          <p class="mt-1 text-xs text-surface-500">
+            About 2:1, for example 1200 × 600 px, fits a notification best.
+          </p>
+          <app-picture-upload
+            name="campaign-picture"
+            label="Upload the picture of the notification"
+            [available]="!!policy()?.uploaded_picture_prefix"
+            [best]="pictureSize"
+            (uploaded)="usePicture($event)"
+          />
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">

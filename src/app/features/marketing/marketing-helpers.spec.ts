@@ -30,6 +30,15 @@ describe('imageUrlProblem (same rule as the API)', () => {
     );
   });
 
+  it('always accepts a picture that was uploaded here, and nothing else from that host', () => {
+    const prefix = 'https://unit.supabase.co/storage/v1/object/public/marketing-pictures/';
+    const name = 'a'.repeat(64);
+    expect(imageUrlProblem(`${prefix}${name}.jpg`, hosts, prefix)).toBeNull();
+    expect(imageUrlProblem(`${prefix}${name}.jpg`, hosts, null)).toMatch(/not in the allowed/);
+    expect(imageUrlProblem(`${prefix}${name}.svg`, hosts, prefix)).toMatch(/not in the allowed/);
+    expect(imageUrlProblem(`${prefix}../reports/${name}.jpg`, hosts, prefix)).toMatch(/not in/);
+  });
+
   it('with no allow-list any https host is acceptable', () => {
     expect(imageUrlProblem('https://example.test/a.png', [])).toBeNull();
   });

@@ -1,3 +1,5 @@
+import { By } from '@angular/platform-browser';
+import { PictureUploadComponent } from '../pictures/picture-upload.component';
 import { ChangeDetectorRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, ActivatedRoute, Router } from '@angular/router';
@@ -567,6 +569,29 @@ describe('CampaignEditorComponent', () => {
       component.form.imageUrl = 'http://evil.test/a.png';
       component.saveDraft();
       expect(svc.createCampaign).not.toHaveBeenCalled();
+    });
+
+    it('an uploaded picture fills in the link, voids the test and blocks saving while on its way', async () => {
+      const prefix = 'https://unit.supabase.co/storage/v1/object/public/marketing-pictures/';
+      const link = `${prefix}${'a'.repeat(64)}.jpg`;
+      await create({ policy: { ...policy, uploaded_picture_prefix: prefix } });
+      fill();
+      const upload = fixture.debugElement.query(By.directive(PictureUploadComponent))
+        .componentInstance as PictureUploadComponent;
+      expect(upload.available()).toBe(true);
+
+      upload.busy.set(true);
+      component.saveDraft();
+      expect(svc.createCampaign).not.toHaveBeenCalled();
+      expect(component.errorMessage()).toContain('still uploading');
+
+      upload.busy.set(false);
+      component.dirty.set(false);
+      upload.uploaded.emit(link);
+      expect(component.dirty()).toBe(true);
+      expect(component.imageProblem()).toBeNull();
+      component.saveDraft();
+      expect(svc.createCampaign).toHaveBeenCalledWith(expect.objectContaining({ imageUrl: link }));
     });
 
     it('when the policy could not be loaded the image is not used and the failure is shown with a retry', async () => {

@@ -15,6 +15,7 @@
         [label]="promoId ? 'Update Promotion' : 'Create Promotion'"
         severity="primary"
         [loading]="saving()"
+        [disabled]="uploadingPicture()"
         (onClick)="savePromo()"
       />
     </div>
@@ -132,6 +133,9 @@
           <div>
             <span class="font-semibold">Notice:</span> Customer devices connect directly to this
             image host. Use only hosts controlled by Forum Hospital (D-02).
+            @if (uploadedPicturePrefix()) {
+              A picture uploaded from your computer is stored by us.
+            }
           </div>
         </div>
 
@@ -155,6 +159,15 @@
               in the picture: the app draws the text.
             </p>
           }
+          <app-picture-upload
+            name="app-picture"
+            [label]="
+              form.placement === 'home_carousel' ? 'Upload the app picture' : 'Upload the picture'
+            "
+            [available]="!!uploadedPicturePrefix()"
+            [best]="form.placement === 'home_carousel' ? appPictureSize : null"
+            (uploaded)="form.image_url = $event"
+          />
         </div>
 
         @if (form.image_url && isImageUrlValid()) {
@@ -187,6 +200,13 @@
               website shows this picture; with none, the website shows its own banner picture. The
               app never uses it.
             </p>
+            <app-picture-upload
+              name="web-picture"
+              label="Upload the website picture"
+              [available]="!!uploadedPicturePrefix()"
+              [best]="webPictureSize"
+              (uploaded)="form.web_image_url = $event"
+            />
           </div>
 
           @if (form.web_image_url && isWebImageUrlValid()) {
