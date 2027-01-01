@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
-import { BehaviorSubject, of, throwError } from 'rxjs';
+import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiClientError } from '../../../core/api/api-client.service';
 import { ToastService } from '../../../shared/ui/toast.service';
@@ -524,11 +524,12 @@ describe('LabResultEntryComponent (/lab/results/:orderId/:patientRowId)', () => 
       const saveResults = vi.fn().mockReturnValue(of({ kind: 'lab_results_saved', worksheet }));
       const getWorksheet = vi.fn().mockReturnValue(of({ kind: 'lab_worksheet', worksheet }));
       const paramMap = convertToParamMap({ orderId: 'ord-1', patientRowId: 'pat-1' });
+      const paramMap$ = new BehaviorSubject(paramMap);
       await TestBed.configureTestingModule({
         imports: [LabResultEntryComponent],
         providers: [
           provideRouter([]),
-          { provide: ActivatedRoute, useValue: { paramMap: of(paramMap), snapshot: { paramMap } } },
+          { provide: ActivatedRoute, useValue: { paramMap: paramMap$, snapshot: { paramMap } } },
           { provide: LabResultsService, useValue: { getWorksheet, saveResults } },
           { provide: ToastService, useValue: { add: vi.fn(), items: signal([]) } },
         ],
@@ -545,6 +546,8 @@ describe('LabResultEntryComponent (/lab/results/:orderId/:patientRowId)', () => 
         cmp: fixture.componentInstance,
         page,
         settle,
+        paramMap$,
+        getWorksheet,
         saveResults,
         saveButton: () =>
           page.querySelector<HTMLButtonElement>('[data-testid="top-save-wrap"] button')!,
@@ -676,6 +679,200 @@ describe('LabResultEntryComponent (/lab/results/:orderId/:patientRowId)', () => 
       await t.settle();
       await t.cmp.save();
       expect(t.sentEntries()).toEqual([{ parameter_id: 'p-hb', value_text: null, comment: null }]);
+    });
+
+    describe('what is typed while a save runs (audit 1 January, H1)', () => {
+      type Answer = { kind: 'lab_results_saved'; worksheet: LabWorksheet };
+      const box = (page: HTMLElement, label: string) =>
+        page.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!;
+      const type = (page: HTMLElement, label: string, text: string) => {
+        box(page, label).value = text;
+        box(page, label).dispatchEvent(new Event('input'));
+      };
+      const answer = (test: Partial<LabWorksheetTest>, patientRowId = 'pat-1'): Answer => {
+        const worksheet = structuredClone(sampleWorksheet);
+        worksheet.patient.patient_row_id = patientRowId;
+        worksheet.tests = [
+          { ...worksheet.tests[0]!, work_item_id: 'wi-1', status: 'entered', revision: 3, ...test },
+        ];
+        return { kind: 'lab_results_saved', worksheet };
+      };
+
+      it('keeps it, says that it is not saved yet, and sends it with the next save', async () => {
+        const t = await open({ parameters: [hb, doubled, tlc] });
+        const toast = vi.mocked(TestBed.inject(ToastService).add);
+        const running = new Subject<Answer>();
+        t.saveResults.mockReturnValueOnce(running);
+        type(t.page, 'Haemoglobin', '13.5');
+        await t.settle();
+        const save = t.cmp.save();
+        await t.settle();
+
+        // A corrected value, a value of another box and a comment, all before the answer comes.
+        type(t.page, 'Haemoglobin', '9.1');
+        type(t.page, 'TLC', '7000');
+        type(t.page, 'Haemoglobin comment', 'Repeated');
+        running.next(answer({ parameters: [hb, doubled, tlc], results: [saved('p-hb', {})] }));
+        running.complete();
+        await save;
+        await t.settle();
+
+        expect(box(t.page, 'Haemoglobin').value).toBe('9.1');
+        expect(box(t.page, 'TLC').value).toBe('7000');
+        expect(box(t.page, 'Haemoglobin comment').value).toBe('Repeated');
+        expect(t.cmp.testViews()[0]!.rows[0]!.flag).toBe('low');
+        expect(t.cmp.testViews()[0]!.rows[1]!.displayValue).toBe('18.2');
+        expect(t.cmp.dirty()).toBe(true);
+        expect(t.page.textContent).toContain('Unsaved edits ready to save.');
+        expect(toast).toHaveBeenLastCalledWith({
+          severity: 'success',
+          summary: 'Results saved',
+          detail: 'What you typed in the meantime is not saved yet.',
+        });
+
+        await t.cmp.save();
+        expect(t.saveResults.mock.calls.at(-1)![2].items[0].expected_revision).toBe(3);
+        expect(t.sentEntries()).toEqual([
+          { parameter_id: 'p-hb', value_text: '9.1', comment: 'Repeated' },
+          { parameter_id: 'p-tlc', value_text: '7000', comment: null },
+        ]);
+      });
+
+      it('takes the answer as it is when nothing was typed in the meantime', async () => {
+        const t = await open({ parameters: [hb, doubled] });
+        t.saveResults.mockReturnValueOnce(
+          of(answer({ parameters: [hb, doubled], results: [saved('p-hb', {})] })),
+        );
+        type(t.page, 'Haemoglobin', ' 13.5 ');
+        await t.cmp.save();
+        await t.settle();
+        expect(box(t.page, 'Haemoglobin').value).toBe('13.5');
+        expect(t.cmp.dirty()).toBe(false);
+        expect(TestBed.inject(ToastService).add).toHaveBeenLastCalledWith({
+          severity: 'success',
+          summary: 'Results saved',
+        });
+      });
+
+      it('keeps a box that was emptied in the meantime empty', async () => {
+        const t = await open({ parameters: [hb, doubled] });
+        const running = new Subject<Answer>();
+        t.saveResults.mockReturnValueOnce(running);
+        type(t.page, 'Haemoglobin', '13.5');
+        const save = t.cmp.save();
+        type(t.page, 'Haemoglobin', '');
+        running.next(answer({ parameters: [hb, doubled], results: [saved('p-hb', {})] }));
+        running.complete();
+        await save;
+        await t.settle();
+        expect(box(t.page, 'Haemoglobin').value).toBe('');
+        expect(t.cmp.dirty()).toBe(true);
+      });
+
+      it('drops it only when the test was signed in the meantime, and shows what was signed', async () => {
+        const t = await open({ parameters: [hb, doubled] });
+        const running = new Subject<Answer>();
+        t.saveResults.mockReturnValueOnce(running);
+        type(t.page, 'Haemoglobin', '13.5');
+        const save = t.cmp.save();
+        type(t.page, 'Haemoglobin', '9.1');
+        running.next(
+          answer({ status: 'signed', parameters: [hb, doubled], results: [saved('p-hb', {})] }),
+        );
+        running.complete();
+        await save;
+        await t.settle();
+        expect(box(t.page, 'Haemoglobin').value).toBe('13.5');
+        expect(t.cmp.dirty()).toBe(false);
+      });
+
+      it('keeps every typed value when the save fails', async () => {
+        const t = await open({ parameters: [hb, doubled, tlc] });
+        const running = new Subject<Answer>();
+        t.saveResults.mockReturnValueOnce(running);
+        type(t.page, 'Haemoglobin', '13.5');
+        const save = t.cmp.save();
+        type(t.page, 'TLC', '7000');
+        running.error(new ApiClientError(503, 'unavailable', 'The server is busy.'));
+        await save;
+        await t.settle();
+        expect(box(t.page, 'Haemoglobin').value).toBe('13.5');
+        expect(box(t.page, 'TLC').value).toBe('7000');
+        expect(t.cmp.saveError()?.message).toBe('The server is busy.');
+      });
+
+      it.each(['answer', 'error'])(
+        'changes nothing for the patient who is open by then (%s)',
+        async (outcome) => {
+          const t = await open({ parameters: [hb, doubled] });
+          const running = new Subject<Answer>();
+          t.saveResults.mockReturnValueOnce(running);
+          type(t.page, 'Haemoglobin', '13.5');
+          const save = t.cmp.save();
+
+          const next = answer({ parameters: [hb, doubled], revision: 0 }, 'pat-2').worksheet;
+          next.patient.name = 'Ravi Rao';
+          t.getWorksheet.mockReturnValue(of({ kind: 'lab_worksheet', worksheet: next }));
+          t.paramMap$.next(convertToParamMap({ orderId: 'ord-1', patientRowId: 'pat-2' }));
+          await t.settle();
+          type(t.page, 'Haemoglobin', '9.1');
+
+          if (outcome === 'answer') {
+            running.next(answer({ parameters: [hb, doubled], results: [saved('p-hb', {})] }));
+            running.complete();
+          } else {
+            running.error(new ApiClientError(503, 'unavailable', 'The server is busy.'));
+          }
+          await save;
+          await t.settle();
+          expect(t.cmp.worksheet()?.patient.patient_row_id).toBe('pat-2');
+          expect(box(t.page, 'Haemoglobin').value).toBe('9.1');
+          expect(t.cmp.saveError()).toBeNull();
+          expect(TestBed.inject(ToastService).add).toHaveBeenLastCalledWith(
+            outcome === 'answer'
+              ? { severity: 'success', summary: 'Results of Asha Rao saved' }
+              : {
+                  severity: 'error',
+                  summary: 'Results of Asha Rao not saved',
+                  detail: 'The server is busy.',
+                },
+          );
+        },
+      );
+
+      it('ignores a worksheet that arrives after another patient was opened', async () => {
+        const t = await open({ parameters: [hb, doubled] });
+        const open2 = new Subject<{ kind: 'lab_worksheet'; worksheet: LabWorksheet }>();
+        t.getWorksheet.mockReturnValueOnce(open2);
+        t.paramMap$.next(convertToParamMap({ orderId: 'ord-1', patientRowId: 'pat-2' }));
+        const third = answer({ parameters: [hb, doubled] }, 'pat-3').worksheet;
+        t.getWorksheet.mockReturnValueOnce(of({ kind: 'lab_worksheet', worksheet: third }));
+        t.paramMap$.next(convertToParamMap({ orderId: 'ord-1', patientRowId: 'pat-3' }));
+        await t.settle();
+        type(t.page, 'Haemoglobin', '9.1');
+
+        const second = answer({ parameters: [hb, doubled] }, 'pat-2').worksheet;
+        open2.next({ kind: 'lab_worksheet', worksheet: second });
+        open2.complete();
+        await t.settle();
+        expect(t.cmp.worksheet()?.patient.patient_row_id).toBe('pat-3');
+        expect(box(t.page, 'Haemoglobin').value).toBe('9.1');
+      });
+    });
+
+    it('refuses a number with a unit or a star, which would lose its mark (audit 1 January, H2)', async () => {
+      const t = await open({ parameters: [hb, doubled] });
+      for (const text of ['7.2 g/dL', '7.2*', 'O.9']) {
+        t.cmp.setValue('test-cbc', 'p-hb', text);
+        await t.settle();
+        expect(t.page.textContent?.replace(/\s+/g, ' ')).toContain(
+          'Type only the number, without a unit, star or letter.',
+        );
+        expect(t.saveButton().disabled, text).toBe(true);
+      }
+      t.cmp.setValue('test-cbc', 'p-hb', '7.2');
+      await t.settle();
+      expect(t.saveButton().disabled).toBe(false);
     });
   });
 });

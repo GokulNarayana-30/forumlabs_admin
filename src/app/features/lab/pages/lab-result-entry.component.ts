@@ -73,6 +73,11 @@ function savedInOtherUnit(
   );
 }
 
+/** Nobody can type results: no tube was received, the test is signed, or it is not set up. */
+function isReadOnly(test: LabWorksheetTest): boolean {
+  return test.sample_tube?.status !== 'received' || test.status === 'signed' || test.not_set_up;
+}
+
 function snapshotState(values: Record<string, string>, comments: Record<string, string>): string {
   const vEntries = Object.keys(values)
     .filter((k) => (values[k] ?? '') !== '')
@@ -486,7 +491,8 @@ function flagDisplay(flag: LabResultFlag | null): { text: string; severity: stri
                                 [id]="'hint-' + row.param.id"
                                 class="mt-1 max-w-56 text-xs font-medium text-red-700"
                               >
-                                This number cannot be read. Use a point for decimals, such as 12.5.
+                                This number cannot be read. Type only the number, without a unit,
+                                star or letter. Use a point for decimals, such as 12.5.
                               </p>
                             } @else if (row.typeAgain) {
                               <p
@@ -646,6 +652,8 @@ export class LabResultEntryComponent implements OnInit, HasUnsavedChanges {
   readonly values = signal<Record<string, string>>({});
   readonly comments = signal<Record<string, string>>({});
   readonly savedSnapshot = signal(snapshotState({}, {}));
+  /** Counts the worksheets asked for: only the last one may fill the page. */
+  private loadNumber = 0;
 
   readonly dirty = computed(
     () => snapshotState(this.values(), this.comments()) !== this.savedSnapshot(),
@@ -660,7 +668,7 @@ export class LabResultEntryComponent implements OnInit, HasUnsavedChanges {
 
     return ws.tests.map((test) => {
       const tubeReceived = test.sample_tube?.status === 'received';
-      const readOnly = !tubeReceived || test.status === 'signed' || test.not_set_up;
+      const readOnly = isReadOnly(test);
       const resultMap = new Map<string, LabWorksheetResult>(
         test.results.map((r) => [r.parameter_id, r]),
       );
@@ -877,7 +885,14 @@ export class LabResultEntryComponent implements OnInit, HasUnsavedChanges {
     return true;
   }
 
-  private applyWorksheet(ws: LabWorksheet): void {
+  /**
+   * Fills the page with the saved worksheet. After a save, `sent` is what the boxes held when it began: a box that
+   * changed since then keeps what was typed, and counts as not saved.
+   */
+  private applyWorksheet(
+    ws: LabWorksheet,
+    sent?: { values: Record<string, string>; comments: Record<string, string> },
+  ): void {
     this.worksheet.set(ws);
     const nextValues: Record<string, string> = {};
     const nextComments: Record<string, string> = {};
@@ -892,22 +907,36 @@ export class LabResultEntryComponent implements OnInit, HasUnsavedChanges {
         if (r.comment) nextComments[key] = r.comment;
       }
     }
+    this.savedSnapshot.set(snapshotState(nextValues, nextComments));
+    if (sent) {
+      const values = this.values();
+      const comments = this.comments();
+      for (const test of ws.tests.filter((t) => !isReadOnly(t))) {
+        for (const param of test.parameters) {
+          const key = this.keyOf(test.catalog_item_id, param.id);
+          if ((values[key] ?? '') !== (sent.values[key] ?? '')) nextValues[key] = values[key]!;
+          if ((comments[key] ?? '') !== (sent.comments[key] ?? ''))
+            nextComments[key] = comments[key]!;
+        }
+      }
+    }
     this.values.set(nextValues);
     this.comments.set(nextComments);
-    this.savedSnapshot.set(snapshotState(nextValues, nextComments));
   }
 
   private async loadWorksheet(orderId: string, patientRowId: string): Promise<void> {
+    const load = ++this.loadNumber;
     this.loading.set(true);
     this.loadError.set(null);
     this.saveError.set(null);
     try {
       const res = await firstValueFrom(this.resultsService.getWorksheet(orderId, patientRowId));
-      this.applyWorksheet(res.worksheet);
+      if (load === this.loadNumber) this.applyWorksheet(res.worksheet);
     } catch (err) {
-      this.loadError.set(errorText(err, 'Could not load lab worksheet.'));
+      if (load === this.loadNumber)
+        this.loadError.set(errorText(err, 'Could not load lab worksheet.'));
     } finally {
-      this.loading.set(false);
+      if (load === this.loadNumber) this.loading.set(false);
     }
   }
 
@@ -960,13 +989,31 @@ export class LabResultEntryComponent implements OnInit, HasUnsavedChanges {
 
     this.saving.set(true);
     this.saveError.set(null);
+    // Two patients with the same test have the same keys: an answer never touches the page of another one.
+    const load = this.loadNumber;
     try {
       const res = await firstValueFrom(
         this.resultsService.saveResults(ws.order_id, ws.patient.patient_row_id, { items }),
       );
-      this.applyWorksheet(res.worksheet);
-      this.toast.add({ severity: 'success', summary: 'Results saved' });
+      if (load !== this.loadNumber) {
+        this.toast.add({ severity: 'success', summary: `Results of ${ws.patient.name} saved` });
+        return;
+      }
+      this.applyWorksheet(res.worksheet, { values: vals, comments: cmts });
+      this.toast.add({
+        severity: 'success',
+        summary: 'Results saved',
+        ...(this.dirty() ? { detail: 'What you typed in the meantime is not saved yet.' } : {}),
+      });
     } catch (err) {
+      if (load !== this.loadNumber) {
+        this.toast.add({
+          severity: 'error',
+          summary: `Results of ${ws.patient.name} not saved`,
+          detail: errorText(err, 'Could not save results.'),
+        });
+        return;
+      }
       // On 409 or error, keep all typed values and comments untouched so nothing is lost.
       const isConflict = err instanceof ApiClientError && err.status === 409;
       this.saveError.set({

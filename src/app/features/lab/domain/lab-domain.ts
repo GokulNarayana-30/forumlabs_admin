@@ -106,13 +106,18 @@ export function parseResultValue(valueText: string): ParsedResultValue {
   return { kind: 'text' };
 }
 
-/** Only digits, dots, commas and spaces, with a sign or comparator before them or a second number after a dash. */
-const NUMBER_LIKE = /^[-+<>=≤≥]*[\d.,\s]+(?:(?:-|–|—|to)[\d.,\s]*)?$/i;
+/** A grade from "1+" to "4+", or a titre such as "1:80". "7/2" and "7:2" are not: they are slips for 7.2. */
+const GRADE_OR_TITRE = /^(?:[1-4]\s*\+|(?:[<>]=?|[≤≥])?\s*1\s*:\s*\d+)$/;
 
-/** A number typed in a way that cannot be read, such as "12,5" or "12..5". The API refuses it. */
+/**
+ * The result of a numeric parameter that holds a digit but cannot be read as a number, such as "12,5", "7.2 mmol/L",
+ * "101*" or "O.9". The API refuses it: as text it would carry no flag, not even a critical one.
+ */
 export function isUnreadableNumber(valueText: string): boolean {
   const text = valueText.trim();
-  return /\d/.test(text) && NUMBER_LIKE.test(text) && parseResultValue(text).kind === 'text';
+  return (
+    /\p{N}/u.test(text) && parseResultValue(text).kind === 'text' && !GRADE_OR_TITRE.test(text)
+  );
 }
 
 function hasNumericLimits(range: ReferenceRangeInput): boolean {

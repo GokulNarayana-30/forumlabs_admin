@@ -192,8 +192,58 @@ describe('Admin lab-domain', () => {
     for (const text of ['12,5', '0,125', '12..5', '1 250', '<12,5', '3 - 4,5', '- 5', '01,250']) {
       expect(isUnreadableNumber(text), text).toBe(true);
     }
-    for (const text of ['12.5', '1,250', '2-3', '2+', '1:80', 'Nil', '12.5 mg', '-', '']) {
+    for (const text of [
+      '12.5',
+      '1,250',
+      '<0.01',
+      '2-3',
+      '2+',
+      '4 +',
+      '++',
+      '1:80',
+      '> 1:160',
+      'Nil',
+      'Not detected',
+      '-',
+      '',
+      'Plenty',
+      'Haemolysed',
+    ]) {
       expect(isUnreadableNumber(text), text).toBe(false);
+    }
+  });
+
+  // Audit 2027-01-01, H2: these were saved as text, so a critical value went out without its mark.
+  it('refuses a number with a unit, a star or a letter, which would lose its mark', () => {
+    for (const text of [
+      '7.2 mmol/L',
+      '7.2mmol/L',
+      '7.2*',
+      '*7.2',
+      '7.2 H',
+      'H 7.2',
+      '101*',
+      '4 units',
+      'O.9',
+      '1O1',
+      '7.2 (repeat)',
+      '< 0.5 mg',
+      '4-6 /hpf',
+      'less than 0.5',
+      '~7',
+      '7/2',
+      '1/40',
+      '7:2',
+      '7.2+',
+      '13+',
+      '10^3',
+      '12.5 mg',
+      '5%',
+      '7½',
+      '७.२',
+      '7.2\u200b',
+    ]) {
+      expect(isUnreadableNumber(text), text).toBe(true);
     }
   });
 });

@@ -1405,6 +1405,19 @@ export class LabRangeEditorComponent implements OnInit, HasUnsavedChanges {
     this.savedSnapshot.set(snapshotOf(nextRows, nextSource));
   }
 
+  /**
+   * Takes over a parameter the server saved. The editor is filled again only when it still shows that parameter, and
+   * what was typed since the request began (`sent`) stays, as not saved yet. Returns the message with the name of the
+   * parameter when another one is open by now.
+   */
+  private takeSaved(param: LabParameter, sent: string, message: string): string {
+    this.replaceParameterInTest(param);
+    if (this.selected()?.id !== param.id) return `${param.name}: ${message}`;
+    if (snapshotOf(this.rows(), this.source()) === sent) this.syncEditorTo(param);
+    else this.savedSnapshot.set(snapshotOf(rowsForParam(param), param.reference_source ?? ''));
+    return message;
+  }
+
   updateRow(key: string, patch: Partial<BandRow>): void {
     this.rows.update((list) => list.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   }
@@ -1448,6 +1461,7 @@ export class LabRangeEditorComponent implements OnInit, HasUnsavedChanges {
   async saveRanges(): Promise<void> {
     const sel = this.selected();
     if (!sel || this.checked().count > 0) return;
+    const sent = snapshotOf(this.rows(), this.source());
     this.saving.set(true);
     this.notice.set(null);
     try {
@@ -1467,12 +1481,8 @@ export class LabRangeEditorComponent implements OnInit, HasUnsavedChanges {
         })),
       };
       const res = await firstValueFrom(this.setup.replaceParameterRanges(sel.id, payload));
-      this.replaceParameterInTest(res.parameter);
-      this.syncEditorTo(res.parameter);
-      this.notice.set({
-        kind: 'ok',
-        text: `Saved at revision ${res.parameter.ranges_revision}. Status reset to not checked by a pathologist.`,
-      });
+      const text = `Saved at revision ${res.parameter.ranges_revision}. Status reset to not checked by a pathologist.`;
+      this.notice.set({ kind: 'ok', text: this.takeSaved(res.parameter, sent, text) });
     } catch (err) {
       this.handleConflictOrError(err, 'Could not save ranges.');
     } finally {
@@ -1483,6 +1493,7 @@ export class LabRangeEditorComponent implements OnInit, HasUnsavedChanges {
   async approveRanges(): Promise<void> {
     const sel = this.selected();
     if (!sel || !this.canApproveRanges()) return;
+    const sent = snapshotOf(this.rows(), this.source());
     this.approving.set(true);
     this.notice.set(null);
     try {
@@ -1492,12 +1503,8 @@ export class LabRangeEditorComponent implements OnInit, HasUnsavedChanges {
           base_signature: sel.ranges_signature,
         }),
       );
-      this.replaceParameterInTest(res.parameter);
-      this.syncEditorTo(res.parameter);
-      this.notice.set({
-        kind: 'ok',
-        text: `Approved at revision ${res.parameter.ranges_approved_revision}.`,
-      });
+      const text = `Approved at revision ${res.parameter.ranges_approved_revision}.`;
+      this.notice.set({ kind: 'ok', text: this.takeSaved(res.parameter, sent, text) });
     } catch (err) {
       this.handleConflictOrError(err, 'Could not approve ranges.');
     } finally {

@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiClientError } from '../../../core/api/api-client.service';
 import { StaffStateService } from '../../../core/state/staff-state.service';
@@ -361,6 +361,81 @@ describe('LabRangeEditorComponent (/lab/setup/ranges/:catalogItemId)', () => {
       mockStaffState.hasExplicitRole.mockReturnValue(false);
       expect((await open()).button('Approve all ranges')).toBeUndefined();
     });
+  });
+
+  // The same mistake as in result entry (audit 1 January 2027, H1): an answer filled the editor again.
+  describe('an answer that arrives while somebody types on', () => {
+    const hb = unverifiedDetail.parameters[0]!;
+    const tlc = { ...hb, id: 'p-tlc', code: 'CBC.TLC', name: 'TLC', reference_source: 'TLC book' };
+    type Answer = { kind: string; parameter: typeof hb };
+    let running: Subject<Answer>;
+
+    async function open() {
+      running = new Subject<Answer>();
+      mockSetup.getTestSetup.mockReturnValue(
+        of({
+          kind: 'lab_test_setup',
+          test: { ...structuredClone(unverifiedDetail), parameters: structuredClone([hb, tlc]) },
+        }),
+      );
+      mockSetup.replaceParameterRanges.mockReturnValue(running);
+      mockSetup.approveParameterRanges.mockReturnValue(running);
+      const fixture = TestBed.createComponent(LabRangeEditorComponent);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      return fixture.componentInstance;
+    }
+    const finish = (parameter: typeof hb) => {
+      running.next({ kind: 'lab_ranges_saved', parameter });
+      running.complete();
+    };
+
+    it('keeps what was typed while the ranges were saved, as not saved yet', async () => {
+      const cmp = await open();
+      cmp.source.set('New source');
+      const save = cmp.saveRanges();
+      cmp.source.set('New source, page 12');
+      cmp.updateRow(cmp.rows()[0]!.key, { low: '12' });
+      finish({ ...hb, reference_source: 'New source', ranges_revision: 2 });
+      await save;
+      expect(cmp.source()).toBe('New source, page 12');
+      expect(cmp.rows()[0]!.low).toBe('12');
+      expect(cmp.dirty()).toBe(true);
+      expect(cmp.selected()!.ranges_revision).toBe(2);
+      cmp.discard();
+      expect(cmp.source()).toBe('New source');
+    });
+
+    it('takes the answer as it is when nothing was typed in the meantime', async () => {
+      const cmp = await open();
+      cmp.source.set(' New source ');
+      const save = cmp.saveRanges();
+      finish({ ...hb, reference_source: 'New source', ranges_revision: 2 });
+      await save;
+      expect(cmp.source()).toBe('New source');
+      expect(cmp.dirty()).toBe(false);
+    });
+
+    it.each(['saveRanges', 'approveRanges'] as const)(
+      'never puts the ranges of one parameter into the editor of another one (%s)',
+      async (action) => {
+        vi.spyOn(window, 'confirm').mockReturnValue(true);
+        const cmp = await open();
+        if (action === 'saveRanges') cmp.source.set('New source');
+        const done = cmp[action]();
+        cmp.selectParameter('p-tlc');
+        finish({ ...hb, reference_source: 'New source', ranges_revision: 2 });
+        await done;
+        expect(cmp.selected()!.id).toBe('p-tlc');
+        expect(cmp.source()).toBe('TLC book');
+        expect(cmp.dirty()).toBe(false);
+        expect(cmp.notice()?.text).toMatch(/^Haemoglobin: /);
+        cmp.selectParameter('p-hb');
+        expect(cmp.source()).toBe('New source');
+        vi.restoreAllMocks();
+      },
+    );
   });
 
   it('N2: enforces read-only view for partner lab staff even with pathologist role', async () => {
