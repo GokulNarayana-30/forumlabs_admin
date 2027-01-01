@@ -495,6 +495,12 @@ export const routes: Routes = [
           import('./features/marketing/campaigns/campaigns.routes').then((m) => m.routes),
       },
       {
+        path: 'content',
+        canActivate: [roleGuard],
+        data: { roles: ['marketing', 'catalog_manager', 'support', 'super_admin'] },
+        loadChildren: () => import('./features/content/content.routes').then((m) => m.routes),
+      },
+      {
         path: 'marketing/settings',
         canActivate: [roleGuard],
         data: { roles: ['super_admin'] },

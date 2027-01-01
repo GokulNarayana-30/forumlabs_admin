@@ -67,6 +67,7 @@ export const ROLE_MATRIX_EXPECTATIONS: readonly RoleMatrixExpectation[] = [
       'Lab counts & summary',
       'Lab statements',
       'Banners & Popups',
+      'Home & Help Texts',
       'Coupons',
       'Push Campaigns',
       'Marketing Settings',
@@ -74,6 +75,7 @@ export const ROLE_MATRIX_EXPECTATIONS: readonly RoleMatrixExpectation[] = [
       'Labs',
     ],
     allowedRoutes: [
+      'content',
       'overview',
       'bookings',
       'field',
@@ -161,6 +163,7 @@ export const ROLE_MATRIX_EXPECTATIONS: readonly RoleMatrixExpectation[] = [
       'samples',
     ],
     deniedRoutes: [
+      'content',
       'phlebotomists/settlement',
       'phlebotomists/pay',
       'lab/signature',
@@ -215,6 +218,7 @@ export const ROLE_MATRIX_EXPECTATIONS: readonly RoleMatrixExpectation[] = [
     expectedNavLabels: ['Field / Collection'],
     allowedRoutes: ['field'],
     deniedRoutes: [
+      'content',
       'lab/signature',
       'my-lab/signature',
       'lab',
@@ -297,6 +301,7 @@ export const ROLE_MATRIX_EXPECTATIONS: readonly RoleMatrixExpectation[] = [
       'lab/setup/ranges/:catalogItemId',
     ],
     deniedRoutes: [
+      'content',
       'lab/signature',
       'my-lab/signature',
       'overview',
@@ -369,6 +374,7 @@ export const ROLE_MATRIX_EXPECTATIONS: readonly RoleMatrixExpectation[] = [
       'lab/setup/ranges/:catalogItemId',
     ],
     deniedRoutes: [
+      'content',
       'my-lab/signature',
       'overview',
       'bookings',
@@ -426,6 +432,7 @@ export const ROLE_MATRIX_EXPECTATIONS: readonly RoleMatrixExpectation[] = [
     expectedNavLabels: ['Tickets', 'Reports'],
     allowedRoutes: ['reports', 'tickets'],
     deniedRoutes: [
+      'content',
       'lab/signature',
       'my-lab/signature',
       'lab',
@@ -487,8 +494,9 @@ export const ROLE_MATRIX_EXPECTATIONS: readonly RoleMatrixExpectation[] = [
   },
   {
     role: 'catalog_manager',
-    expectedNavLabels: ['Catalog', 'Doctors', 'Tests and ranges'],
+    expectedNavLabels: ['Catalog', 'Doctors', 'Tests and ranges', 'Home & Help Texts'],
     allowedRoutes: [
+      'content',
       'catalog',
       'lab/setup/ranges',
       'lab/setup/ranges/:catalogItemId',
@@ -552,8 +560,14 @@ export const ROLE_MATRIX_EXPECTATIONS: readonly RoleMatrixExpectation[] = [
   },
   {
     role: 'support',
-    expectedNavLabels: ['Bookings', 'Tickets', 'Patient Search', 'Account Deletions'],
-    allowedRoutes: ['bookings', 'patients', 'tickets'],
+    expectedNavLabels: [
+      'Bookings',
+      'Tickets',
+      'Patient Search',
+      'Account Deletions',
+      'Home & Help Texts',
+    ],
+    allowedRoutes: ['content', 'bookings', 'patients', 'tickets'],
     deniedRoutes: [
       'lab/signature',
       'my-lab/signature',
@@ -641,6 +655,7 @@ export const ROLE_MATRIX_EXPECTATIONS: readonly RoleMatrixExpectation[] = [
       'finance/lab-statements',
     ],
     deniedRoutes: [
+      'content',
       'phlebotomists/shifts',
       'lab/signature',
       'my-lab/signature',
@@ -691,8 +706,8 @@ export const ROLE_MATRIX_EXPECTATIONS: readonly RoleMatrixExpectation[] = [
   },
   {
     role: 'marketing',
-    expectedNavLabels: ['Banners & Popups', 'Coupons', 'Push Campaigns'],
-    allowedRoutes: ['marketing/promos', 'marketing/coupons', 'marketing/campaigns'],
+    expectedNavLabels: ['Banners & Popups', 'Home & Help Texts', 'Coupons', 'Push Campaigns'],
+    allowedRoutes: ['content', 'marketing/promos', 'marketing/coupons', 'marketing/campaigns'],
     deniedRoutes: [
       'lab/signature',
       'my-lab/signature',
@@ -757,6 +772,7 @@ export const ROLE_MATRIX_EXPECTATIONS: readonly RoleMatrixExpectation[] = [
     expectedNavLabels: [],
     allowedRoutes: [],
     deniedRoutes: [
+      'content',
       'lab/signature',
       'my-lab/signature',
       'overview',
@@ -857,6 +873,7 @@ const OWN_ROUTES_FOR_PARTNER_DENIAL = [
   'reports',
   'patients',
   'tickets',
+  'content',
   'marketing/promos',
   'marketing/coupons',
   'marketing/campaigns',
@@ -1167,6 +1184,7 @@ describe('Admin Staff Role Matrix (All 11 Roles across Own & Partner Labs) (W-08
         'Lab counts & summary',
         'Lab statements',
         'Banners & Popups',
+        'Home & Help Texts',
         'Coupons',
         'Push Campaigns',
         'Marketing Settings',
@@ -1187,7 +1205,12 @@ describe('Admin Staff Role Matrix (All 11 Roles across Own & Partner Labs) (W-08
       ]);
 
       const catalogExp = ROLE_MATRIX_EXPECTATIONS.find((e) => e.role === 'catalog_manager');
-      expect(catalogExp?.expectedNavLabels).toEqual(['Catalog', 'Doctors', 'Tests and ranges']);
+      expect(catalogExp?.expectedNavLabels).toEqual([
+        'Catalog',
+        'Doctors',
+        'Tests and ranges',
+        'Home & Help Texts',
+      ]);
     });
 
     it('partner lab guards and menus isolate all 11 roles strictly on partner routes', () => {

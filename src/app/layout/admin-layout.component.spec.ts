@@ -296,11 +296,11 @@ describe('AdminLayoutComponent', () => {
     ]);
   });
 
-  it('filters navigation for marketing role with three marketing links and no settings', () => {
+  it('filters navigation for marketing role with its links and no settings', () => {
     rolesSignal.set(['marketing']);
     fixture.detectChanges();
     const labels = component.navItems().map((i: { label: string }) => i.label);
-    expect(labels).toEqual(['Banners & Popups', 'Coupons', 'Push Campaigns']);
+    expect(labels).toEqual(['Banners & Popups', 'Home & Help Texts', 'Coupons', 'Push Campaigns']);
   });
 
   it('displays all four marketing links for super_admin', () => {
@@ -412,6 +412,7 @@ describe('AdminLayoutComponent', () => {
       'Tickets',
       'Patient Search',
       'Account Deletions',
+      'Home & Help Texts',
     ]);
   });
 

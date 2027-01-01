@@ -271,6 +271,13 @@ export class AdminLayoutComponent implements OnInit {
       group: 'Marketing',
     },
     {
+      label: 'Home & Help Texts',
+      path: '/content',
+      roles: ['marketing', 'catalog_manager', 'support', 'super_admin'],
+      icon: 'pi pi-mobile',
+      group: 'Marketing',
+    },
+    {
       label: 'Coupons',
       path: '/marketing/coupons',
       roles: ['marketing', 'super_admin'],
